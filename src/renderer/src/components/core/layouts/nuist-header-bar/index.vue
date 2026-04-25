@@ -7,7 +7,7 @@
     ]"
   >
     <div
-      class="relative box-border flex-b h-15 leading-15 select-none"
+      class="header-bar relative box-border flex-b h-15 leading-15 select-none"
       :class="[
         tabStyle === 'tab-card' || tabStyle === 'tab-google'
           ? 'border-b border-[var(--nuist-card-border)]'
@@ -157,6 +157,23 @@
 
         <!-- 用户头像、菜单 -->
         <NuistUserMenu />
+
+        <!-- 窗口控制按钮 -->
+        <NuistIconButton
+          icon="ri-subtract-line"
+          class="window-control-btn"
+          @click="minimizeWindow"
+        />
+        <NuistIconButton
+          :icon="isMaximized ? 'ri-checkbox-multiple-blank-line' : 'ri-checkbox-blank-line'"
+          class="window-control-btn"
+          @click="maximizeWindow"
+        />
+        <NuistIconButton
+          icon="ri-close-line"
+          class="window-control-btn close-btn"
+          @click="closeWindow"
+        />
       </div>
     </div>
 
@@ -340,9 +357,35 @@
   const openChat = (): void => {
     mittBus.emit('openChat')
   }
+
+  /**
+   * 窗口控制
+   */
+  const isMaximized = ref(false)
+
+  const minimizeWindow = (): void => {
+    window.api?.minimizeWindow()
+  }
+
+  const maximizeWindow = (): void => {
+    window.api?.maximizeWindow()
+    isMaximized.value = !isMaximized.value
+  }
+
+  const closeWindow = (): void => {
+    window.api?.closeWindow()
+  }
 </script>
 
 <style lang="scss" scoped>
+  .header-bar {
+    -webkit-app-region: drag;
+
+    > * {
+      -webkit-app-region: no-drag;
+    }
+  }
+
   /* Custom animations */
   @keyframes rotate180 {
     0% {
@@ -467,6 +510,19 @@
   /* Breathing animation for chat dot */
   .breathing-dot {
     animation: breathing 1.5s ease-in-out infinite;
+  }
+
+  /* Window control buttons */
+  .window-control-btn {
+    margin-left: 4px;
+
+    &:hover :deep(.nuist-svg-icon) {
+      color: var(--el-color-primary);
+    }
+  }
+
+  .close-btn:hover :deep(.nuist-svg-icon) {
+    color: var(--el-color-danger);
   }
 
   /* iPad breakpoint adjustments */

@@ -56,7 +56,7 @@ declare module 'vue' {
     ElFormItem: typeof import('element-plus/es')['ElFormItem']
     ElHeader: typeof import('element-plus')['ElHeader']
     ElIcon: typeof import('element-plus/es')['ElIcon']
-    ElImage: typeof import('element-plus')['ElImage']
+    ElImage: typeof import('element-plus/es')['ElImage']
     ElInfiniteScroll: typeof import('element-plus')['ElInfiniteScroll']
     ElInput: typeof import('element-plus/es')['ElInput']
     ElInputNumber: typeof import('element-plus/es')['ElInputNumber']

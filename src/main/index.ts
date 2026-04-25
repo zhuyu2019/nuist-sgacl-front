@@ -44,7 +44,7 @@ function createMainWindow(): void {
     width: 1440,
     height: 900,
     show: false,
-    autoHideMenuBar: true,
+    frame: false,
     icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -98,6 +98,15 @@ app.whenReady().then(() => {
   ipcMain.on('window-minimize', () => {
     const win = BrowserWindow.getFocusedWindow()
     win?.minimize()
+  })
+
+  ipcMain.on('window-maximize', () => {
+    const win = BrowserWindow.getFocusedWindow()
+    if (win?.isMaximized()) {
+      win.unmaximize()
+    } else {
+      win?.maximize()
+    }
   })
 
   ipcMain.on('window-close', () => {

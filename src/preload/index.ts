@@ -5,6 +5,7 @@ const api = {
   loginSuccess: () => ipcRenderer.send('login-success'),
   logout: () => ipcRenderer.send('logout'),
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
+  maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close')
 }
 
