@@ -35,7 +35,7 @@ export default defineConfig({
       tailwindcss(),
       AutoImport({
         imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
-        dts: 'src/renderer/src/types/import/auto-imports.d.ts',
+        dts: resolve(__dirname, 'src/renderer/src/types/import/auto-imports.d.ts'),
         resolvers: [ElementPlusResolver()],
         eslintrc: {
           enabled: true,
@@ -44,7 +44,7 @@ export default defineConfig({
         }
       }),
       Components({
-        dts: 'src/renderer/src/types/import/components.d.ts',
+        dts: resolve(__dirname, 'src/renderer/src/types/import/components.d.ts'),
         resolvers: [ElementPlusResolver()]
       }),
       ElementPlus({
