@@ -14,7 +14,7 @@
     <template #reference>
       <img
         class="size-8.5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5"
-        src="@imgs/user/avatar.webp"
+        :src="avatarUrl"
         alt="avatar"
       />
     </template>
@@ -23,7 +23,7 @@
         <div class="flex-c pb-1 px-0">
           <img
             class="w-10 h-10 mr-3 ml-0 overflow-hidden rounded-full float-left"
-            src="@imgs/user/avatar.webp"
+            :src="avatarUrl"
           />
           <div class="w-[calc(100%-60px)] h-full">
             <span class="block text-sm font-medium text-g-800 truncate">{{
@@ -71,6 +71,17 @@
 
   const { getUserInfo: userInfo } = storeToRefs(userStore)
   const userMenuPopover = ref()
+
+  // 计算头像URL
+  const avatarUrl = computed(() => {
+    if (userInfo.value.avatar) {
+      if (userInfo.value.avatar.startsWith('http')) {
+        return userInfo.value.avatar
+      }
+      return `http://localhost:8080${userInfo.value.avatar}`
+    }
+    return '/files/system/avatar/default.png'
+  })
 
   /**
    * 页面跳转
