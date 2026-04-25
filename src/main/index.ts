@@ -41,8 +41,8 @@ function createLoginWindow(): void {
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1600,
-    height: 800,
+    width: 2080,
+    height: 960,
     show: false,
     frame: false,
     icon: icon,
