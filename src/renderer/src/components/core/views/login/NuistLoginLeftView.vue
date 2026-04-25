@@ -129,6 +129,7 @@
 
     .text-wrap {
       position: absolute;
+      z-index: 50;
       bottom: 80px;
       width: 100%;
       text-align: center;
