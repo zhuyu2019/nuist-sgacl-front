@@ -30,7 +30,7 @@
     legendPosition: 'right'
   })
 
-  const { isDark, getAnimationConfig, getTooltipStyle, getLegendStyle } =
+  const { chartRef, isDark, getAnimationConfig, getTooltipStyle, getLegendStyle } =
     useChartComponent({
       props,
       checkEmpty: () => {

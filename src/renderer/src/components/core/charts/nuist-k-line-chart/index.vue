@@ -37,6 +37,7 @@
 
   const {
     getAxisLineStyle,
+    chartRef,
     getAxisLabelStyle,
     getAxisTickStyle,
     getSplitLineStyle,

@@ -66,7 +66,7 @@
     return num.toLocaleString()
   }
 
-  useChartComponent({
+  const { chartRef } = useChartComponent({
     props: {
       height: `${props.height}rem`,
       loading: false,

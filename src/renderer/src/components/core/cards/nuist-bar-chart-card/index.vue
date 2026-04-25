@@ -49,7 +49,7 @@
     barWidth: '26%'
   })
 
-  useChartComponent({
+  const { chartRef } = useChartComponent({
     props: {
       height: `${props.height}rem`,
       loading: false,

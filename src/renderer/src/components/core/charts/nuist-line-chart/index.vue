@@ -299,6 +299,7 @@
     getAxisLabelStyle,
     getAxisTickStyle,
     getSplitLineStyle,
+    chartRef,
     getTooltipStyle,
     getLegendStyle,
     getGridWithLegend,

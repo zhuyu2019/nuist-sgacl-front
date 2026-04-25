@@ -32,6 +32,7 @@
   })
 
   const {
+    chartRef,
     isDark,
     getAxisLineStyle,
     getAxisLabelStyle,

@@ -102,6 +102,7 @@
     getAxisLineStyle,
     getAxisLabelStyle,
     getAxisTickStyle,
+    chartRef,
     getSplitLineStyle,
     getAnimationConfig,
     getTooltipStyle,

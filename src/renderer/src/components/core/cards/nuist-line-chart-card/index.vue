@@ -52,7 +52,7 @@
     height: 11
   })
 
-  useChartComponent({
+  const { chartRef } = useChartComponent({
     props: {
       height: `${props.height}rem`,
       loading: false,

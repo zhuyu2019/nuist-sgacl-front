@@ -26,7 +26,7 @@
     legendPosition: 'bottom'
   })
 
-  const { isDark, getAnimationConfig, getTooltipStyle } = useChartComponent({
+  const { chartRef, isDark, getAnimationConfig, getTooltipStyle } = useChartComponent({
     props,
     checkEmpty: () => {
       return !props.data?.length || props.data.every((item) => item.value.every((val) => val === 0))

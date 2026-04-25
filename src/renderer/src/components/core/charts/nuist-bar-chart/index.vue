@@ -95,6 +95,7 @@
   }
 
   const {
+    chartRef,
     getAxisLineStyle,
     getAxisLabelStyle,
     getAxisTickStyle,
