@@ -514,17 +514,11 @@ export function useChart(options: UseChartOptions = {}) {
         emptyStateManager.remove()
       }
 
-      if (isContainerVisible(chartRef.value)) {
-        // 容器可见，正常初始化
-        if (initDelay > 0) {
-          setTimeout(() => performChartInit(mergedOptions), initDelay)
-        } else {
-          performChartInit(mergedOptions)
-        }
+      // 直接初始化图表
+      if (initDelay > 0) {
+        setTimeout(() => performChartInit(mergedOptions), initDelay)
       } else {
-        // 容器不可见，保存选项并设置监听器
-        pendingOptions = mergedOptions
-        createIntersectionObserver()
+        performChartInit(mergedOptions)
       }
     } catch (error) {
       console.error('图表初始化失败:', error)
