@@ -3,7 +3,7 @@
     <!-- 基础文字水印 -->
     <ElCard class="mb-7.5">
       <template #header>基础文字水印</template>
-      <ElWatermark content="Art Design Pro" :font="{ color: 'rgba(128, 128, 128, 0.2)' }">
+      <ElWatermark content="Nuist SGACL" :font="{ color: 'rgba(128, 128, 128, 0.2)' }">
         <div style="height: 200px"></div>
       </ElWatermark>
     </ElCard>
@@ -12,7 +12,7 @@
     <ElCard class="mb-7.5">
       <template #header>多行文字水印</template>
       <ElWatermark
-        :content="['Art Design Pro', '专注用户体验，视觉设计']"
+        :content="['Nuist SGACL', '南京信息工程大学']"
         :font="{ fontSize: 16, color: 'rgba(128, 128, 128, 0.2)' }"
       >
         <div style="height: 200px"></div>
@@ -31,7 +31,7 @@
     <ElCard class="mb-7.5">
       <template #header>自定义样式水印</template>
       <ElWatermark
-        content="Art Design Pro"
+        content="Nuist SGACL"
         :font="{
           fontSize: 20,
           fontFamily: 'Arial',

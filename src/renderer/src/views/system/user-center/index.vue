@@ -169,7 +169,7 @@
     mobile: '18888888888',
     address: '广东省深圳市宝安区西乡街道101栋201',
     sex: '2',
-    des: 'Art Design Pro 是一款兼具设计美学与高效开发的后台系统.'
+    des: 'Nuist SGACL 是南京信息工程大学的 SGACL 管理系统.'
   })
 
   /**

@@ -2,7 +2,7 @@
   <div class="page-content space-y-5">
     <!-- 基础用法 -->
     <NuistTextScroll
-      text="Art Design Pro 是一款兼具设计美学与高效开发的后台系统 <a target='_blank' href='https://www.artd.pro/docs/'>点击我 </a>访问官方文档"
+      text="Nuist SGACL 是南京信息工程大学的 SGACL 管理系统"
       showClose
     />
 
