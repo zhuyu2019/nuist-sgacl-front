@@ -29,7 +29,7 @@ export const openExternalLink = (link: string) => {
  * @param jumpToFirst 是否跳转到第一个子菜单
  * @returns
  */
-export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = false) => {
+export const handleMenuJump = async (item: AppRouteRecord, jumpToFirst: boolean = false) => {
   // 处理外部链接
   const { link, isIframe } = item.meta
   if (link && !isIframe) {
@@ -38,7 +38,15 @@ export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = fals
 
   // 如果不需要跳转到第一个子菜单，或者没有子菜单，直接跳转当前路径
   if (!jumpToFirst || !item.children?.length) {
-    return router.push(item.path)
+    try {
+      await router.push(item.path)
+    } catch (error) {
+      // 忽略导航到当前路由的错误
+      if (error instanceof Error && !error.message.includes('Avoided redundant navigation')) {
+        console.error('[handleMenuJump] 导航错误:', error)
+      }
+    }
+    return
   }
 
   // 递归查找第一个可导航的叶子节点菜单
@@ -55,7 +63,14 @@ export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = fals
 
   // 如果子菜单都不可见，则回退到父级页面自身。
   if (!firstChild) {
-    return router.push(item.path)
+    try {
+      await router.push(item.path)
+    } catch (error) {
+      if (error instanceof Error && !error.message.includes('Avoided redundant navigation')) {
+        console.error('[handleMenuJump] 导航错误:', error)
+      }
+    }
+    return
   }
 
   // 如果第一个子菜单是外部链接则打开新窗口
@@ -64,5 +79,11 @@ export const handleMenuJump = (item: AppRouteRecord, jumpToFirst: boolean = fals
   }
 
   // 跳转到子菜单路径
-  router.push(firstChild.path)
+  try {
+    await router.push(firstChild.path)
+  } catch (error) {
+    if (error instanceof Error && !error.message.includes('Avoided redundant navigation')) {
+      console.error('[handleMenuJump] 导航错误:', error)
+    }
+  }
 }

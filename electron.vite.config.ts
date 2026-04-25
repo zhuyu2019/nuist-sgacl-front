@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
         __APP_VERSION__: JSON.stringify(appVersion)
       },
       server: {
+        hmr: {
+          overlay: true
+        },
         proxy: {
           '/api': {
             target: VITE_API_PROXY_URL,
