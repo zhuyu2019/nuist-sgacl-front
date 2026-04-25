@@ -1,5 +1,5 @@
 import { resolve } from 'path'
-import { defineConfig } from 'electron-vite'
+import { defineConfig, loadEnv } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -11,53 +11,66 @@ import { readFileSync } from 'fs'
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
 const appVersion = pkg.version
 
-export default defineConfig({
-  main: {},
-  preload: {},
-  renderer: {
-    define: {
-      __APP_VERSION__: JSON.stringify(appVersion)
-    },
-    resolve: {
-      alias: {
-        '@': resolve('src/renderer/src'),
-        '@views': resolve('src/renderer/src/views'),
-        '@imgs': resolve('src/renderer/src/assets/images'),
-        '@icons': resolve('src/renderer/src/assets/icons'),
-        '@utils': resolve('src/renderer/src/utils'),
-        '@stores': resolve('src/renderer/src/store'),
-        '@styles': resolve('src/renderer/src/assets/styles'),
-        '@renderer': resolve('src/renderer/src')
-      }
-    },
-    plugins: [
-      vue(),
-      tailwindcss(),
-      AutoImport({
-        imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
-        dts: resolve(__dirname, 'src/renderer/src/types/import/auto-imports.d.ts'),
-        resolvers: [ElementPlusResolver()],
-        eslintrc: {
-          enabled: true,
-          filepath: './.auto-import.json',
-          globalsPropValue: true
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd())
+  const { VITE_API_PROXY_URL } = env
+
+  return {
+    main: {},
+    preload: {},
+    renderer: {
+      define: {
+        __APP_VERSION__: JSON.stringify(appVersion)
+      },
+      server: {
+        proxy: {
+          '/api': {
+            target: VITE_API_PROXY_URL,
+            changeOrigin: true
+          }
         }
-      }),
-      Components({
-        dts: resolve(__dirname, 'src/renderer/src/types/import/components.d.ts'),
-        resolvers: [ElementPlusResolver()]
-      }),
-      ElementPlus({
-        useSource: true
-      })
-    ],
-    css: {
-      preprocessorOptions: {
-        scss: {
-          additionalData: `
-            @use "@styles/core/el-light.scss" as *;
-            @use "@styles/core/mixin.scss" as *;
-          `
+      },
+      resolve: {
+        alias: {
+          '@': resolve('src/renderer/src'),
+          '@views': resolve('src/renderer/src/views'),
+          '@imgs': resolve('src/renderer/src/assets/images'),
+          '@icons': resolve('src/renderer/src/assets/icons'),
+          '@utils': resolve('src/renderer/src/utils'),
+          '@stores': resolve('src/renderer/src/store'),
+          '@styles': resolve('src/renderer/src/assets/styles'),
+          '@renderer': resolve('src/renderer/src')
+        }
+      },
+      plugins: [
+        vue(),
+        tailwindcss(),
+        AutoImport({
+          imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
+          dts: resolve(__dirname, 'src/renderer/src/types/import/auto-imports.d.ts'),
+          resolvers: [ElementPlusResolver()],
+          eslintrc: {
+            enabled: true,
+            filepath: './.auto-import.json',
+            globalsPropValue: true
+          }
+        }),
+        Components({
+          dts: resolve(__dirname, 'src/renderer/src/types/import/components.d.ts'),
+          resolvers: [ElementPlusResolver()]
+        }),
+        ElementPlus({
+          useSource: true
+        })
+      ],
+      css: {
+        preprocessorOptions: {
+          scss: {
+            additionalData: `
+              @use "@styles/core/el-light.scss" as *;
+              @use "@styles/core/mixin.scss" as *;
+            `
+          }
         }
       }
     }
