@@ -2,6 +2,7 @@
 
 | 日期 | 提交信息 | 说明 |
 |------|---------|------|
+| 2025-04-25 | fix: 修复登录页顶部按钮无法点击的问题 | drag-region z-index 降低 + pointer-events: none |
 | 2025-04-25 | feat: 配置 API 代理 | 添加环境变量和 vite proxy 配置 |
 | 2025-04-25 | docs: 更新 git_record.md 添加最新提交记录 | 自动更新文档 |
 | 2025-04-25 | docs: 添加项目文档 | AGENTS.md, git_record.md, MIGRATION_PLAN.md |
