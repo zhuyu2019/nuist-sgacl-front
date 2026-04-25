@@ -238,10 +238,10 @@
       userStore.setToken(token, refreshToken)
       userStore.setLoginStatus(true)
 
-      // 登录成功处理：存储欢迎信息，在主窗口显示
+      // 登录成功处理：存储欢迎信息到 localStorage，在主窗口显示
       const welcomeTitle = t('login.success.title')
       const welcomeMessage = `${t('login.success.message')}, ${systemName}!`
-      sessionStorage.setItem('loginWelcome', JSON.stringify({
+      localStorage.setItem('loginWelcome', JSON.stringify({
         title: welcomeTitle,
         message: welcomeMessage
       }))
@@ -268,18 +268,6 @@
     dragVerify.value.reset()
   }
 
-  // 登录成功提示
-  const showLoginSuccessNotice = () => {
-    setTimeout(() => {
-      ElNotification({
-        title: t('login.success.title'),
-        type: 'success',
-        duration: 2500,
-        zIndex: 10000,
-        message: `${t('login.success.message')}, ${systemName}!`
-      })
-    }, 1000)
-  }
 </script>
 
 <style scoped>

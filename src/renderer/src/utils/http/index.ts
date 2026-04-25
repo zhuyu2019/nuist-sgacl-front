@@ -93,6 +93,7 @@ axiosInstance.interceptors.response.use(
       handleUnauthorizedError()
       return Promise.reject(error)
     }
+    // 转换为 HttpError 但不显示，由 request 函数统一处理显示
     return Promise.reject(handleError(error))
   }
 )

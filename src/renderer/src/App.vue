@@ -39,11 +39,11 @@
     systemUpgrade()
     
     // 检查是否需要显示登录欢迎通知
-    const welcomeData = sessionStorage.getItem('loginWelcome')
+    const welcomeData = localStorage.getItem('loginWelcome')
     if (welcomeData) {
       try {
         const { title, message } = JSON.parse(welcomeData)
-        // 延迟显示，确保窗口已切换完成
+        // 延迟显示，确保主窗口已加载完成
         setTimeout(() => {
           ElNotification({
             title,
@@ -52,8 +52,8 @@
             zIndex: 10000,
             message
           })
-        }, 500)
-        sessionStorage.removeItem('loginWelcome')
+        }, 800)
+        localStorage.removeItem('loginWelcome')
       } catch (e) {
         console.error('解析欢迎通知数据失败:', e)
       }
