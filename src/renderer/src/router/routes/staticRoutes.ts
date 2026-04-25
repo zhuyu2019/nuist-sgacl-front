@@ -58,7 +58,7 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     path: '/system/user-center',
     name: 'UserCenter',
     component: () => import('@views/system/user-center/index.vue'),
-    meta: { title: 'menus.system.userCenter', isHide: true, isHideTab: true }
+    meta: { title: 'menus.system.userCenter', isHide: true }
   },
   {
     path: '/outside',
