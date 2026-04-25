@@ -305,14 +305,8 @@
       "title": "运维管理",
       "server": "服务器管理"
     },
-    "plan": {
-      "title": "版本计划",
-      "log": "更新日志"
-    },
     "help": {
       "title": "帮助中心",
-      "document": "官方文档",
-      "liteVersion": "精简版本",
       "oldVersion": "v2.6.1 版本"
     }
   },

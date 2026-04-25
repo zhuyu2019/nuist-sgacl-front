@@ -305,14 +305,8 @@
       "title": "Safeguard",
       "server": "Server"
     },
-    "plan": {
-      "title": "Version Plan",
-      "log": "Change Log"
-    },
     "help": {
       "title": "Help Center",
-      "document": "Document",
-      "liteVersion": "Lite Version",
       "oldVersion": "v2.6.1 Version"
     }
   },
