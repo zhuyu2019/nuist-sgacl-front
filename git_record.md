@@ -2,6 +2,7 @@
 
 | 日期 | 提交信息 | 说明 |
 |------|---------|------|
+| 2025-04-25 | fix: 修复路由跳转触发页面刷新的问题 | 主窗口添加 hash，根路径重定向到首页 |
 | 2025-04-25 | fix: 安装缺失的 vue-img-cutter 依赖 | 图片裁剪组件依赖 |
 | 2025-04-25 | fix: 修复 Header 空白区域无法拖动窗口的问题 | no-drag 样式移到非 scoped style 块 |
 | 2025-04-25 | fix: 修复下拉菜单被内容遮挡的 z-index 问题 | #app-header z-index:50, notification z-index:100 |
