@@ -69,31 +69,6 @@ let routeInitFailed = false
 // 路由初始化进行中标记，防止并发请求
 let routeInitInProgress = false
 
-// 等待路由初始化完成的回调队列
-let routeInitCallbacks: Array<() => void> = []
-
-/**
- * 等待路由初始化完成
- */
-function waitForRouteInit(): Promise<void> {
-  return new Promise((resolve) => {
-    if (!routeInitInProgress) {
-      resolve()
-      return
-    }
-    routeInitCallbacks.push(resolve)
-  })
-}
-
-/**
- * 触发路由初始化完成的回调
- */
-function triggerRouteInitCallbacks(): void {
-  const callbacks = routeInitCallbacks
-  routeInitCallbacks = []
-  callbacks.forEach((cb) => cb())
-}
-
 /**
  * 获取 pendingLoading 状态
  */
@@ -121,7 +96,6 @@ export function getRouteInitFailed(): boolean {
 export function resetRouteInitState(): void {
   routeInitFailed = false
   routeInitInProgress = false
-  routeInitCallbacks = []
 }
 
 /**
@@ -198,10 +172,8 @@ async function handleRouteGuard(
   if (!routeRegistry?.isRegistered() && userStore.isLogin) {
     // 防止并发请求（快速连续导航场景）
     if (routeInitInProgress) {
-      // 正在初始化中，等待完成后重新导航
-      await waitForRouteInit()
-      // 路由初始化完成后，重新导航到目标路由
-      next({ ...to, replace: true })
+      // 正在初始化中，取消当前导航
+      next(false)
       return
     }
     await handleDynamicRoutes(to, next, router)
@@ -308,9 +280,6 @@ async function handleDynamicRoutes(
     // 4. 注册动态路由
     routeRegistry?.register(menuList)
 
-    // 等待路由注册完成
-    await router.isReady()
-
     // 5. 保存菜单数据到 store
     const menuStore = useMenuStore()
     menuStore.setMenuList(menuList)
@@ -325,7 +294,6 @@ async function handleDynamicRoutes(
     // 8. 静态路由不依赖菜单权限，初始化后直接恢复目标地址。
     if (isStaticRoute(to.path)) {
       routeInitInProgress = false
-      triggerRouteInitCallbacks()
       next({
         path: to.path,
         query: to.query,
@@ -335,7 +303,7 @@ async function handleDynamicRoutes(
       return
     }
 
-    // 8. 验证目标路径权限
+    // 9. 验证目标路径权限
     const { homePath } = useCommon()
     const { path: validatedPath, hasPermission } = RoutePermissionValidator.validatePath(
       to.path,
@@ -345,9 +313,8 @@ async function handleDynamicRoutes(
 
     // 初始化成功，重置进行中标记
     routeInitInProgress = false
-    triggerRouteInitCallbacks()
 
-    // 9. 重新导航到目标路由
+    // 10. 重新导航到目标路由
     // 如果是根路径，重定向到首页
     const targetPath = to.path === '/' ? (homePath.value || '/dashboard/console') : to.path
     
@@ -382,7 +349,6 @@ async function handleDynamicRoutes(
     if (isUnauthorizedError(error)) {
       // 重置状态，允许重新登录后再次初始化
       routeInitInProgress = false
-      triggerRouteInitCallbacks()
       next(false)
       return
     }
@@ -390,7 +356,6 @@ async function handleDynamicRoutes(
     // 标记初始化失败，防止死循环
     routeInitFailed = true
     routeInitInProgress = false
-    triggerRouteInitCallbacks()
 
     // 输出详细错误信息，便于排查
     if (isHttpError(error)) {
