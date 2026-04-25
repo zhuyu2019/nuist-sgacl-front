@@ -115,7 +115,7 @@
       .title {
         margin-left: 10px;
         font-size: 20px;
-        font-weight: 400;
+        font-weight: bold;
       }
     }
 
