@@ -99,7 +99,7 @@
   .login-left-view {
     position: relative;
     box-sizing: border-box;
-    width: 65vw;
+    width: 480px;
     height: 100%;
     padding: 15px;
     overflow: hidden;
@@ -487,28 +487,8 @@
     }
 
     @media only screen and (width <= 1600px) {
-      width: 60vw;
-
       .text-wrap {
         bottom: 40px;
-      }
-    }
-
-    @media only screen and (width <= 1180px) {
-      width: auto;
-      height: auto;
-      padding: 0;
-      // 隐藏背景和其他内容，只保留 logo
-      background: transparent;
-
-      .left-img,
-      .text-wrap,
-      .geometric-decorations {
-        display: none;
-      }
-
-      .logo {
-        display: none;
       }
     }
   }
