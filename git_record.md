@@ -2,6 +2,7 @@
 
 | 日期 | 提交信息 | 说明 |
 |------|---------|------|
+| 2025-04-25 | fix: 修复 ElMenuItem 缺少 required prop index | NuistSidebarSubmenu 外部链接 index 修复 |
 | 2025-04-25 | feat: 添加 NuistHorizontalMenu 组件 | 从源项目复制并重命名组件 |
 | 2025-04-25 | docs: 更新 git_record.md | 自动更新 |
 | 2025-04-25 | fix: 关闭按钮 hover 样式优化 | 背景红色、icon 白色 |
