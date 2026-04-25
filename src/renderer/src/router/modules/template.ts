@@ -68,17 +68,6 @@ export const templateRoutes: AppRouteRecord = {
         icon: 'ri:calendar-2-line',
         keepAlive: true
       }
-    },
-    {
-      path: 'pricing',
-      name: 'Pricing',
-      component: '/template/pricing',
-      meta: {
-        title: 'menus.template.pricing',
-        icon: 'ri:money-cny-box-line',
-        keepAlive: true,
-        isFullPage: true
-      }
     }
   ]
 }
