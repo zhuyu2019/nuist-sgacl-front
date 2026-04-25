@@ -158,6 +158,9 @@
         <!-- 用户头像、菜单 -->
         <NuistUserMenu />
 
+        <!-- 分隔线 -->
+        <div class="window-divider"></div>
+
         <!-- 窗口控制按钮 -->
         <NuistIconButton
           icon="ri-subtract-line"
@@ -513,8 +516,15 @@
   }
 
   /* Window control buttons */
+  .window-divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 8px;
+    background-color: var(--nuist-gray-300);
+  }
+
   .window-control-btn {
-    margin-left: 4px;
+    margin-left: 2px;
 
     &:hover :deep(.nuist-svg-icon) {
       color: var(--el-color-primary);
