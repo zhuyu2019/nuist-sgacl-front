@@ -23,7 +23,7 @@ const elComponentStyles = [
   'empty',
   'footer', 'form', 'form-item',
   'header',
-  'icon', 'image', 'image-viewer', 'infinite-scroll', 'input', 'input-number',
+  'icon', 'image', 'image-viewer', 'infinite-scroll', 'input', 'input-number', 'input-tag',
   'link', 'loading',
   'main', 'menu', 'menu-item', 'menu-item-group', 'message', 'message-box',
   'notification',
