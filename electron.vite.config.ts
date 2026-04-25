@@ -113,6 +113,7 @@ export default defineConfig(({ mode }) => {
           'echarts/components',
           'echarts/renderers',
           'xlsx',
+          'xgplayer',
           'crypto-js',
           'file-saver',
           'vue-img-cutter'
