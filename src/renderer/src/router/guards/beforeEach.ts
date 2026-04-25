@@ -315,7 +315,10 @@ async function handleDynamicRoutes(
     routeInitInProgress = false
 
     // 9. 重新导航到目标路由
-    if (!hasPermission) {
+    // 如果是根路径，重定向到首页
+    const targetPath = to.path === '/' ? (homePath.value || '/dashboard/console') : to.path
+    
+    if (!hasPermission && to.path !== '/') {
       // 无权限访问，跳转到首页
       closeLoading()
 
@@ -328,9 +331,9 @@ async function handleDynamicRoutes(
         replace: true
       })
     } else {
-      // 有权限，正常导航
+      // 有权限或根路径，正常导航
       next({
-        path: to.path,
+        path: targetPath,
         query: to.query,
         hash: to.hash,
         replace: true
