@@ -9,9 +9,9 @@
       <div id="app-header">
         <NuistHeaderBar />
       </div>
-      <ElScrollbar id="app-content" :native="false">
+      <div id="app-content">
         <NuistPageContent />
-      </ElScrollbar>
+      </div>
     </main>
 
     <div id="app-global">

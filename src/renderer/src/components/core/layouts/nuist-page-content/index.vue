@@ -1,51 +1,53 @@
 <!-- 布局内容 -->
 <template>
-  <div class="layout-content" :class="{ 'overflow-auto': isFullPage }" :style="containerStyle">
-    <div id="app-content-header">
-      <!-- 节日滚动 -->
-      <NuistFestivalTextScroll v-if="!isFullPage" />
+  <ElScrollbar class="layout-scrollbar" :native="false">
+    <div class="layout-content" :class="{ 'overflow-auto': isFullPage }" :style="containerStyle">
+      <div id="app-content-header">
+        <!-- 节日滚动 -->
+        <NuistFestivalTextScroll v-if="!isFullPage" />
 
-      <!-- 路由信息调试 -->
-      <div
-        v-if="isOpenRouteInfo === 'true'"
-        class="px-2 py-1.5 mb-3 text-sm text-g-500 bg-g-200 border-full-d rounded-md"
-      >
-        router meta：{{ route.meta }}
+        <!-- 路由信息调试 -->
+        <div
+          v-if="isOpenRouteInfo === 'true'"
+          class="px-2 py-1.5 mb-3 text-sm text-g-500 bg-g-200 border-full-d rounded-md"
+        >
+          router meta：{{ route.meta }}
+        </div>
       </div>
-    </div>
 
-    <RouterView v-if="isRefresh" v-slot="{ Component, route }" :style="contentStyle">
-      <!-- 缓存路由动画 -->
-      <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
-        <KeepAlive :max="10" :exclude="keepAliveExclude">
+      <RouterView v-if="isRefresh" v-slot="{ Component, route }" :style="contentStyle">
+        <!-- 缓存路由动画 -->
+        <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
+          <KeepAlive :max="10" :exclude="keepAliveExclude">
+            <component
+              class="nuist-page-view"
+              :is="Component"
+              :key="route.path"
+              v-if="route.meta.keepAlive"
+            />
+          </KeepAlive>
+        </Transition>
+
+        <!-- 非缓存路由动画 -->
+        <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
           <component
             class="nuist-page-view"
             :is="Component"
             :key="route.path"
-            v-if="route.meta.keepAlive"
+            v-if="!route.meta.keepAlive"
           />
-        </KeepAlive>
-      </Transition>
+        </Transition>
+      </RouterView>
 
-      <!-- 非缓存路由动画 -->
-      <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
-        <component
-          class="nuist-page-view"
-          :is="Component"
-          :key="route.path"
-          v-if="!route.meta.keepAlive"
+      <!-- 全屏页面切换过渡遮罩（用于提升页面切换视觉体验） -->
+      <Teleport to="body">
+        <div
+          v-show="showTransitionMask"
+          class="fixed top-0 left-0 z-[2000] w-screen h-screen pointer-events-none bg-box"
         />
-      </Transition>
-    </RouterView>
-
-    <!-- 全屏页面切换过渡遮罩（用于提升页面切换视觉体验） -->
-    <Teleport to="body">
-      <div
-        v-show="showTransitionMask"
-        class="fixed top-0 left-0 z-[2000] w-screen h-screen pointer-events-none bg-box"
-      />
-    </Teleport>
-  </div>
+      </Teleport>
+    </div>
+  </ElScrollbar>
 </template>
 <script setup lang="ts">
   import type { CSSProperties } from 'vue'
@@ -134,3 +136,13 @@
     })
   })
 </script>
+
+<style lang="scss" scoped>
+  .layout-scrollbar {
+    height: 100%;
+
+    :deep(.el-scrollbar__bar.is-horizontal) {
+      display: none;
+    }
+  }
+</style>
