@@ -525,6 +525,8 @@
 
   .window-control-btn {
     margin-left: 2px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
 
     &:hover :deep(.nuist-svg-icon) {
       color: var(--el-color-primary);
@@ -534,8 +536,12 @@
   .close-btn {
     margin-right: 20px;
 
-    &:hover :deep(.nuist-svg-icon) {
-      color: var(--el-color-danger);
+    &:hover {
+      background-color: var(--el-color-danger);
+
+      :deep(.nuist-svg-icon) {
+        color: #fff;
+      }
     }
   }
 

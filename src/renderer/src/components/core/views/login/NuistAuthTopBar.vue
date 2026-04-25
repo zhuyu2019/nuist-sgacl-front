@@ -181,4 +181,18 @@
   .color-picker-expandable:hover .palette-btn :deep(.nuist-svg-icon) {
     color: v-bind(color);
   }
+
+  .minimize-btn,
+  .close-btn {
+    border-radius: 4px;
+    transition: all 0.2s ease;
+  }
+
+  .close-btn:hover {
+    background-color: var(--el-color-danger);
+
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
+  }
 </style>
