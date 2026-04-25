@@ -78,15 +78,6 @@
           </div>
         </div>
 
-        <!-- 全屏按钮 -->
-        <NuistIconButton
-          v-if="shouldShowFullscreen"
-          :icon="isFullscreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
-          :class="[!isFullscreen ? 'full-screen-btn' : 'exit-full-screen-btn', 'ml-3']"
-          class="max-md:!hidden"
-          @click="toggleFullScreen"
-        />
-
         <!-- 国际化按钮 -->
         <ElDropdown
           @command="changeLanguage"
@@ -168,8 +159,8 @@
           @click="minimizeWindow"
         />
         <NuistIconButton
-          :icon="isMaximized ? 'ri-checkbox-multiple-blank-line' : 'ri-checkbox-blank-line'"
-          class="window-control-btn"
+          :icon="isMaximized ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
+          :class="[!isMaximized ? 'full-screen-btn' : 'exit-full-screen-btn', 'window-control-btn']"
           @click="maximizeWindow"
         />
         <NuistIconButton
@@ -191,7 +182,7 @@
 <script setup lang="ts">
   import { useI18n } from 'vue-i18n'
   import { useRouter } from 'vue-router'
-  import { useFullscreen, useWindowSize } from '@vueuse/core'
+  import { useWindowSize } from '@vueuse/core'
   import { LanguageEnum, MenuTypeEnum } from '@/enums/appEnum'
   import { useSettingStore } from '@/store/modules/setting'
   import { useUserStore } from '@/store/modules/user'
@@ -224,7 +215,6 @@
     shouldShowFastEnter,
     shouldShowBreadcrumb,
     shouldShowGlobalSearch,
-    shouldShowFullscreen,
     shouldShowNotification,
     shouldShowChat,
     shouldShowLanguage,
@@ -247,8 +237,6 @@
   const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
   const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
 
-  const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
-
   onMounted(() => {
     initLanguage()
     document.addEventListener('click', bodyCloseNotice)
@@ -257,13 +245,6 @@
   onUnmounted(() => {
     document.removeEventListener('click', bodyCloseNotice)
   })
-
-  /**
-   * 切换全屏状态
-   */
-  const toggleFullScreen = (): void => {
-    toggleFullscreen()
-  }
 
   /**
    * 切换菜单显示/隐藏状态
