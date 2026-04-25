@@ -3,7 +3,9 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 const api = {
   loginSuccess: () => ipcRenderer.send('login-success'),
-  logout: () => ipcRenderer.send('logout')
+  logout: () => ipcRenderer.send('logout'),
+  minimizeWindow: () => ipcRenderer.send('window-minimize'),
+  closeWindow: () => ipcRenderer.send('window-close')
 }
 
 if (process.contextIsolated) {

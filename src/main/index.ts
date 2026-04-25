@@ -14,7 +14,7 @@ function createLoginWindow(): void {
     height: 640,
     show: false,
     resizable: false,
-    autoHideMenuBar: true,
+    frame: false,
     icon: icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -93,6 +93,16 @@ app.whenReady().then(() => {
       mainWindow = null
     }
     createLoginWindow()
+  })
+
+  ipcMain.on('window-minimize', () => {
+    const win = BrowserWindow.getFocusedWindow()
+    win?.minimize()
+  })
+
+  ipcMain.on('window-close', () => {
+    const win = BrowserWindow.getFocusedWindow()
+    win?.close()
   })
 
   createLoginWindow()

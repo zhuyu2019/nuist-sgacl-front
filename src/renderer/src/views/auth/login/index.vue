@@ -4,7 +4,7 @@
     <NuistLoginLeftView />
 
     <div class="relative flex-1">
-      <NuistAuthTopBar />
+      <NuistAuthTopBar show-window-controls />
 
       <div class="auth-right-wrap">
         <div class="form">

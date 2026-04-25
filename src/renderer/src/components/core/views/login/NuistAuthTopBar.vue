@@ -66,6 +66,26 @@
           class="text-xl text-g-800 transition-colors duration-300"
         />
       </div>
+      <div
+        v-if="showWindowControls"
+        class="btn minimize-btn h-8 w-8 c-p flex-cc tad-300"
+        @click="minimizeWindow"
+      >
+        <NuistSvgIcon
+          icon="ri-subtract-line"
+          class="text-xl text-g-800 transition-colors duration-300"
+        />
+      </div>
+      <div
+        v-if="showWindowControls"
+        class="btn close-btn h-8 w-8 c-p flex-cc tad-300"
+        @click="closeWindow"
+      >
+        <NuistSvgIcon
+          icon="ri-close-line"
+          class="text-xl text-g-800 transition-colors duration-300"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -83,6 +103,15 @@
   import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
   defineOptions({ name: 'NuistAuthTopBar' })
+
+  const props = withDefaults(
+    defineProps<{
+      showWindowControls?: boolean
+    }>(),
+    {
+      showWindowControls: false
+    }
+  )
 
   const settingStore = useSettingStore()
   const userStore = useUserStore()
@@ -103,6 +132,14 @@
     if (systemThemeColor.value === color) return
     settingStore.setElementTheme(color)
     settingStore.reload()
+  }
+
+  const minimizeWindow = () => {
+    window.api?.minimizeWindow()
+  }
+
+  const closeWindow = () => {
+    window.api?.closeWindow()
   }
 </script>
 
