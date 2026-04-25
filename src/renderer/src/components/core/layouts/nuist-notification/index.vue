@@ -424,6 +424,7 @@
     @apply absolute 
     top-14.5 
     right-5 
+    z-100
     w-90 
     h-125 
     overflow-hidden 
