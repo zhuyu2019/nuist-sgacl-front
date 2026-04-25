@@ -104,15 +104,9 @@ const fastEnterConfig: FastEnterConfig = {
       routeName: 'ForgetPassword'
     },
     {
-      name: '定价',
-      enabled: true,
-      order: 4,
-      routeName: 'Pricing'
-    },
-    {
       name: '个人中心',
       enabled: true,
-      order: 5,
+      order: 4,
       routeName: 'UserCenter'
     },
     {
