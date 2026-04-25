@@ -5,10 +5,23 @@
       <div class="w-112 mr-5 max-md:w-full max-md:mr-0">
         <div class="nuist-card-sm relative p-9 pb-6 overflow-hidden text-center">
           <img class="absolute top-0 left-0 w-full h-50 object-cover" src="@imgs/user/bg.webp" />
-          <img
-            class="relative z-10 w-20 h-20 mt-30 mx-auto object-cover border-2 border-white rounded-full"
-            src="@imgs/user/avatar.webp"
-          />
+          <div class="relative z-10 w-20 h-20 mt-30 mx-auto">
+            <img
+              class="w-full h-full object-cover border-2 border-white rounded-full cursor-pointer"
+              :src="avatarUrl"
+              @click="triggerAvatarUpload"
+            />
+            <input
+              ref="avatarInput"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              @change="handleAvatarChange"
+            />
+            <div class="absolute bottom-0 right-0 w-6 h-6 bg-primary rounded-full flex items-center justify-center cursor-pointer" @click="triggerAvatarUpload">
+              <NuistSvgIcon icon="ri:camera-line" class="text-white text-xs" />
+            </div>
+          </div>
           <h2 class="mt-5 text-xl font-normal">{{ userInfo.userName || '-' }}</h2>
           <p class="mt-5 text-sm">{{ userInfo.introduction || '专注于用户体验跟视觉设计' }}</p>
 
@@ -150,6 +163,7 @@
   import { useUserStore } from '@/store/modules/user'
   import { fetchGetUserInfo } from '@/api/auth'
   import { updateUserProfile, updateUserPassword } from '@/api/user'
+  import { uploadAvatar } from '@/api/upload'
   import type { FormRules } from 'element-plus'
   import { ElMessage } from 'element-plus'
 
@@ -162,6 +176,51 @@
   const isEditPwd = ref(false)
   const date = ref('')
   const loading = ref(false)
+  const avatarInput = ref<HTMLInputElement>()
+  const avatarUrl = ref('/files/system/avatar/default.png')
+
+  // 计算头像URL
+  const getAvatarUrl = () => {
+    if (userInfo.value.avatar) {
+      // 如果是完整URL直接使用，否则加上后端地址
+      if (userInfo.value.avatar.startsWith('http')) {
+        return userInfo.value.avatar
+      }
+      return `http://localhost:8080${userInfo.value.avatar}`
+    }
+    return '/files/system/avatar/default.png'
+  }
+
+  // 触发头像上传
+  const triggerAvatarUpload = () => {
+    avatarInput.value?.click()
+  }
+
+  // 处理头像选择
+  const handleAvatarChange = async (event: Event) => {
+    const target = event.target as HTMLInputElement
+    const file = target.files?.[0]
+    if (!file) return
+
+    try {
+      const res = await uploadAvatar(file)
+      avatarUrl.value = `http://localhost:8080${res.avatarUrl}`
+      
+      // 更新 store 中的头像
+      const currentInfo = userStore.getUserInfo
+      userStore.setUserInfo({
+        ...currentInfo,
+        avatar: res.avatarUrl
+      })
+      
+      ElMessage.success('头像上传成功')
+    } catch (error) {
+      console.error('头像上传失败:', error)
+    } finally {
+      // 清空 input，允许重复选择同一文件
+      target.value = ''
+    }
+  }
 
   /**
    * 用户信息表单
@@ -234,6 +293,9 @@
       form.sex = String(data.gender || '1')
       form.address = data.address || ''
       form.des = data.introduction || ''
+      
+      // 更新头像
+      avatarUrl.value = getAvatarUrl()
     } catch (error) {
       console.error('获取用户信息失败:', error)
     }
