@@ -150,6 +150,7 @@
 - [x] 16.6 更换系统名称和logo（Art Design Pro -> Nuist SGACL）
 - [x] 16.7 更新登录页左侧文字（南京信息工程大学）
 - [x] 16.8 添加顶部拖动区域（10%高度）
+- [x] 16.9 登录成功后切换窗口（调用 loginSuccess IPC）
 
 ### Phase 17: API 代理配置
 - [x] 17.1 添加环境变量文件（.env.development, .env.production）

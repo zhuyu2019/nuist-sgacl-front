@@ -241,9 +241,8 @@
       // 登录成功处理
       showLoginSuccessNotice()
 
-      // 获取 redirect 参数，如果存在则跳转到指定页面，否则跳转到首页
-      const redirect = route.query.redirect as string
-      router.push(redirect || '/')
+      // 通知主进程切换到主窗口
+      window.api?.loginSuccess()
     } catch (error) {
       // 处理 HttpError
       if (error instanceof HttpError) {
