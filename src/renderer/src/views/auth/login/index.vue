@@ -295,8 +295,9 @@
     height: 10%;
     min-height: 64px;
     max-height: 100px;
-    z-index: 50;
+    z-index: 1;
     -webkit-app-region: drag;
+    pointer-events: none;
   }
 
   :deep(.el-select__wrapper) {
