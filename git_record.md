@@ -1,0 +1,71 @@
+# Git 提交记录
+
+| 日期 | 提交信息 | 说明 |
+|------|---------|------|
+| 2025-04-25 | fix: 调整拖动区域为顶部10%高度 | 拖动区域高度10%（最小64px，最大100px） |
+| 2025-04-25 | fix: 优化登录页拖动区域 | 整个容器可拖动，交互元素no-drag |
+| 2025-04-25 | feat: 登录页添加顶部拖动区域 | 32px高度拖动区域 |
+| 2025-04-25 | feat: 更新登录页左侧文字内容 | 南京信息工程大学 / NUIST |
+| 2025-04-25 | feat: 更换系统名称和 logo | Art Design Pro -> Nuist SGACL |
+| 2025-04-25 | fix: 优化登录页布局 | 移除右侧logo，提高左侧文字层级 |
+| 2025-04-25 | fix: 修复登录页左右布局问题 | 左侧固定480px，移除小屏幕隐藏样式 |
+| 2025-04-25 | feat: 登录窗口无边框设计 | frame:false，添加最小化/关闭按钮 |
+| 2025-04-25 | fix: 修复登录页组件缺失导入 | NuistThemeSvg, NuistLogo, NuistSvgIcon |
+| 2025-04-25 | chore: 禁用Electron开发模式安全警告 | ELECTRON_DISABLE_SECURITY_WARNINGS |
+| 2025-04-25 | fix: 修复auto-import生成文件的路径 | 使用resolve(__dirname,...) |
+| 2025-04-25 | chore: 清理重复目录 | 删除意外创建的renderer目录 |
+| 2025-04-25 | fix: 修复登录/注册/忘记密码页面组件引用 | LoginLeftView -> NuistLoginLeftView |
+| 2025-04-25 | chore: 更新控制台欢迎信息为 nuist-sgacl | 移除原项目宣传信息 |
+| 2025-04-25 | fix: 添加 __APP_VERSION__ 全局变量定义 | 解决 __APP_VERSION__ is not defined |
+| 2025-04-25 | fix: 修复缺失依赖和资源文件 | wangeditor, tailwindcss, 图片资源 |
+| 2025-04-25 | feat: 完成 art-design-pro-main 到 nuist-sgacl-front 的迁移 | 初次完整迁移 |
+
+## 提交详情
+
+### 2025-04-25 - 登录窗口优化
+**提交信息**: feat: 登录窗口无边框设计，添加最小化和关闭按钮
+
+**包含内容**:
+- 登录窗口设置 `frame: false` 无边框
+- 添加 IPC 通道处理最小化和关闭窗口
+- preload 暴露 `minimizeWindow` 和 `closeWindow` API
+- NuistAuthTopBar 添加最小化和关闭按钮
+
+### 2025-04-25 - 系统品牌更新
+**提交信息**: feat: 更换系统名称和 logo
+
+**包含内容**:
+- Logo: logo.webp -> logo.png（用户自定义）
+- 系统名称: Art Design Pro -> Nuist SGACL
+- 更新所有用户可见的系统名称引用
+
+### 2025-04-25 - 组件引用修复
+**提交信息**: fix: 修复登录/注册/忘记密码页面组件引用
+
+**包含内容**:
+- login/index.vue: 导入 NuistLoginLeftView 和 NuistAuthTopBar
+- register/index.vue: 导入 NuistLoginLeftView 和 NuistAuthTopBar
+- forget-password/index.vue: 导入 NuistLoginLeftView 和 NuistAuthTopBar
+
+### 2025-04-25 - 修复缺失依赖
+**提交信息**: fix: 修复缺失依赖和资源文件
+
+**包含内容**:
+- 安装 @wangeditor/editor 和 @wangeditor/editor-for-vue@next
+- 安装 @tailwindcss/vite 插件并配置
+- 复制 settings 图片资源到 assets/images
+- 更新 electron.vite.config.ts 添加 tailwindcss 插件
+
+### 2025-04-25 - 初次迁移
+**提交信息**: feat: 完成 art-design-pro-main 到 nuist-sgacl-front 的迁移
+
+**包含内容**:
+- Electron 多窗口架构（登录窗口 + 主窗口）
+- Vue Router 配置（hash 模式）
+- Pinia Stores（user/menu/setting/worktab/table）
+- Element Plus + vue-i18n + Axios 集成
+- 所有组件从 art- 前缀重命名为 nuist- 前缀
+- 布局系统（仅双列菜单 mixed menu）
+- 所有视图页面迁移
+- 样式系统迁移（CSS 变量重命名为 nuist- 前缀）
+- 类型检查通过
