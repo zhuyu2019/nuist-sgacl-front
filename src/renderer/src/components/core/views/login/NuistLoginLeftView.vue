@@ -99,7 +99,7 @@
   .login-left-view {
     position: relative;
     box-sizing: border-box;
-    width: 480px;
+    width: 60%;
     height: 100%;
     padding: 15px;
     overflow: hidden;
