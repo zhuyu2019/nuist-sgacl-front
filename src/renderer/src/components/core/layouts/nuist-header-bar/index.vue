@@ -531,8 +531,12 @@
     }
   }
 
-  .close-btn:hover :deep(.nuist-svg-icon) {
-    color: var(--el-color-danger);
+  .close-btn {
+    margin-right: 20px;
+
+    &:hover :deep(.nuist-svg-icon) {
+      color: var(--el-color-danger);
+    }
   }
 
   /* iPad breakpoint adjustments */

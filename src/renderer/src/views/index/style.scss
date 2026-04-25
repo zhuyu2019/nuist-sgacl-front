@@ -24,6 +24,7 @@
     #app-content {
       flex: 1;
       overflow: auto;
+      padding-right: 5px;
 
       :deep(.layout-content) {
         box-sizing: border-box;
