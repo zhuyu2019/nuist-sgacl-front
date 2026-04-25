@@ -384,10 +384,20 @@
   .header-bar {
     -webkit-app-region: drag;
   }
+</style>
 
-  .header-bar > * {
+<style lang="scss">
+  .header-bar button,
+  .header-bar .c-p,
+  .header-bar .el-dropdown,
+  .header-bar .el-popover,
+  .header-bar .el-menu,
+  .header-bar input {
     -webkit-app-region: no-drag;
   }
+</style>
+
+<style lang="scss" scoped>
 
   /* Custom animations */
   @keyframes rotate180 {
