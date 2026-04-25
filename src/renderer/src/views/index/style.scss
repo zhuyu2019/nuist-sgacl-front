@@ -26,8 +26,11 @@
 
     #app-content {
       flex: 1;
-      overflow: auto;
-      padding-right: 5px;
+      height: 0;
+
+      :deep(.el-scrollbar__view) {
+        height: 100%;
+      }
 
       :deep(.layout-content) {
         box-sizing: border-box;
