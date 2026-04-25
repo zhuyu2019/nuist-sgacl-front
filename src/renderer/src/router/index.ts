@@ -11,6 +11,11 @@ export const router = createRouter({
   routes: staticRoutes // 静态路由
 })
 
+// 路由错误处理
+router.onError((error, to) => {
+  console.error('[Router Error]', error, 'to:', to)
+})
+
 // 初始化路由
 export function initRouter(app: App<Element>): void {
   configureNProgress() // 顶部进度条

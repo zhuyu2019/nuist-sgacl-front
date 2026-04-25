@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => {
         hmr: {
           overlay: true
         },
+        watch: {
+          ignored: ['**/node_modules/**', '**/.git/**']
+        },
         proxy: {
           '/api': {
             target: VITE_API_PROXY_URL,
@@ -66,6 +69,25 @@ export default defineConfig(({ mode }) => {
           useSource: true
         })
       ],
+      optimizeDeps: {
+        include: [
+          'vue',
+          'vue-router',
+          'pinia',
+          '@vueuse/core',
+          'element-plus/es',
+          'element-plus/es/components/*/style/css',
+          'element-plus/es/components/*/style/index',
+          'echarts/core',
+          'echarts/charts',
+          'echarts/components',
+          'echarts/renderers',
+          'xlsx',
+          'crypto-js',
+          'file-saver',
+          'vue-img-cutter'
+        ]
+      },
       css: {
         preprocessorOptions: {
           scss: {
