@@ -313,8 +313,8 @@
           }
         }, 1500)
       } catch (error: any) {
+        // request 函数已经显示了错误消息，这里不再重复显示
         console.error('修改密码失败:', error)
-        ElMessage.error(error.message || '修改密码失败')
       } finally {
         loading.value = false
       }
