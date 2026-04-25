@@ -2,6 +2,7 @@
 
 | 日期 | 提交信息 | 说明 |
 |------|---------|------|
+| 2025-04-25 | fix: 添加更多 Element Plus 组件到预优化列表 | timeline, badge, calendar 等 |
 | 2025-04-25 | fix: 完善 Element Plus 组件预优化配置 | 解决 Vite 依赖预优化导致的页面刷新 |
 | 2025-04-25 | fix: 添加路由错误处理和优化开发配置 | router.onError 和 optimizeDeps |
 | 2025-04-25 | fix: 为路由跳转添加错误处理 | try-catch 处理导航错误 |
