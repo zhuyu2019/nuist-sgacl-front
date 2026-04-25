@@ -37,13 +37,9 @@
             <NuistSvgIcon icon="ri:user-3-line" />
             <span>{{ $t('topBar.user.userCenter') }}</span>
           </li>
-          <li class="btn-item" @click="toDocs()">
-            <NuistSvgIcon icon="ri:book-2-line" />
-            <span>{{ $t('topBar.user.docs') }}</span>
-          </li>
-          <li class="btn-item" @click="toGithub()">
-            <NuistSvgIcon icon="ri:github-line" />
-            <span>{{ $t('topBar.user.github') }}</span>
+          <li class="btn-item" @click="toGitee()">
+            <NuistSvgIcon icon="ri:git-repository-line" />
+            <span>Gitee</span>
           </li>
           <li class="btn-item" @click="lockScreen()">
             <NuistSvgIcon icon="ri:lock-line" />
@@ -85,17 +81,10 @@
   }
 
   /**
-   * 打开文档页面
+   * 打开 Gitee 页面
    */
-  const toDocs = (): void => {
-    window.open(WEB_LINKS.DOCS)
-  }
-
-  /**
-   * 打开 GitHub 页面
-   */
-  const toGithub = (): void => {
-    window.open(WEB_LINKS.GITHUB)
+  const toGitee = (): void => {
+    window.open('https://gitee.com/carzy-zy/nuist-sgacl-front')
   }
 
   /**
