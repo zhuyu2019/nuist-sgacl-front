@@ -1,10 +1,10 @@
 ﻿<!-- 登录页面 -->
 <template>
   <div class="flex w-full h-screen">
-    <LoginLeftView />
+    <NuistLoginLeftView />
 
     <div class="relative flex-1">
-      <AuthTopBar />
+      <NuistAuthTopBar />
 
       <div class="auth-right-wrap">
         <div class="form">
@@ -115,6 +115,8 @@
   import { fetchLogin } from '@/api/auth'
   import { ElNotification, type FormInstance, type FormRules } from 'element-plus'
   import { useSettingStore } from '@/store/modules/setting'
+  import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
+  import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
 
   defineOptions({ name: 'Login' })
 
