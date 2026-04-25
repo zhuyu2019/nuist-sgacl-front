@@ -221,8 +221,7 @@
    */
   const loadUserInfo = async () => {
     try {
-      const res = await fetchGetUserInfo()
-      const data = res.data
+      const data = await fetchGetUserInfo()
       
       // 更新 store
       userStore.setUserInfo(data)
