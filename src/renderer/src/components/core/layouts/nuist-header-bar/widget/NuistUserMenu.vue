@@ -77,6 +77,21 @@
    * @param {string} path - 目标路径
    */
   const goPage = (path: string): void => {
+    const currentPath = router.currentRoute.value.path
+    if (currentPath === path) {
+      // 如果已经在该路由，手动触发 worktab 显示
+      const worktabStore = useWorktabStore()
+      const currentRoute = router.currentRoute.value
+      worktabStore.openTab({
+        title: currentRoute.meta.title as string,
+        path: currentRoute.path,
+        name: currentRoute.name as string,
+        keepAlive: currentRoute.meta.keepAlive as boolean,
+        params: currentRoute.params,
+        query: currentRoute.query
+      })
+      return
+    }
     router.push(path)
   }
 
