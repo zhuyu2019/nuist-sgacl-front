@@ -2,6 +2,7 @@
 
 | 日期 | 提交信息 | 说明 |
 |------|---------|------|
+| 2025-04-25 | fix: 修复下拉菜单被内容遮挡的 z-index 问题 | #app-header z-index:50, notification z-index:100 |
 | 2025-04-25 | fix: 修复 ElMenuItem 缺少 required prop index | NuistSidebarSubmenu 外部链接 index 修复 |
 | 2025-04-25 | feat: 添加 NuistHorizontalMenu 组件 | 从源项目复制并重命名组件 |
 | 2025-04-25 | docs: 更新 git_record.md | 自动更新 |
