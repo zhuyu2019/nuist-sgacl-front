@@ -238,14 +238,16 @@
       userStore.setToken(token, refreshToken)
       userStore.setLoginStatus(true)
 
-      // 登录成功处理
-      showLoginSuccessNotice()
+      // 登录成功处理：存储欢迎信息，在主窗口显示
+      const welcomeTitle = t('login.success.title')
+      const welcomeMessage = `${t('login.success.message')}, ${systemName}!`
+      sessionStorage.setItem('loginWelcome', JSON.stringify({
+        title: welcomeTitle,
+        message: welcomeMessage
+      }))
 
-      // 延迟切换到主窗口，确保通知能显示
-      setTimeout(() => {
-        // 通知主进程切换到主窗口
-        window.api?.loginSuccess()
-      }, 800)
+      // 通知主进程切换到主窗口
+      window.api?.loginSuccess()
     } catch (error) {
       // 处理 HttpError
       if (error instanceof HttpError) {
