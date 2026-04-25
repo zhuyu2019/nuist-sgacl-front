@@ -9,25 +9,25 @@
             class="relative z-10 w-20 h-20 mt-30 mx-auto object-cover border-2 border-white rounded-full"
             src="@imgs/user/avatar.webp"
           />
-          <h2 class="mt-5 text-xl font-normal">{{ userInfo.userName }}</h2>
-          <p class="mt-5 text-sm">专注于用户体验跟视觉设计</p>
+          <h2 class="mt-5 text-xl font-normal">{{ userInfo.userName || '-' }}</h2>
+          <p class="mt-5 text-sm">{{ userInfo.introduction || '专注于用户体验跟视觉设计' }}</p>
 
           <div class="w-75 mx-auto mt-7.5 text-left">
             <div class="mt-2.5">
               <NuistSvgIcon icon="ri:mail-line" class="text-g-700" />
-              <span class="ml-2 text-sm">jdkjjfnndf@mall.com</span>
+              <span class="ml-2 text-sm">{{ userInfo.email || '-' }}</span>
             </div>
             <div class="mt-2.5">
               <NuistSvgIcon icon="ri:user-3-line" class="text-g-700" />
-              <span class="ml-2 text-sm">交互专家</span>
+              <span class="ml-2 text-sm">{{ userInfo.realName || '-' }}</span>
             </div>
             <div class="mt-2.5">
               <NuistSvgIcon icon="ri:map-pin-line" class="text-g-700" />
-              <span class="ml-2 text-sm">广东省深圳市</span>
+              <span class="ml-2 text-sm">{{ userInfo.address || '-' }}</span>
             </div>
             <div class="mt-2.5">
               <NuistSvgIcon icon="ri:dribbble-fill" class="text-g-700" />
-              <span class="ml-2 text-sm">字节跳动－某某平台部－UED</span>
+              <span class="ml-2 text-sm">{{ userInfo.role || '-' }}</span>
             </div>
           </div>
 
@@ -148,7 +148,10 @@
 
 <script setup lang="ts">
   import { useUserStore } from '@/store/modules/user'
+  import { fetchGetUserInfo } from '@/api/auth'
+  import { updateUserProfile, updateUserPassword } from '@/api/user'
   import type { FormRules } from 'element-plus'
+  import { ElMessage } from 'element-plus'
 
   defineOptions({ name: 'UserCenter' })
 
@@ -158,27 +161,28 @@
   const isEdit = ref(false)
   const isEditPwd = ref(false)
   const date = ref('')
+  const loading = ref(false)
 
   /**
    * 用户信息表单
    */
   const form = reactive({
-    realName: 'John Snow',
-    nikeName: '皮卡丘',
-    email: '59301283@mall.com',
-    mobile: '18888888888',
-    address: '广东省深圳市宝安区西乡街道101栋201',
-    sex: '2',
-    des: 'Nuist SGACL 是南京信息工程大学的 SGACL 管理系统.'
+    realName: '',
+    nikeName: '',
+    email: '',
+    mobile: '',
+    address: '',
+    sex: '1',
+    des: ''
   })
 
   /**
    * 密码修改表单
    */
   const pwdForm = reactive({
-    password: '123456',
-    newPassword: '123456',
-    confirmPassword: '123456'
+    password: '',
+    newPassword: '',
+    confirmPassword: ''
   })
 
   /**
@@ -212,8 +216,33 @@
    */
   const lableList: Array<string> = ['专注设计', '很有想法', '辣~', '大长腿', '川妹子', '海纳百川']
 
+  /**
+   * 加载用户信息
+   */
+  const loadUserInfo = async () => {
+    try {
+      const res = await fetchGetUserInfo()
+      const data = res.data
+      
+      // 更新 store
+      userStore.setUserInfo(data)
+      
+      // 填充表单
+      form.realName = data.realName || ''
+      form.nikeName = data.nickName || ''
+      form.email = data.email || ''
+      form.mobile = data.phone || ''
+      form.sex = String(data.gender || '1')
+      form.address = data.address || ''
+      form.des = data.introduction || ''
+    } catch (error) {
+      console.error('获取用户信息失败:', error)
+    }
+  }
+
   onMounted(() => {
     getDate()
+    loadUserInfo()
   })
 
   /**
@@ -233,14 +262,61 @@
   /**
    * 切换用户信息编辑状态
    */
-  const edit = () => {
-    isEdit.value = !isEdit.value
+  const edit = async () => {
+    if (isEdit.value) {
+      // 保存
+      try {
+        loading.value = true
+        await updateUserProfile({
+          realName: form.realName,
+          nickName: form.nikeName,
+          email: form.email,
+          phone: form.mobile,
+          gender: parseInt(form.sex),
+          address: form.address,
+          introduction: form.des
+        })
+        ElMessage.success('保存成功')
+        isEdit.value = false
+      } catch (error) {
+        console.error('保存失败:', error)
+      } finally {
+        loading.value = false
+      }
+    } else {
+      isEdit.value = true
+    }
   }
 
   /**
    * 切换密码编辑状态
    */
-  const editPwd = () => {
-    isEditPwd.value = !isEditPwd.value
+  const editPwd = async () => {
+    if (isEditPwd.value) {
+      // 保存密码
+      if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+        ElMessage.error('两次输入的新密码不一致')
+        return
+      }
+      try {
+        loading.value = true
+        await updateUserPassword({
+          oldPassword: pwdForm.password,
+          newPassword: pwdForm.newPassword,
+          confirmPassword: pwdForm.confirmPassword
+        })
+        ElMessage.success('密码修改成功')
+        pwdForm.password = ''
+        pwdForm.newPassword = ''
+        pwdForm.confirmPassword = ''
+        isEditPwd.value = false
+      } catch (error) {
+        console.error('修改密码失败:', error)
+      } finally {
+        loading.value = false
+      }
+    } else {
+      isEditPwd.value = true
+    }
   }
 </script>
