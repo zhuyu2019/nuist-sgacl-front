@@ -79,6 +79,8 @@
   import { languageOptions } from '@/locales'
   import { LanguageEnum } from '@/enums/appEnum'
   import AppConfig from '@/config'
+  import NuistLogo from '@/components/core/base/nuist-logo/index.vue'
+  import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
   defineOptions({ name: 'NuistAuthTopBar' })
 

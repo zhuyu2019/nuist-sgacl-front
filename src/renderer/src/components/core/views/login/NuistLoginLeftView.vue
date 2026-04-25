@@ -7,7 +7,7 @@
     </div>
 
     <div class="left-img">
-      <ThemeSvg :src="loginIcon" size="100%" />
+      <NuistThemeSvg :src="loginIcon" size="100%" />
     </div>
 
     <div class="text-wrap">
@@ -74,6 +74,8 @@
   import AppConfig from '@/config'
   import loginIcon from '@imgs/svg/login_icon.svg'
   import { themeAnimation } from '@/utils/ui/animation'
+  import NuistLogo from '@/components/core/base/nuist-logo/index.vue'
+  import NuistThemeSvg from '@/components/core/theme/nuist-theme-svg/index.vue'
 
   // 定义 props
   defineProps<{
