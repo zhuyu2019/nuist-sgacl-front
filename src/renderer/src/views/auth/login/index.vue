@@ -1,6 +1,9 @@
 ﻿<!-- 登录页面 -->
 <template>
-  <div class="flex w-full h-screen">
+  <div class="login-container flex w-full h-screen">
+    <!-- 顶部拖动区域 -->
+    <div class="drag-region"></div>
+    
     <NuistLoginLeftView />
 
     <div class="relative flex-1">
@@ -280,6 +283,20 @@
 </style>
 
 <style lang="scss" scoped>
+  .login-container {
+    position: relative;
+  }
+
+  .drag-region {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 32px;
+    z-index: 100;
+    -webkit-app-region: drag;
+  }
+
   :deep(.el-select__wrapper) {
     height: 40px !important;
   }

@@ -1,6 +1,6 @@
 <!-- 授权页右上角组件 -->
 <template>
-  <div class="absolute w-full flex-cb top-4.5 z-10 flex-c !justify-end">
+  <div class="auth-top-bar absolute w-full flex-cb top-4.5 z-10 flex-c !justify-end">
     <div class="flex-cc gap-1.5 mr-2 max-sm:mr-5">
       <div class="color-picker-expandable relative flex-c max-sm:!hidden">
         <div
@@ -136,6 +136,10 @@
 </script>
 
 <style scoped>
+  .auth-top-bar {
+    -webkit-app-region: no-drag;
+  }
+
   .color-dots {
     pointer-events: none;
     backdrop-filter: blur(10px);

@@ -104,6 +104,7 @@
     padding: 15px;
     overflow: hidden;
     background-color: $bg-mix-light-9;
+    -webkit-app-region: no-drag;
 
     .logo {
       position: relative;
