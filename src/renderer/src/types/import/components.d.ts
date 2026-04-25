@@ -94,7 +94,7 @@ declare module 'vue' {
     ElTableColumn: typeof import('element-plus/es')['ElTableColumn']
     ElTabPane: typeof import('element-plus')['ElTabPane']
     ElTabs: typeof import('element-plus')['ElTabs']
-    ElTag: typeof import('element-plus')['ElTag']
+    ElTag: typeof import('element-plus/es')['ElTag']
     ElText: typeof import('element-plus')['ElText']
     ElTimeline: typeof import('element-plus/es')['ElTimeline']
     ElTimelineItem: typeof import('element-plus/es')['ElTimelineItem']

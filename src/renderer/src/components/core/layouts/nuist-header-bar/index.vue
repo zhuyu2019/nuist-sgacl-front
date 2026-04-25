@@ -383,10 +383,10 @@
 <style lang="scss" scoped>
   .header-bar {
     -webkit-app-region: drag;
+  }
 
-    > * {
-      -webkit-app-region: no-drag;
-    }
+  .header-bar > * {
+    -webkit-app-region: no-drag;
   }
 
   /* Custom animations */
