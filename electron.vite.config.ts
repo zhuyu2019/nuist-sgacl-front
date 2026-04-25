@@ -13,12 +13,12 @@ const appVersion = pkg.version
 
 // Element Plus 组件样式列表
 const elComponentStyles = [
-  'affix', 'alert', 'aside', 'autocomplete', 'autocomplete-tags', 'avatar', 'backtop',
+  'affix', 'alert', 'aside', 'autocomplete', 'avatar', 'backtop',
   'badge', 'breadcrumb', 'breadcrumb-item', 'button', 'button-group',
   'calendar', 'card', 'carousel', 'carousel-item', 'cascader', 'cascader-panel',
   'check-tag', 'checkbox', 'checkbox-button', 'checkbox-group', 'col', 'collapse', 'collapse-item',
   'color-picker', 'config-provider', 'container', 'countdown',
-  'date-picker', 'date-time-picker', 'descriptions', 'descriptions-item', 'dialog', 'divider', 'drawer',
+  'date-picker', 'descriptions', 'descriptions-item', 'dialog', 'divider', 'drawer',
   'dropdown', 'dropdown-item', 'dropdown-menu',
   'empty',
   'footer', 'form', 'form-item',
@@ -31,7 +31,7 @@ const elComponentStyles = [
   'page-header', 'pagination', 'popconfirm', 'popover', 'progress',
   'radio', 'radio-button', 'radio-group', 'rate', 'result', 'row',
   'scrollbar', 'segmented', 'select', 'select-v2', 'skeleton', 'skeleton-item', 'slider', 'space', 'statistic', 'step', 'steps', 'sub-menu', 'switch',
-  'tab-pane', 'table', 'table-column', 'table-v2', 'tabs', 'tag', 'text', 'time-picker', 'time-select', 'timeline', 'timeline-item', 'tooltip', 'tooltip-v2', 'tour', 'tour-step', 'transfer', 'tree', 'tree-select', 'tree-v2',
+  'tab-pane', 'table', 'table-column', 'table-v2', 'tabs', 'tag', 'text', 'time-picker', 'time-select', 'timeline', 'timeline-item', 'tooltip', 'tour', 'tour-step', 'transfer', 'tree', 'tree-select', 'tree-v2',
   'upload',
   'watermark'
 ]
