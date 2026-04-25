@@ -10,8 +10,8 @@ let mainWindow: BrowserWindow | null = null
 
 function createLoginWindow(): void {
   loginWindow = new BrowserWindow({
-    width: 960,
-    height: 640,
+    width: 1152,
+    height: 608,
     show: false,
     resizable: false,
     frame: false,
