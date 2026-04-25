@@ -104,13 +104,13 @@
     padding: 15px;
     overflow: hidden;
     background-color: $bg-mix-light-9;
-    -webkit-app-region: no-drag;
 
     .logo {
       position: relative;
       z-index: 100;
       display: flex;
       align-items: center;
+      -webkit-app-region: no-drag;
 
       .title {
         margin-left: 10px;
@@ -150,6 +150,8 @@
     }
 
     .geometric-decorations {
+      -webkit-app-region: no-drag;
+
       .geo-element {
         position: absolute;
         opacity: 0;
