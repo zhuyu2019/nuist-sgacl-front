@@ -108,6 +108,7 @@ export default defineConfig(({ mode }) => {
           '@vueuse/core',
           'element-plus/es',
           ...elStyleDeps,
+          'echarts',
           'echarts/core',
           'echarts/charts',
           'echarts/components',
