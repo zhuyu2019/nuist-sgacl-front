@@ -435,7 +435,20 @@ export function useChart(options: UseChartOptions = {}) {
 
   // 图表初始化核心逻辑
   const performChartInit = (options: EChartsOption) => {
-    if (!chart && chartRef.value && !isDestroyed) {
+    if (!chartRef.value) {
+      console.warn('[useChart] chartRef is not available')
+      return
+    }
+    
+    const rect = chartRef.value.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) {
+      console.warn('[useChart] chart container has zero size:', rect)
+      // Retry after a short delay
+      setTimeout(() => performChartInit(options), 100)
+      return
+    }
+    
+    if (!chart && !isDestroyed) {
       chart = echarts.init(chartRef.value)
       // 图表创建后立即设置监听器
       setupMenuWatchers()
@@ -706,7 +719,12 @@ export function useChartComponent<T extends BaseChartProps>(options: UseChartCom
   // 设置生命周期
   const setupLifecycle = () => {
     onMounted(() => {
-      updateChart()
+      // Delay chart initialization to ensure container has proper dimensions
+      nextTick(() => {
+        setTimeout(() => {
+          updateChart()
+        }, 50)
+      })
 
       // 监听图表可见事件
       if (chartRef.value) {
