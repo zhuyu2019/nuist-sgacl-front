@@ -304,13 +304,17 @@
           newPassword: pwdForm.newPassword,
           confirmPassword: pwdForm.confirmPassword
         })
-        ElMessage.success('密码修改成功')
-        pwdForm.password = ''
-        pwdForm.newPassword = ''
-        pwdForm.confirmPassword = ''
-        isEditPwd.value = false
-      } catch (error) {
+        ElMessage.success('密码修改成功，请重新登录')
+        
+        // 延迟1秒后退出登录，关闭主窗口并显示登录窗口
+        setTimeout(() => {
+          if (window.api && window.api.logout) {
+            window.api.logout()
+          }
+        }, 1500)
+      } catch (error: any) {
         console.error('修改密码失败:', error)
+        ElMessage.error(error.message || '修改密码失败')
       } finally {
         loading.value = false
       }

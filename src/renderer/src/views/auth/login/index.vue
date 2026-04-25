@@ -241,8 +241,11 @@
       // 登录成功处理
       showLoginSuccessNotice()
 
-      // 通知主进程切换到主窗口
-      window.api?.loginSuccess()
+      // 延迟切换到主窗口，确保通知能显示
+      setTimeout(() => {
+        // 通知主进程切换到主窗口
+        window.api?.loginSuccess()
+      }, 800)
     } catch (error) {
       // 处理 HttpError
       if (error instanceof HttpError) {
