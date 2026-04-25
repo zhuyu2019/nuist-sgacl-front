@@ -510,7 +510,7 @@
   .window-divider {
     width: 1px;
     height: 20px;
-    margin: 0 8px;
+    margin: 0 0 0 8px;
     background-color: var(--nuist-gray-300);
   }
 

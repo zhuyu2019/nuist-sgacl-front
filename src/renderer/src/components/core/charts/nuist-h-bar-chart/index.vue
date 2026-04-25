@@ -1,10 +1,5 @@
 <template>
-  <div
-    ref="chartRef"
-    class="relative w-full"
-    :style="{ height: props.height }"
-    v-loading="props.loading"
-  ></div>
+  <div ref="chartRef" :style="{ height: props.height }" v-loading="props.loading"> </div>
 </template>
 
 <script setup lang="ts">
@@ -20,9 +15,10 @@
     loading: false,
     isEmpty: false,
     colors: () => useChartOps().colors,
+    borderRadius: 4,
     data: () => [0, 0, 0, 0, 0, 0, 0],
     xAxisData: () => [],
-    barWidth: '36%',
+    barWidth: '40%',
     stack: false,
     showAxisLabel: true,
     showAxisLine: true,
@@ -46,20 +42,20 @@
     if (index !== undefined) {
       return props.colors![index % props.colors!.length]
     }
-    return new graphic.LinearGradient(0, 0, 1, 0, [
+    return new graphic.LinearGradient(0, 0, 0, 1, [
       {
         offset: 0,
-        color: getCssVar('--el-color-primary')
+        color: getCssVar('--el-color-primary-light-4')
       },
       {
         offset: 1,
-        color: getCssVar('--el-color-primary-light-4')
+        color: getCssVar('--el-color-primary')
       }
     ])
   }
 
   const createGradientColor = (color: string) => {
-    return new graphic.LinearGradient(0, 0, 1, 0, [
+    return new graphic.LinearGradient(0, 0, 0, 1, [
       {
         offset: 0,
         color: color
@@ -74,7 +70,7 @@
   const getBaseItemStyle = (
     color: string | InstanceType<typeof graphic.LinearGradient> | undefined
   ) => ({
-    borderRadius: 4,
+    borderRadius: props.borderRadius,
     color: typeof color === 'string' ? createGradientColor(color) : color
   })
 
@@ -98,87 +94,107 @@
     }
   }
 
+  const checkIsEmpty = () => {
+    if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
+      const singleData = props.data as number[]
+      return !singleData.length || singleData.every((val) => val === 0)
+    }
+    if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
+      const multiData = props.data as BarDataItem[]
+      return (
+        !multiData.length ||
+        multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
+      )
+    }
+    return true
+  }
+
+  const generateChartOptions = (): EChartsOption => {
+    const options: EChartsOption = {
+      grid: getGridWithLegend(props.showLegend && isMultipleData.value, props.legendPosition, {
+        top: 15,
+        right: 0,
+        left: 0
+      }),
+      tooltip: props.showTooltip ? getTooltipStyle() : undefined,
+      xAxis: {
+        type: 'value',
+        axisTick: getAxisTickStyle(),
+        axisLine: getAxisLineStyle(props.showAxisLine),
+        axisLabel: getAxisLabelStyle(props.showAxisLabel),
+        splitLine: getSplitLineStyle(props.showSplitLine)
+      },
+      yAxis: {
+        type: 'category',
+        data: props.xAxisData,
+        axisTick: getAxisTickStyle(),
+        axisLabel: getAxisLabelStyle(props.showAxisLabel),
+        axisLine: getAxisLineStyle(props.showAxisLine)
+      }
+    }
+
+    if (props.showLegend && isMultipleData.value) {
+      options.legend = getLegendStyle(props.legendPosition)
+    }
+
+    if (isMultipleData.value) {
+      const multiData = props.data as BarDataItem[]
+      options.series = multiData.map((item, index) => {
+        const computedColor = getColor(props.colors[index], index)
+
+        return createSeriesItem({
+          name: item.name,
+          data: item.data,
+          color: computedColor,
+          barWidth: item.barWidth,
+          stack: props.stack ? item.stack || 'total' : undefined
+        })
+      })
+    } else {
+      const singleData = props.data as number[]
+      const computedColor = getColor()
+
+      options.series = [
+        createSeriesItem({
+          data: singleData,
+          color: computedColor
+        })
+      ]
+    }
+
+    return options
+  }
+
   const {
+    chartRef,
+    initChart,
     getAxisLineStyle,
     getAxisLabelStyle,
     getAxisTickStyle,
-    chartRef,
     getSplitLineStyle,
     getAnimationConfig,
     getTooltipStyle,
     getLegendStyle,
-    getGridWithLegend
+    getGridWithLegend,
+    isEmpty
   } = useChartComponent({
     props,
-    checkEmpty: () => {
-      if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
-        const singleData = props.data as number[]
-        return !singleData.length || singleData.every((val) => val === 0)
-      }
-      if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
-        const multiData = props.data as BarDataItem[]
-        return (
-          !multiData.length ||
-          multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
-        )
-      }
-      return true
-    },
+    checkEmpty: checkIsEmpty,
     watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
-    generateOptions: (): EChartsOption => {
-      const options: EChartsOption = {
-        grid: getGridWithLegend(props.showLegend && isMultipleData.value, props.legendPosition, {
-          top: 15,
-          right: 0,
-          left: 0
-        }),
-        tooltip: props.showTooltip ? getTooltipStyle() : undefined,
-        xAxis: {
-          type: 'value',
-          axisTick: getAxisTickStyle(),
-          axisLine: getAxisLineStyle(props.showAxisLine),
-          axisLabel: getAxisLabelStyle(props.showAxisLabel),
-          splitLine: getSplitLineStyle(props.showSplitLine)
-        },
-        yAxis: {
-          type: 'category',
-          data: props.xAxisData,
-          axisTick: getAxisTickStyle(),
-          axisLabel: getAxisLabelStyle(props.showAxisLabel),
-          axisLine: getAxisLineStyle(props.showAxisLine)
-        }
-      }
+    generateOptions: generateChartOptions
+  })
 
-      if (props.showLegend && isMultipleData.value) {
-        options.legend = getLegendStyle(props.legendPosition)
-      }
-
-      if (isMultipleData.value) {
-        const multiData = props.data as BarDataItem[]
-        options.series = multiData.map((item, index) => {
-          const computedColor = getColor(props.colors[index], index)
-
-          return createSeriesItem({
-            name: item.name,
-            data: item.data,
-            color: computedColor,
-            barWidth: item.barWidth,
-            stack: props.stack ? item.stack || 'total' : undefined
-          })
-        })
-      } else {
-        const singleData = props.data as number[]
-        const computedColor = getColor()
-
-        options.series = [
-          createSeriesItem({
-            data: singleData,
-            color: computedColor
-          })
-        ]
-      }
-
-      return options
+  const renderChart = () => {
+    if (!isEmpty.value) {
+      initChart(generateChartOptions())
     }
+  }
+
+  onMounted(() => {
+    nextTick(() => {
+      setTimeout(() => {
+        renderChart()
+      }, 100)
+    })
   })
 </script>

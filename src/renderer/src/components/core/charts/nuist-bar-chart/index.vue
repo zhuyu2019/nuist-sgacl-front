@@ -94,8 +94,79 @@
     }
   }
 
+  const checkIsEmpty = () => {
+    if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
+      const singleData = props.data as number[]
+      return !singleData.length || singleData.every((val) => val === 0)
+    }
+    if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
+      const multiData = props.data as BarDataItem[]
+      return (
+        !multiData.length ||
+        multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
+      )
+    }
+    return true
+  }
+
+  const generateChartOptions = (): EChartsOption => {
+    const options: EChartsOption = {
+      grid: getGridWithLegend(props.showLegend && isMultipleData.value, props.legendPosition, {
+        top: 15,
+        right: 0,
+        left: 0
+      }),
+      tooltip: props.showTooltip ? getTooltipStyle() : undefined,
+      xAxis: {
+        type: 'category',
+        data: props.xAxisData,
+        axisTick: getAxisTickStyle(),
+        axisLine: getAxisLineStyle(props.showAxisLine),
+        axisLabel: getAxisLabelStyle(props.showAxisLabel)
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: getAxisLabelStyle(props.showAxisLabel),
+        axisLine: getAxisLineStyle(props.showAxisLine),
+        splitLine: getSplitLineStyle(props.showSplitLine)
+      }
+    }
+
+    if (props.showLegend && isMultipleData.value) {
+      options.legend = getLegendStyle(props.legendPosition)
+    }
+
+    if (isMultipleData.value) {
+      const multiData = props.data as BarDataItem[]
+      options.series = multiData.map((item, index) => {
+        const computedColor = getColor(props.colors[index], index)
+
+        return createSeriesItem({
+          name: item.name,
+          data: item.data,
+          color: computedColor,
+          barWidth: item.barWidth,
+          stack: props.stack ? item.stack || 'total' : undefined
+        })
+      })
+    } else {
+      const singleData = props.data as number[]
+      const computedColor = getColor()
+
+      options.series = [
+        createSeriesItem({
+          data: singleData,
+          color: computedColor
+        })
+      ]
+    }
+
+    return options
+  }
+
   const {
     chartRef,
+    initChart,
     getAxisLineStyle,
     getAxisLabelStyle,
     getAxisTickStyle,
@@ -103,77 +174,26 @@
     getAnimationConfig,
     getTooltipStyle,
     getLegendStyle,
-    getGridWithLegend
+    getGridWithLegend,
+    isEmpty
   } = useChartComponent({
     props,
-    checkEmpty: () => {
-      if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
-        const singleData = props.data as number[]
-        return !singleData.length || singleData.every((val) => val === 0)
-      }
-      if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
-        const multiData = props.data as BarDataItem[]
-        return (
-          !multiData.length ||
-          multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
-        )
-      }
-      return true
-    },
+    checkEmpty: checkIsEmpty,
     watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
-    generateOptions: (): EChartsOption => {
-      const options: EChartsOption = {
-        grid: getGridWithLegend(props.showLegend && isMultipleData.value, props.legendPosition, {
-          top: 15,
-          right: 0,
-          left: 0
-        }),
-        tooltip: props.showTooltip ? getTooltipStyle() : undefined,
-        xAxis: {
-          type: 'category',
-          data: props.xAxisData,
-          axisTick: getAxisTickStyle(),
-          axisLine: getAxisLineStyle(props.showAxisLine),
-          axisLabel: getAxisLabelStyle(props.showAxisLabel)
-        },
-        yAxis: {
-          type: 'value',
-          axisLabel: getAxisLabelStyle(props.showAxisLabel),
-          axisLine: getAxisLineStyle(props.showAxisLine),
-          splitLine: getSplitLineStyle(props.showSplitLine)
-        }
-      }
+    generateOptions: generateChartOptions
+  })
 
-      if (props.showLegend && isMultipleData.value) {
-        options.legend = getLegendStyle(props.legendPosition)
-      }
-
-      if (isMultipleData.value) {
-        const multiData = props.data as BarDataItem[]
-        options.series = multiData.map((item, index) => {
-          const computedColor = getColor(props.colors[index], index)
-
-          return createSeriesItem({
-            name: item.name,
-            data: item.data,
-            color: computedColor,
-            barWidth: item.barWidth,
-            stack: props.stack ? item.stack || 'total' : undefined
-          })
-        })
-      } else {
-        const singleData = props.data as number[]
-        const computedColor = getColor()
-
-        options.series = [
-          createSeriesItem({
-            data: singleData,
-            color: computedColor
-          })
-        ]
-      }
-
-      return options
+  const renderChart = () => {
+    if (!isEmpty.value) {
+      initChart(generateChartOptions())
     }
+  }
+
+  onMounted(() => {
+    nextTick(() => {
+      setTimeout(() => {
+        renderChart()
+      }, 100)
+    })
   })
 </script>
