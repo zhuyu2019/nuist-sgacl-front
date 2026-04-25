@@ -3,6 +3,8 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
+process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
+
 let loginWindow: BrowserWindow | null = null
 let mainWindow: BrowserWindow | null = null
 
