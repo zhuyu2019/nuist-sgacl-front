@@ -1,0 +1,28 @@
+declare global {
+  const ref: typeof import('vue')['ref']
+  const computed: typeof import('vue')['computed']
+  const watch: typeof import('vue')['watch']
+  const reactive: typeof import('vue')['reactive']
+  const toRefs: typeof import('vue')['toRefs']
+  const shallowRef: typeof import('vue')['shallowRef']
+  const readonly: typeof import('vue')['readonly']
+  const nextTick: typeof import('vue')['nextTick']
+  const onMounted: typeof import('vue')['onMounted']
+  const onBeforeMount: typeof import('vue')['onBeforeMount']
+  const onUnmounted: typeof import('vue')['onUnmounted']
+  const onBeforeUnmount: typeof import('vue')['onBeforeUnmount']
+  const useAttrs: typeof import('vue')['useAttrs']
+  const useTemplateRef: typeof import('vue')['useTemplateRef']
+  const h: typeof import('vue')['h']
+  const defineAsyncComponent: typeof import('vue')['defineAsyncComponent']
+  const defineOptions: typeof import('vue')['defineOptions']
+  const storeToRefs: typeof import('pinia')['storeToRefs']
+  const useRouter: typeof import('vue-router')['useRouter']
+  const useRoute: typeof import('vue-router')['useRoute']
+  const useWindowSize: typeof import('@vueuse/core')['useWindowSize']
+  const useScroll: typeof import('@vueuse/core')['useScroll']
+  const useNow: typeof import('@vueuse/core')['useNow']
+  const useDateFormat: typeof import('@vueuse/core')['useDateFormat']
+}
+
+export {}

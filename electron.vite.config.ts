@@ -1,0 +1,56 @@
+import { resolve } from 'path'
+import { defineConfig } from 'electron-vite'
+import vue from '@vitejs/plugin-vue'
+import Components from 'unplugin-vue-components/vite'
+import AutoImport from 'unplugin-auto-import/vite'
+import ElementPlus from 'unplugin-element-plus/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+
+export default defineConfig({
+  main: {},
+  preload: {},
+  renderer: {
+    resolve: {
+      alias: {
+        '@': resolve('src/renderer/src'),
+        '@views': resolve('src/renderer/src/views'),
+        '@imgs': resolve('src/renderer/src/assets/images'),
+        '@icons': resolve('src/renderer/src/assets/icons'),
+        '@utils': resolve('src/renderer/src/utils'),
+        '@stores': resolve('src/renderer/src/store'),
+        '@styles': resolve('src/renderer/src/assets/styles'),
+        '@renderer': resolve('src/renderer/src')
+      }
+    },
+    plugins: [
+      vue(),
+      AutoImport({
+        imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
+        dts: 'src/renderer/src/types/import/auto-imports.d.ts',
+        resolvers: [ElementPlusResolver()],
+        eslintrc: {
+          enabled: true,
+          filepath: './.auto-import.json',
+          globalsPropValue: true
+        }
+      }),
+      Components({
+        dts: 'src/renderer/src/types/import/components.d.ts',
+        resolvers: [ElementPlusResolver()]
+      }),
+      ElementPlus({
+        useSource: true
+      })
+    ],
+    css: {
+      preprocessorOptions: {
+        scss: {
+          additionalData: `
+            @use "@styles/core/el-light.scss" as *;
+            @use "@styles/core/mixin.scss" as *;
+          `
+        }
+      }
+    }
+  }
+})
