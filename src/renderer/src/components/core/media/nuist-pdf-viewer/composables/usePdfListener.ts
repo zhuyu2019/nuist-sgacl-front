@@ -75,8 +75,7 @@ export function usePdfListener() {
     if (!viewerWrapper) return
 
     viewerWrapper.removeEventListener('contextmenu', () => {})
-    viewerWrapper.removeEventListener('mouseup', () => {
-    })
+    viewerWrapper.removeEventListener('mouseup', () => {})
 
     removeHandleWheel()
   })

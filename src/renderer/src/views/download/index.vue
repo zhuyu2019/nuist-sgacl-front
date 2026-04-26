@@ -1,0 +1,426 @@
+<template>
+  <div class="download-page">
+    <div class="download-header">
+      <div class="header-left">
+        <NuistLogo :size="28" />
+        <span class="app-name">NUIST SGACL</span>
+      </div>
+      <span class="title">下载管理</span>
+      <div class="header-right">
+        <NuistIconButton
+          icon="ri:settings-3-line"
+          class="window-control-btn"
+          @click="showSettings = true"
+        />
+        <NuistIconButton
+          icon="ri-subtract-line"
+          class="window-control-btn"
+          @click="handleMinimize"
+        />
+        <NuistIconButton
+          icon="ri-close-line"
+          class="window-control-btn close-btn"
+          @click="handleClose"
+        />
+      </div>
+    </div>
+    <div class="download-body">
+      <div class="toolbar">
+        <span class="text-sm text-g-600">{{ records.length }} 个下载记录</span>
+        <ElButton v-if="records.length > 0" size="small" text @click="clearAll">清空记录</ElButton>
+      </div>
+      <div v-if="records.length === 0" class="empty">
+        <ElEmpty description="暂无下载记录" />
+      </div>
+      <div v-else class="record-list">
+        <div v-for="item in records" :key="item.id" class="record-item">
+          <div class="record-left">
+            <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-xl text-red-400 shrink-0" />
+            <div class="record-text">
+              <span class="record-name truncate">{{ item.name }}</span>
+              <span class="record-time">{{ formatTime(item.timestamp) }}</span>
+            </div>
+          </div>
+          <div class="record-right">
+            <div v-if="item.status === 'downloading'" class="download-progress">
+              <ElProgress :percentage="item.progress" :stroke-width="4" :show-text="false" />
+              <span class="progress-text">{{ item.progress }}%</span>
+            </div>
+            <div v-else class="record-actions">
+              <span v-if="item.status === 'completed'" class="status-badge status-done">已完成</span>
+              <span v-else class="status-badge status-fail">失败</span>
+              <ElButton v-if="item.filePath" size="small" class="action-btn folder-btn" @click="openFolder(item.filePath)">
+                <NuistSvgIcon icon="ri:folder-open-line" />目录
+              </ElButton>
+              <ElButton v-if="item.status === 'completed' && item.filePath" size="small" class="action-btn delete-btn" @click="deleteFile(item)">
+                <NuistSvgIcon icon="ri:delete-bin-line" />删除
+              </ElButton>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ElDialog v-model="showSettings" title="下载设置" width="480px" :close-on-click-modal="false">
+      <div class="settings-form">
+        <label class="settings-label">默认下载目录</label>
+        <div class="path-row">
+          <ElInput v-model="downloadPath" readonly placeholder="选择下载目录" />
+          <ElButton @click="selectPath">浏览</ElButton>
+        </div>
+        <div class="storage-row">
+          <span class="settings-label">已用存储空间</span>
+          <span class="storage-size">{{ storageText }}</span>
+          <ElButton size="small" :loading="calcLoading" @click="calcStorage">统计</ElButton>
+        </div>
+      </div>
+      <template #footer>
+        <ElButton @click="showSettings = false">取消</ElButton>
+        <ElButton type="primary" @click="saveSettings">保存</ElButton>
+      </template>
+    </ElDialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted } from 'vue'
+import { useDownloadRecordsStore } from '@/store/modules/downloadRecords'
+import type { DownloadRecord } from '@/store/modules/downloadRecords'
+
+defineOptions({ name: 'DownloadPage' })
+
+const store = useDownloadRecordsStore()
+const records = computed(() => store.records)
+
+const showSettings = ref(false)
+const downloadPath = ref('')
+const storageText = ref('点击统计查看')
+const calcLoading = ref(false)
+
+const formatTime = (ts: number) => {
+  const d = new Date(ts)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const formatBytes = (bytes: number): string => {
+  if (bytes === 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(1024))
+  return `${(bytes / Math.pow(1024, i)).toFixed(i > 0 ? 2 : 0)} ${units[i]}`
+}
+
+const clearAll = () => store.clearRecords()
+
+const handleMinimize = () => window.api?.minimizeWindow()
+const handleClose = () => window.api?.closeWindow()
+
+const selectPath = async () => {
+  const path = await window.api?.selectDownloadPath()
+  if (path) {
+    downloadPath.value = path
+    storageText.value = '点击统计查看'
+  }
+}
+
+const saveSettings = async () => {
+  if (downloadPath.value) {
+    await window.api?.setDownloadPath(downloadPath.value)
+  }
+  showSettings.value = false
+}
+
+const calcStorage = async () => {
+  calcLoading.value = true
+  const bytes = await window.api?.getDirectorySize(downloadPath.value) || 0
+  storageText.value = formatBytes(bytes)
+  calcLoading.value = false
+}
+
+const openFolder = (filePath: string) => {
+  window.api?.openDownloadFolder(filePath)
+}
+
+const deleteFile = async (item: DownloadRecord) => {
+  if (item.filePath) {
+    const ok = await window.api?.deleteDownloadFile(item.filePath)
+    if (ok) {
+      store.removeRecord(item.id)
+    }
+  }
+}
+
+const startDownloadTask = (downloadUrl: string) => {
+  const now = new Date()
+  const suffix = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+  const name = `document_${suffix}.pdf`
+  const recordId = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  store.addRecord({ id: recordId, url: downloadUrl, name, status: 'downloading', progress: 0, filePath: '' })
+  window.api?.startDownload(downloadUrl, name, recordId)
+}
+
+const handleProgress = (data: { recordId: string; progress: number; receivedBytes: number; totalBytes: number }) => {
+  store.updateProgress(data.recordId, data.progress, data.receivedBytes, data.totalBytes)
+}
+
+const handleComplete = (data: { recordId: string; filePath: string }) => {
+  store.updateStatus(data.recordId, 'completed', data.filePath)
+}
+
+const handleError = (data: { recordId: string; error: string }) => {
+  console.error('下载失败:', data.error)
+  store.updateStatus(data.recordId, 'failed')
+}
+
+onMounted(async () => {
+  const path = await window.api?.getDownloadPath()
+  if (path) {
+    downloadPath.value = path
+  }
+  window.api?.onDownloadProgress(handleProgress)
+  window.api?.onDownloadComplete(handleComplete)
+  window.api?.onDownloadError(handleError)
+
+  const url = await window.api?.getPendingDownloadUrl()
+  if (url) {
+    startDownloadTask(url)
+  }
+})
+
+onUnmounted(() => {
+  window.api?.removeDownloadListeners()
+})
+</script>
+
+<style scoped lang="scss">
+.download-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--default-bg-color);
+}
+
+.download-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 16px;
+  background: var(--default-box-color);
+  border-bottom: 1px solid var(--nuist-gray-300);
+  -webkit-app-region: drag;
+
+  .header-left {
+    position: absolute;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    -webkit-app-region: no-drag;
+    z-index: 1;
+  }
+
+  .app-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--nuist-gray-900);
+  }
+
+  .title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--nuist-gray-900);
+  }
+
+  .header-right {
+    position: absolute;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    -webkit-app-region: no-drag;
+    gap: 2px;
+  }
+}
+
+.download-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 2 + 2px);
+  border: 1px solid var(--nuist-gray-300);
+}
+
+.record-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.record-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.record-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nuist-gray-900);
+}
+
+.record-time {
+  font-size: 11px;
+  color: var(--nuist-gray-500);
+  margin-top: 2px;
+}
+
+.record-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.download-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 160px;
+
+  :deep(.el-progress) {
+    flex: 1;
+  }
+}
+
+.progress-text {
+  font-size: 12px;
+  color: var(--el-color-primary);
+  white-space: nowrap;
+  min-width: 36px;
+  text-align: right;
+}
+
+.record-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.action-btn {
+  border: 1px solid transparent !important;
+
+  &:hover {
+    border-color: currentColor !important;
+  }
+}
+
+.folder-btn {
+  color: var(--el-color-primary) !important;
+  border-color: var(--el-color-primary) !important;
+}
+
+.delete-btn {
+  color: var(--el-color-danger) !important;
+  border-color: var(--el-color-danger) !important;
+}
+
+.status-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.status-done {
+  background: var(--el-color-success-light-9);
+  color: var(--el-color-success);
+}
+
+.status-fail {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
+}
+
+.window-control-btn {
+  margin-left: 2px;
+
+  &:hover :deep(.nuist-svg-icon) {
+    color: var(--el-color-primary);
+  }
+}
+
+.close-btn {
+  &:hover {
+    background-color: var(--el-color-danger) !important;
+
+    :deep(.nuist-svg-icon) {
+      color: #fff !important;
+    }
+  }
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nuist-gray-700);
+}
+
+.path-row {
+  display: flex;
+  gap: 8px;
+
+  :deep(.el-input) {
+    flex: 1;
+  }
+}
+
+.storage-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .storage-size {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--el-color-primary);
+    min-width: 80px;
+  }
+}
+</style>

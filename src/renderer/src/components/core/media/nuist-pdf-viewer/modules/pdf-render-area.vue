@@ -1,11 +1,11 @@
 <template>
   <div
-    class="pdf-viewer-wrapper overflow-y-auto overflow-x-hidden bg-gray-100 flex-1 w-full relative box-border pt-20"
-    :style="rendererStyle"
     v-loading="isInitialLoading"
+    class="pdf-viewer-wrapper overflow-y-auto overflow-x-hidden bg-g-100 flex-1 w-full relative box-border pt-20"
+    :style="rendererStyle"
     element-loading-text="PDF渲染中..."
   >
-    <div class="pdf-container w-fit min-w-full mx-auto box-border" ref="pdfContainerRef"></div>
+    <div ref="pdfContainerRef" class="pdf-container w-fit min-w-full mx-auto box-border"></div>
   </div>
 </template>
 

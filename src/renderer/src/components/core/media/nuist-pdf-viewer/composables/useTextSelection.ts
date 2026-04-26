@@ -94,6 +94,7 @@ export function useTextSelection() {
     selectedText: ''
   })
 
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const getSelectedText = (): string => {
     const selection = window.getSelection()
     return selection?.toString().trim() || ''
@@ -262,8 +263,7 @@ export function useTextSelection() {
 
     try {
       document.execCommand('copy')
-    } catch (_e) {
-    }
+    } catch (_e) {}
   }
 
   return {

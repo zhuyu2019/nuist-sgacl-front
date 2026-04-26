@@ -88,8 +88,7 @@ const handleAction = (action: string) => {
 
 watch(
   () => props.visible,
-  () => {
-  }
+  () => {}
 )
 </script>
 

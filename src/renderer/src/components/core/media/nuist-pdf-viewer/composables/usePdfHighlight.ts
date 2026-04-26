@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
 import { usePdfViewer } from './usePdfViewer'
 import { getSavedSelectionRects } from './useTextSelection'
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 
 export interface Highlight {
   id: string
@@ -11,6 +12,7 @@ export interface Highlight {
   createdAt: string
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 export function usePdfHighlight() {
   const { pdfContainer } = usePdfViewer()
 

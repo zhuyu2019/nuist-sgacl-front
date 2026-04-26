@@ -107,6 +107,7 @@ export function useSideBar() {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const toggleThumbnails = async () => {
     showThumbnails.value = !showThumbnails.value
 

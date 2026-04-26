@@ -1,5 +1,22 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
 
+interface DownloadProgressData {
+  recordId: string
+  progress: number
+  receivedBytes: number
+  totalBytes: number
+}
+
+interface DownloadCompleteData {
+  recordId: string
+  filePath: string
+}
+
+interface DownloadErrorData {
+  recordId: string
+  error: string
+}
+
 interface Api {
   loginSuccess: () => void
   logout: () => void
@@ -7,6 +24,20 @@ interface Api {
   maximizeWindow: () => void
   closeWindow: () => void
   openPdfReader: (pdfUrl: string) => void
+  openDownloadWindow: (url?: string) => void
+  getPendingDownloadUrl: () => Promise<string | null>
+  getDirectorySize: (dirPath: string) => Promise<number>
+  startDownload: (url: string, name: string, recordId: string) => void
+  getDownloadPath: () => Promise<string>
+  setDownloadPath: (path: string) => Promise<boolean>
+  selectDownloadPath: () => Promise<string | null>
+  openDownloadFolder: (filePath: string) => void
+  deleteDownloadFile: (filePath: string) => Promise<boolean>
+  onDownloadStarted: (callback: (data: { name: string; recordId: string }) => void) => void
+  onDownloadProgress: (callback: (data: DownloadProgressData) => void) => void
+  onDownloadComplete: (callback: (data: DownloadCompleteData) => void) => void
+  onDownloadError: (callback: (data: DownloadErrorData) => void) => void
+  removeDownloadListeners: () => void
 }
 
 declare global {

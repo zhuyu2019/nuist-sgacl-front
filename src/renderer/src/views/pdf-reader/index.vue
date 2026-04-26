@@ -1,6 +1,10 @@
 <template>
   <div class="pdf-reader-page">
     <div class="pdf-reader-header">
+      <div class="header-left">
+        <NuistLogo :size="32" />
+        <span class="app-name">NUIST SGACL</span>
+      </div>
       <span class="title" :title="docTitle">{{ docTitle || 'PDF 阅读器' }}</span>
       <div class="header-right">
         <NuistIconButton
@@ -20,75 +24,57 @@
         />
       </div>
     </div>
-    <div class="pdf-reader-body" v-loading="loading" element-loading-text="正在加载 PDF...">
+    <div v-loading="loading" element-loading-text="正在加载 PDF..." class="pdf-reader-body">
       <NuistPdfViewer
-        v-if="pdfData"
-        :src="pdfData"
+        v-if="viewerUrl"
+        :pdf-file-url="viewerUrl"
         height="100%"
         :show-toolbar="true"
         :show-sidebar="false"
         @loaded="handleLoaded"
         @ready="handleReady"
         @error="handleError"
+        @menu-command="handleMenuCommand"
+        @history-select="handleHistorySelect"
       />
       <div v-else class="pdf-empty">
         <ElEmpty :description="emptyText" />
       </div>
     </div>
+    <PdfHelpDialog v-model:visible="showHelpDialog" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useUserStore } from '@/store/modules/user'
 import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
+import PdfHelpDialog from './modules/PdfHelpDialog.vue'
 
 defineOptions({ name: 'PdfReader' })
 
 const route = useRoute()
-const userStore = useUserStore()
 
 const relativeUrl = computed(() => {
   const url = route.query.url as string
   return url ? decodeURIComponent(url) : ''
 })
 
-const pdfData = ref<ArrayBuffer | null>(null)
+const fullUrl = computed(() => {
+  if (!relativeUrl.value) return ''
+  const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+  return relativeUrl.value.startsWith('http')
+    ? relativeUrl.value
+    : baseUrl + relativeUrl.value
+})
+
+const viewerUrl = ref('')
 const docTitle = ref('')
 const loading = ref(true)
 const emptyText = ref('无法加载 PDF')
 const isMaximized = ref(false)
 
-const loadPdf = async () => {
-  if (!relativeUrl.value) {
-    emptyText.value = '缺少 PDF 地址'
-    loading.value = false
-    return
-  }
-
-  try {
-    const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-    const fullUrl = relativeUrl.value.startsWith('http')
-      ? relativeUrl.value
-      : baseUrl + relativeUrl.value
-
-    const res = await fetch(fullUrl, {
-      headers: {
-        Authorization: userStore.accessToken
-      }
-    })
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`)
-    }
-
-    pdfData.value = await res.arrayBuffer()
-  } catch (error: any) {
-    console.error('PDF 加载失败:', error)
-    emptyText.value = `PDF 加载失败: ${error.message || '未知错误'}`
-    ElMessage.error('PDF 加载失败')
-    loading.value = false
-  }
-}
+onMounted(() => {
+  viewerUrl.value = fullUrl.value
+})
 
 const handleLoaded = (info: { totalPages: number; title?: string; author?: string }) => {
   docTitle.value = info.title || docTitle.value
@@ -104,6 +90,25 @@ const handleError = (err: Error) => {
   loading.value = false
 }
 
+const showHelpDialog = ref(false)
+
+const handleMenuCommand = (command: string) => {
+  switch (command) {
+    case 'export':
+      ElMessage.info('该功能正在开发')
+      break
+    case 'help':
+      showHelpDialog.value = true
+      break
+  }
+}
+
+const handleHistorySelect = (url: string) => {
+  viewerUrl.value = url
+  loading.value = true
+  docTitle.value = ''
+}
+
 const handleMinimize = () => {
   window.api?.minimizeWindow()
 }
@@ -116,10 +121,6 @@ const handleMaximize = () => {
 const handleClose = () => {
   window.api?.closeWindow()
 }
-
-onMounted(() => {
-  loadPdf()
-})
 </script>
 
 <style lang="scss" scoped>
@@ -127,7 +128,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #e8eaed;
+  background: var(--default-bg-color);
 }
 
 .pdf-reader-header {
@@ -136,8 +137,8 @@ onMounted(() => {
   align-items: center;
   justify-content: flex-end;
   height: 52px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-bottom: 1px solid var(--nuist-gray-300);
   -webkit-app-region: drag;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
@@ -149,11 +150,29 @@ onMounted(() => {
   max-width: 500px;
   font-size: 15px;
   font-weight: 500;
-  color: #303133;
+  color: var(--nuist-gray-900);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
+}
+
+.header-left {
+  position: absolute;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  z-index: 1;
+}
+
+.app-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nuist-gray-900);
+  white-space: nowrap;
 }
 
 .header-right {
@@ -165,6 +184,7 @@ onMounted(() => {
 .pdf-reader-body {
   flex: 1;
   overflow: hidden;
+  position: relative;
 }
 
 .pdf-empty {
@@ -172,26 +192,25 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  background: #e8eaed;
+  background: var(--default-bg-color);
 }
 
 .window-control-btn {
-  width: 46px;
-  height: 52px;
-  border-radius: 0;
-  transition: background-color 0.15s ease;
+  margin-left: 2px;
 
-  &:hover {
-    background-color: #f0f0f0;
+  &:hover :deep(.nuist-svg-icon) {
+    color: var(--el-color-primary);
   }
 }
 
 .close-btn {
+  margin-right: 20px;
+
   &:hover {
-    background-color: var(--el-color-danger);
+    background-color: var(--el-color-danger) !important;
 
     :deep(.nuist-svg-icon) {
-      color: #fff;
+      color: #fff !important;
     }
   }
 }

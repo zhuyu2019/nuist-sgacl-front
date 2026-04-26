@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { ref, nextTick } from 'vue'
 import { usePdfViewer } from './usePdfViewer'
 import { usePdfRender } from './usePdfRender'
 
@@ -43,6 +43,7 @@ export function usePdfControls() {
     WHEEL: 300
   }
 
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const clearSelection = () => {
     const selection = window.getSelection()
     if (!selection) return

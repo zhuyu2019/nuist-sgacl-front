@@ -126,6 +126,40 @@ export function useTheme() {
 /**
  * 初始化主题系统
  */
+/**
+ * 从 localStorage 同步主题设置（用于跨窗口同步）
+ * 直接读取 localStorage 并应用 DOM，不依赖 Pinia store
+ */
+export function syncThemeFromStorage() {
+  const el = document.documentElement
+  const settingKey = Object.keys(localStorage).find((k) => /^sys-v.+-setting$/.test(k))
+  if (!settingKey) return
+
+  try {
+    const stored = JSON.parse(localStorage.getItem(settingKey) || '{}')
+    const { systemThemeMode, systemThemeType, customRadius, boxBorderMode, colorWeak } = stored
+
+    let actualTheme = systemThemeType || 'light'
+    if (systemThemeMode === 'auto') {
+      actualTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    }
+
+    el.setAttribute('class', actualTheme === 'dark' ? 'dark' : '')
+    el.style.setProperty('--custom-radius', `${customRadius || '0.75'}rem`)
+
+    const boxMode = boxBorderMode ? 'border-mode' : 'shadow-mode'
+    el.setAttribute('data-box-mode', boxMode)
+
+    if (colorWeak) {
+      el.classList.add('color-weak')
+    } else {
+      el.classList.remove('color-weak')
+    }
+  } catch {
+    // 静默失败
+  }
+}
+
 export function initializeTheme() {
   const settingStore = useSettingStore()
   const prefersDark = usePreferredDark()
@@ -157,6 +191,13 @@ export function initializeTheme() {
     // 设置容器样式模式（border/shadow），确保所有窗口生效
     const boxMode = settingStore.boxBorderMode ? 'border-mode' : 'shadow-mode'
     el.setAttribute('data-box-mode', boxMode)
+
+    // 设置色弱模式
+    if (settingStore.colorWeak) {
+      el.classList.add('color-weak')
+    } else {
+      el.classList.remove('color-weak')
+    }
   }
 
   // 应用主题

@@ -18,6 +18,7 @@ export function usePdfRender() {
     disableNormalization: true
   }
 
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const loadPdfFromUrl = async (pdfUrl: string) => {
     if (!pdfContainer.value) return
 

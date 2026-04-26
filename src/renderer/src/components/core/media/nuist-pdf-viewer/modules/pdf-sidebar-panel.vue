@@ -1,19 +1,19 @@
 <template>
   <div
-    class="sidebar-panel w-64 bg-white border-r border-gray-200 flex flex-col h-full transition-all duration-300 ease-in-out"
-    :class="showPanel ? 'w-64' : 'w-0'"
+    class="sidebar-panel bg-[var(--default-box-color)] border-r border-g-300 flex flex-col h-full transition-all duration-300 ease-in-out"
+    :class="showPanel ? 'is-open' : 'w-0'"
   >
     <div class="sidebar-header shrink-0">
       <div class="tabs-container px-3 pb-3 mt-3">
-        <div class="tabs-wrapper bg-gray-100 rounded-lg p-1 flex gap-1">
+        <div class="tabs-wrapper bg-g-200 rounded-lg p-1 flex gap-1">
           <button
-            @click="activeTab = 'toc'"
             :class="[
               'tab-button flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all duration-200',
               activeTab === 'toc'
-                ? 'bg-white text-blue-600 shadow-sm'
-                : 'text-gray-600 hover:text-gray-800 hover:bg-gray-200/50'
+                ? 'bg-[var(--default-box-color)] text-blue-600 dark:text-white shadow-sm tab-panel-active'
+                : 'text-g-600 hover:text-g-800 hover:bg-g-200/50'
             ]"
+            @click="activeTab = 'toc'"
           >
             <span class="flex items-center justify-center gap-1.5">
               <i class="ri-list-check text-base"></i>
@@ -21,13 +21,13 @@
             </span>
           </button>
           <button
-            @click="activeTab = 'thumbnails'"
             :class="[
               'tab-button flex-1 py-2 px-3 rounded-md text-sm font-medium transition-all duration-200',
               activeTab === 'thumbnails'
-                ? 'bg-white text-blue-600 shadow-sm'
-                : 'text-gray-600 hover:text-gray-800 hover:bg-gray-200/50'
+                ? 'bg-[var(--default-box-color)] text-blue-600 dark:text-white shadow-sm tab-panel-active'
+                : 'text-g-600 hover:text-g-800 hover:bg-g-200/50'
             ]"
+            @click="activeTab = 'thumbnails'"
           >
             <span class="flex items-center justify-center gap-1.5">
               <i class="ri-image-line text-base"></i>
@@ -43,21 +43,24 @@
         <div
           v-for="(item, index) in tableOfContents"
           :key="index"
-          class="toc-item cursor-pointer py-1 px-2 rounded hover:bg-gray-100 text-sm transition-colors flex justify-between items-center"
+          class="toc-item cursor-pointer py-1 px-2 rounded hover:bg-g-200 text-sm transition-colors flex justify-between items-center gap-1 overflow-hidden"
           :style="{ paddingLeft: `${(item.level - 1) * 16 + 5}px` }"
           @click="handleJumpToPage(item.page)"
         >
-          <span>{{ item.title }}</span>
-          <span class="text-xs ml-2 text-gray-500">{{ item.page }}</span>
+          <el-tooltip :content="item.title" :disabled="!isTextOverflowed(index)" placement="right">
+            <span
+              :ref="(el) => setTitleRef(el, index)"
+              class="text-g-900 truncate flex-1 min-w-0"
+              >{{ item.title }}</span
+            >
+          </el-tooltip>
+          <span class="text-xs ml-2 text-g-500 shrink-0">{{ item.page }}</span>
         </div>
       </div>
-      <div
-        v-else
-        class="no-toc-message flex items-center justify-center h-full text-gray-500 text-sm"
-      >
+      <div v-else class="no-toc-message flex items-center justify-center h-full text-g-500 text-sm">
         <div class="text-center">
           <svg
-            class="w-12 h-12 mx-auto mb-2 text-gray-300"
+            class="w-12 h-12 mx-auto mb-2 text-g-300"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -76,20 +79,23 @@
 
     <div v-show="activeTab === 'thumbnails'" class="sidebar-content p-4 overflow-y-auto flex-1">
       <div
-        v-for="(thumbnail, _idx) in thumbnails"
+        v-for="thumbnail in thumbnails"
         :key="thumbnail.pageNumber"
-        class="thumbnail-item cursor-pointer mb-3 p-2 rounded hover:bg-gray-100 transition-colors"
+        class="thumbnail-item cursor-pointer mb-3 p-2 rounded hover:bg-g-200 transition-colors"
         :class="{ 'ring-2 ring-blue-500': currentPage === thumbnail.pageNumber }"
         @click="handleJumpToPage(thumbnail.pageNumber)"
       >
-        <div class="thumbnail-container rounded w-full aspect-3/4 overflow-hidden">
+        <div
+          class="thumbnail-container rounded mx-auto overflow-hidden"
+          style="width: 80%; aspect-ratio: 3/4"
+        >
           <img
             :src="thumbnail.dataUrl"
             class="w-full h-full object-contain"
             alt="第 {{ thumbnail.pageNumber }} 页"
           />
         </div>
-        <div class="text-xs text-center mt-1">{{ thumbnail.pageNumber }}</div>
+        <div class="text-xs text-center mt-1 text-g-600">{{ thumbnail.pageNumber }}</div>
       </div>
     </div>
   </div>
@@ -117,6 +123,18 @@ const { toggleTableOfContents, toggleThumbnails } = useSideBar()
 
 const activeTab = ref<'toc' | 'thumbnails'>(props.defaultTab || 'toc')
 
+const overflowMap = new Map<number, boolean>()
+
+const setTitleRef = (el: unknown, index: number) => {
+  if (el instanceof HTMLElement) {
+    overflowMap.set(index, el.scrollWidth > el.clientWidth)
+  }
+}
+
+const isTextOverflowed = (index: number) => {
+  return overflowMap.get(index) ?? false
+}
+
 watch(
   () => props.defaultTab,
   (newTab) => {
@@ -141,22 +159,17 @@ const handleJumpToPage = (page: number) => {
 .sidebar-panel {
   overflow: hidden;
   flex-shrink: 0;
-}
+  width: 0;
 
-.sidebar-panel.w-0 {
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.sidebar-panel.w-64 {
-  overflow: visible;
-}
-
-.close-button {
-  &:hover {
-    i {
-      color: #374151;
-    }
+  &.is-open {
+    width: 19.25rem;
+    overflow: visible;
   }
+}
+
+:global(.dark) .tab-panel-active {
+  box-shadow:
+    inset 0 0 0 1px var(--nuist-gray-500),
+    0 1px 2px 0 rgb(0 0 0 / 0.05) !important;
 }
 </style>

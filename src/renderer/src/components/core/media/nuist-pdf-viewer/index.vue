@@ -9,9 +9,9 @@
       />
 
       <div class="flex-1 flex flex-col overflow-hidden relative">
+        <PdfFloatingMenu :current-url="props.pdfFileUrl" class="pdf-floating-menu" @command="handleMenuCommand" />
         <Toolbar
           :toolbar-config="toolbarConfig"
-          :pdf-file-url="props.pdfFileUrl"
           @zoom-in="zoomIn"
           @zoom-out="zoomOut"
           @reset-scale="resetScale"
@@ -45,6 +45,8 @@ import Toolbar from './modules/pdf-toolbar.vue'
 import PdfSidebarPanel from './modules/pdf-sidebar-panel.vue'
 import PdfRenderer from './modules/pdf-render-area.vue'
 import TextSelectionMenu from './modules/text-selection-menu.vue'
+import PdfFloatingMenu from './modules/PdfFloatingMenu.vue'
+import { usePdfHistoryStore } from '@/store/modules/pdfHistory'
 import { usePdfViewer } from './composables/usePdfViewer'
 import { usePdfRender } from './composables/usePdfRender'
 import { usePdfControls } from './composables/usePdfControls'
@@ -74,6 +76,8 @@ const emit = defineEmits<{
   (e: 'error', err: Error): void
   (e: 'ready'): void
   (e: 'page-change', page: number): void
+  (e: 'menu-command', cmd: string): void
+  (e: 'history-select', url: string): void
 }>()
 
 const defaultToolbarConfig: ToolbarConfig = {
@@ -86,6 +90,8 @@ const defaultToolbarConfig: ToolbarConfig = {
   isEnableTextSelection: true,
   isOnlyRenderFirstPage: false
 }
+
+const pdfHistoryStore = usePdfHistoryStore()
 
 const { setPdfContainer } = usePdfViewer()
 const { loadPdfFromUrl, loadPdfFromData } = usePdfRender()
@@ -104,6 +110,24 @@ const {
 
 const handleMenuActionWithHighlight = (action: string, text: string) => {
   handleMenuAction(action, text)
+}
+
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+const handleMenuCommand = (cmd: string) => {
+  if (cmd === 'download') {
+    const downloadUrl = props.pdfFileUrl || (typeof props.src === 'string' ? props.src : '')
+    if (downloadUrl) {
+      window.api?.openDownloadWindow(downloadUrl)
+    }
+    return
+  }
+
+  if (cmd.startsWith('history:')) {
+    emit('history-select', cmd.slice(8))
+    return
+  }
+
+  emit('menu-command', cmd)
 }
 
 defineExpose({
@@ -157,11 +181,17 @@ const loadPdf = async () => {
     }
     const metadata = await usePdfViewer().pdfDocument.value?.getMetadata()
     const info = (metadata?.info as Record<string, unknown>) || {}
+    const loadedTitle = (info.Title as string | undefined) || ''
     emit('loaded', {
       totalPages: usePdfViewer().totalPages.value,
-      title: info.Title as string | undefined,
+      title: loadedTitle,
       author: info.Author as string | undefined
     })
+
+    const historyUrl = props.pdfFileUrl || (typeof props.src === 'string' ? props.src : '')
+    if (historyUrl) {
+      pdfHistoryStore.addRecord(historyUrl, loadedTitle)
+    }
     emit('ready')
   } catch (error) {
     console.error('[PDF]', error)
@@ -172,10 +202,34 @@ const loadPdf = async () => {
 
 let isMounted = false
 
-const startLoad = () => {
+const cleanupPdfContainer = () => {
+  const container = usePdfViewer().pdfContainer.value
+  if (container) {
+    container.innerHTML = ''
+  }
+  usePdfViewer().renderedPages.clear()
+}
+
+const startLoad = async () => {
   if (!isMounted) return
   if (props.pdfFileUrl) {
-    loadPdfFromUrl(props.pdfFileUrl)
+    try {
+      cleanupPdfContainer()
+      await loadPdfFromUrl(props.pdfFileUrl)
+      const metadata = await usePdfViewer().pdfDocument.value?.getMetadata()
+      const info = (metadata?.info as Record<string, unknown>) || {}
+      const loadedTitle = (info.Title as string | undefined) || ''
+      emit('loaded', {
+        totalPages: usePdfViewer().totalPages.value,
+        title: loadedTitle,
+        author: info.Author as string | undefined
+      })
+      pdfHistoryStore.addRecord(props.pdfFileUrl, loadedTitle)
+      emit('ready')
+    } catch (error) {
+      console.error('[PDF]', error)
+      emit('error', error instanceof Error ? error : new Error(String(error)))
+    }
   } else if (props.src) {
     loadPdf()
   }
@@ -192,4 +246,13 @@ onMounted(() => {
 
 <style lang="scss">
 @use './styles/index.scss';
+</style>
+
+<style scoped lang="scss">
+.pdf-floating-menu {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  z-index: 30;
+}
 </style>

@@ -122,6 +122,9 @@
           <div class="breathing-dot absolute top-2 right-2 size-1.5 !bg-success rounded-full"></div>
         </NuistIconButton>
 
+        <!-- 下载管理按钮 -->
+        <NuistIconButton icon="ri:download-line" class="download-btn" @click="openDownloadWindow" />
+
         <!-- 设置按钮 -->
         <div v-if="shouldShowSettings">
           <ElPopover :visible="showSettingGuide" placement="bottom-start" :width="190" :offset="0">
@@ -291,6 +294,13 @@ const changeLanguage = (lang: LanguageEnum): void => {
   locale.value = lang
   userStore.setLanguage(lang)
   reload(50)
+}
+
+/**
+ * 打开下载管理窗口
+ */
+const openDownloadWindow = (): void => {
+  window.api?.openDownloadWindow()
 }
 
 /**

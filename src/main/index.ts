@@ -1,6 +1,7 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { join } from 'path'
+import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
+import { join, dirname } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
@@ -8,6 +9,25 @@ process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 let loginWindow: BrowserWindow | null = null
 let mainWindow: BrowserWindow | null = null
 const pdfReaderWindows: BrowserWindow[] = []
+let downloadWindow: BrowserWindow | null = null
+
+let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
+let pendingDownloadUrl: string | null = null
+const pendingDownloads = new Map<string, { name: string; recordId: string }>()
+
+function ensureDir(dir: string): void {
+  if (!existsSync(dir)) {
+    mkdirSync(dir, { recursive: true })
+  }
+}
+
+function broadcastToAll(channel: string, data: any): void {
+  BrowserWindow.getAllWindows().forEach((w) => {
+    if (!w.isDestroyed()) {
+      w.webContents.send(channel, data)
+    }
+  })
+}
 
 function createLoginWindow(): void {
   loginWindow = new BrowserWindow({
@@ -109,11 +129,159 @@ function createPdfReaderWindow(pdfUrl: string): void {
   }
 }
 
+function createDownloadWindow(): void {
+  if (downloadWindow && !downloadWindow.isDestroyed()) {
+    downloadWindow.focus()
+    return
+  }
+
+  const dw = new BrowserWindow({
+    width: 800,
+    height: 600,
+    show: false,
+    frame: false,
+    icon: icon,
+    resizable: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+
+  dw.on('ready-to-show', () => {
+    dw.show()
+  })
+
+  dw.on('closed', () => {
+    downloadWindow = null
+  })
+
+  downloadWindow = dw
+
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    dw.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#/download`)
+  } else {
+    dw.loadFile(join(__dirname, '../renderer/index.html'), { hash: '/download' })
+  }
+}
+
+function registerDownloadIpc(): void {
+  ipcMain.handle('get-download-path', () => defaultDownloadPath)
+
+  ipcMain.handle('set-download-path', (_, path: string) => {
+    defaultDownloadPath = path
+    ensureDir(path)
+    return true
+  })
+
+  ipcMain.on('start-download', (event, { url, name, recordId }) => {
+    ensureDir(defaultDownloadPath)
+    pendingDownloads.set(url, { name, recordId })
+    broadcastToAll('download-started', { name, recordId })
+    const win = BrowserWindow.fromWebContents(event.sender)
+    win?.webContents.downloadURL(url)
+  })
+
+  ipcMain.on('open-download-folder', (_, filePath: string) => {
+    const dir = dirname(filePath)
+    if (existsSync(dir)) {
+      shell.openPath(dir)
+    } else if (existsSync(filePath)) {
+      shell.showItemInFolder(filePath)
+    }
+  })
+
+  ipcMain.handle('delete-download-file', (_, filePath: string) => {
+    try {
+      if (existsSync(filePath)) {
+        unlinkSync(filePath)
+      }
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  ipcMain.handle('get-pending-download-url', () => {
+    const url = pendingDownloadUrl
+    pendingDownloadUrl = null
+    return url
+  })
+
+  ipcMain.handle('get-directory-size', async (_event, dirPath: string) => {
+    let total = 0
+    try {
+      const walk = (dir: string): void => {
+        const entries = readdirSync(dir, { withFileTypes: true })
+        for (const entry of entries) {
+          const fullPath = join(dir, entry.name)
+          if (entry.isDirectory()) {
+            walk(fullPath)
+          } else {
+            total += statSync(fullPath).size
+          }
+        }
+      }
+      if (existsSync(dirPath)) walk(dirPath)
+    } catch {
+      return 0
+    }
+    return total
+  })
+
+  ipcMain.handle('select-download-path', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+      defaultPath: defaultDownloadPath
+    })
+    if (!result.canceled && result.filePaths.length > 0) {
+      defaultDownloadPath = result.filePaths[0]
+      return result.filePaths[0]
+    }
+    return null
+  })
+}
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.nuist.sgacl')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
+  })
+
+  registerDownloadIpc()
+
+  session.defaultSession.on('will-download', (_event, item) => {
+    const url = item.getURL()
+    const pending = pendingDownloads.get(url)
+    if (!pending) return
+
+    ensureDir(defaultDownloadPath)
+    const filePath = join(defaultDownloadPath, pending.name)
+    item.setSavePath(filePath)
+
+    item.on('updated', (_event, state) => {
+      if (state === 'progressing') {
+        const received = item.getReceivedBytes()
+        const total = item.getTotalBytes()
+        const percent = total > 0 ? Math.round((received / total) * 100) : item.getPercentComplete()
+        broadcastToAll('download-progress', {
+          recordId: pending.recordId,
+          progress: percent,
+          receivedBytes: received,
+          totalBytes: total
+        })
+      }
+    })
+
+    item.on('done', (_event, state) => {
+      if (state === 'completed') {
+        broadcastToAll('download-complete', { recordId: pending.recordId, filePath })
+      } else {
+        broadcastToAll('download-error', { recordId: pending.recordId, error: state })
+      }
+      pendingDownloads.delete(url)
+    })
   })
 
   ipcMain.on('login-success', () => {
@@ -153,6 +321,11 @@ app.whenReady().then(() => {
 
   ipcMain.on('open-pdf-reader', (_, pdfUrl: string) => {
     createPdfReaderWindow(pdfUrl)
+  })
+
+  ipcMain.on('open-download-window', (_event, url) => {
+    pendingDownloadUrl = url || null
+    createDownloadWindow()
   })
 
   createLoginWindow()

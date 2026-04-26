@@ -25,6 +25,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'PDF阅读器', isHideTab: true }
   },
   {
+    path: '/download',
+    name: 'Download',
+    component: () => import('@views/download/index.vue'),
+    meta: { title: '下载管理', isHideTab: true }
+  },
+  {
     path: '/auth/login',
     name: 'Login',
     component: () => import('@views/auth/login/index.vue'),

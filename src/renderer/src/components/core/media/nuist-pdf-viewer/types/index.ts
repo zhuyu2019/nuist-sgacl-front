@@ -33,6 +33,7 @@ export interface ThumbnailItem {
 export type CursorMode = 'pan' | 'select'
 
 export interface PdfState {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   pdfDocument: any | null
   currentScale: number
   pdfContainer: HTMLElement | null

@@ -122,9 +122,16 @@ export function usePdfViewer() {
   const initPdfDocument = async (source: string | Uint8Array) => {
     isInitialLoading.value = true
     if (pdfDocument.value) {
+      try {
+        await pdfDocument.value.destroy()
+      } catch {
+        // ignore destroy errors
+      }
       pdfDocument.value = null
       renderedPages.clear()
       totalPages.value = 0
+      currentPage.value = 1
+      jumpToPage.value = 1
     }
 
     const params: any = {

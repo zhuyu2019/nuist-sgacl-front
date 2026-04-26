@@ -18,7 +18,7 @@ import en from 'element-plus/es/locale/lang/en'
 import { systemUpgrade } from './utils/sys'
 import { toggleTransition } from './utils/ui/animation'
 import { checkStorageCompatibility } from './utils/storage'
-import { initializeTheme } from './hooks/core/useTheme'
+import { initializeTheme, syncThemeFromStorage } from './hooks/core/useTheme'
 
 const userStore = useUserStore()
 const { language } = storeToRefs(userStore)
@@ -39,6 +39,13 @@ onMounted(() => {
   checkStorageCompatibility()
   toggleTransition(false)
   systemUpgrade()
+
+  // 跨窗口主题同步：监听 localStorage 变化（PDF 阅读器等子窗口同步主窗口主题）
+  window.addEventListener('storage', (e) => {
+    if (e.key && (e.key.includes('-setting') || e.key === 'sys-theme')) {
+      syncThemeFromStorage()
+    }
+  })
 
   // 检查是否需要显示登录欢迎通知（仅在非登录页面显示）
   const welcomeData = localStorage.getItem('loginWelcome')
