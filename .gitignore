@@ -4,3 +4,17 @@ out
 .DS_Store
 .eslintcache
 *.log*
+nul
+
+# 环境变量
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# 自动生成
+src/renderer/src/types/import/auto-imports.d.ts
+src/renderer/src/types/import/components.d.ts
