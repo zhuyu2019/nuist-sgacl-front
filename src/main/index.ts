@@ -1,7 +1,7 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
 import { join, dirname } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
+import { existsSync, mkdirSync, unlinkSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
@@ -209,23 +209,30 @@ function registerDownloadIpc(): void {
   })
 
   ipcMain.handle('get-directory-size', async (_event, dirPath: string) => {
+    if (!existsSync(dirPath)) return 0
+    const { readdir, stat } = await import('fs/promises')
     let total = 0
-    try {
-      const walk = (dir: string): void => {
-        const entries = readdirSync(dir, { withFileTypes: true })
+    const walk = async (dir: string): Promise<void> => {
+      try {
+        const entries = await readdir(dir, { withFileTypes: true })
         for (const entry of entries) {
-          const fullPath = join(dir, entry.name)
-          if (entry.isDirectory()) {
-            walk(fullPath)
-          } else {
-            total += statSync(fullPath).size
+          try {
+            const fullPath = join(dir, entry.name)
+            if (entry.isDirectory()) {
+              await walk(fullPath)
+            } else if (entry.isFile()) {
+              const s = await stat(fullPath)
+              total += s.size
+            }
+          } catch {
+            // skip inaccessible entries
           }
         }
+      } catch {
+        // skip inaccessible directories
       }
-      if (existsSync(dirPath)) walk(dirPath)
-    } catch {
-      return 0
     }
+    await walk(dirPath)
     return total
   })
 

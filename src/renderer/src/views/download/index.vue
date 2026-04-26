@@ -131,8 +131,12 @@ const saveSettings = async () => {
 
 const calcStorage = async () => {
   calcLoading.value = true
-  const bytes = await window.api?.getDirectorySize(downloadPath.value) || 0
-  storageText.value = formatBytes(bytes)
+  try {
+    const bytes = await window.api?.getDirectorySize(downloadPath.value) || 0
+    storageText.value = formatBytes(bytes)
+  } catch {
+    storageText.value = '统计失败'
+  }
   calcLoading.value = false
 }
 
