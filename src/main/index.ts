@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
 import { join, dirname } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync } from 'fs'
+import { readdir, stat } from 'fs/promises'
 import icon from '../../resources/icon.png?asset'
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
@@ -210,7 +211,6 @@ function registerDownloadIpc(): void {
 
   ipcMain.handle('get-directory-size', async (_event, dirPath: string) => {
     if (!existsSync(dirPath)) return 0
-    const { readdir, stat } = await import('fs/promises')
     let total = 0
     const walk = async (dir: string): Promise<void> => {
       try {
