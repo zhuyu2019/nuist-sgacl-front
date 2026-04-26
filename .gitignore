@@ -18,3 +18,10 @@ nul
 # 自动生成
 src/renderer/src/types/import/auto-imports.d.ts
 src/renderer/src/types/import/components.d.ts
+
+# 计划/文档（已整合到根目录 AGENTS.md）
+AGENTS.md
+MIGRATION_PLAN.md
+git_record.md
+PDF_READER_PROGRESS.md
+PAPER_MANAGE_PROGRESS.md
