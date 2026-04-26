@@ -12,51 +12,52 @@
 </template>
 
 <script setup lang="ts">
-  import { useUserStore } from './store/modules/user'
-  import zh from 'element-plus/es/locale/lang/zh-cn'
-  import en from 'element-plus/es/locale/lang/en'
-  import { systemUpgrade } from './utils/sys'
-  import { toggleTransition } from './utils/ui/animation'
-  import { checkStorageCompatibility } from './utils/storage'
-  import { initializeTheme } from './hooks/core/useTheme'
+import { useUserStore } from './store/modules/user'
+import zh from 'element-plus/es/locale/lang/zh-cn'
+import en from 'element-plus/es/locale/lang/en'
+import { systemUpgrade } from './utils/sys'
+import { toggleTransition } from './utils/ui/animation'
+import { checkStorageCompatibility } from './utils/storage'
+import { initializeTheme } from './hooks/core/useTheme'
 
-  const userStore = useUserStore()
-  const { language } = storeToRefs(userStore)
+const userStore = useUserStore()
+const { language } = storeToRefs(userStore)
 
-  const locales = {
-    zh: zh,
-    en: en
-  }
+const locales = {
+  zh: zh,
+  en: en
+}
 
-  onBeforeMount(() => {
-    toggleTransition(true)
-    initializeTheme()
-  })
+onBeforeMount(() => {
+  toggleTransition(true)
+  initializeTheme()
+})
 
-  onMounted(() => {
-    checkStorageCompatibility()
-    toggleTransition(false)
-    systemUpgrade()
-    
-    // 检查是否需要显示登录欢迎通知
-    const welcomeData = localStorage.getItem('loginWelcome')
-    if (welcomeData) {
-      try {
-        const { title, message } = JSON.parse(welcomeData)
-        // 延迟显示，确保主窗口已加载完成
-        setTimeout(() => {
-          ElNotification({
-            title,
-            type: 'success',
-            duration: 2500,
-            zIndex: 10000,
-            message
-          })
-        }, 800)
-        localStorage.removeItem('loginWelcome')
-      } catch (e) {
-        console.error('解析欢迎通知数据失败:', e)
-      }
+const route = useRoute()
+
+onMounted(() => {
+  checkStorageCompatibility()
+  toggleTransition(false)
+  systemUpgrade()
+
+  // 检查是否需要显示登录欢迎通知（仅在非登录页面显示）
+  const welcomeData = localStorage.getItem('loginWelcome')
+  if (welcomeData && !route.path.startsWith('/auth/')) {
+    try {
+      const { title, message } = JSON.parse(welcomeData)
+      setTimeout(() => {
+        ElNotification({
+          title,
+          type: 'success',
+          duration: 2500,
+          zIndex: 10000,
+          message
+        })
+      }, 800)
+      localStorage.removeItem('loginWelcome')
+    } catch (e) {
+      console.error('解析欢迎通知数据失败:', e)
     }
-  })
+  }
+})
 </script>

@@ -1,7 +1,7 @@
 ﻿<template>
   <NuistBasicBanner
     class="justify-center !h-53 mb-5 max-sm:!pt-8 max-sm:!h-48 max-sm:mb-4"
-    :title="`欢迎回来 ${userInfo.userName}`"
+    :title="`欢迎回来 ${userInfo.realName ? userInfo.userName + ' · ' + userInfo.realName : userInfo.userName}`"
     boxStyle="!bg-theme/10"
     titleColor="var(--nuist-gray-900)"
     :decoration="false"
@@ -30,14 +30,20 @@
             prefix="¥"
             separator=","
           />
-          <NuistSvgIcon icon="ri:arrow-right-up-line" class="text-xl text-success relative -top-2" />
+          <NuistSvgIcon
+            icon="ri:arrow-right-up-line"
+            class="text-xl text-success relative -top-2"
+          />
         </p>
         <p class="mt-1 text-sm text-g-700">今日销售额</p>
       </div>
       <div class="mr-8">
         <p class="text-3xl">
           <NuistCountTo class="number box-title" :target="35" :duration="1500" suffix="%" />
-          <NuistSvgIcon icon="ri:arrow-right-up-line" class="text-xl text-success relative -top-2" />
+          <NuistSvgIcon
+            icon="ri:arrow-right-up-line"
+            class="text-xl text-success relative -top-2"
+          />
         </p>
         <p class="mt-1 text-sm text-g-700">较昨日</p>
       </div>
@@ -46,20 +52,20 @@
 </template>
 
 <script setup lang="ts">
-  import bannerCover from '@imgs/login/lf_icon2.webp'
-  import { useUserStore } from '@/store/modules/user'
+import bannerCover from '@imgs/login/lf_icon2.webp'
+import { useUserStore } from '@/store/modules/user'
 
-  const userStore = useUserStore()
+const userStore = useUserStore()
 
-  /**
-   * 获取当前用户信息
-   */
-  const userInfo = computed(() => userStore.getUserInfo)
+/**
+ * 获取当前用户信息
+ */
+const userInfo = computed(() => userStore.getUserInfo)
 
-  /**
-   * 处理横幅点击事件
-   */
-  const handleBannerClick = (): void => {
-    // TODO: 添加横幅点击处理逻辑
-  }
+/**
+ * 处理横幅点击事件
+ */
+const handleBannerClick = (): void => {
+  // TODO: 添加横幅点击处理逻辑
+}
 </script>

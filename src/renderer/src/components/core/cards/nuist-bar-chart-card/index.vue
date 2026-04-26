@@ -27,66 +27,66 @@
 </template>
 
 <script setup lang="ts">
-  import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
-  import { type EChartsOption } from '@/plugins/echarts'
+import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
+import { type EChartsOption } from '@/plugins/echarts'
 
-  defineOptions({ name: 'NuistBarChartCard' })
+defineOptions({ name: 'NuistBarChartCard' })
 
-  interface Props {
-    value: number
-    label: string
-    percentage: number
-    date?: string
-    height?: number
-    color?: string
-    chartData: number[]
-    barWidth?: string
-    isMiniChart?: boolean
-  }
+interface Props {
+  value: number
+  label: string
+  percentage: number
+  date?: string
+  height?: number
+  color?: string
+  chartData: number[]
+  barWidth?: string
+  isMiniChart?: boolean
+}
 
-  const props = withDefaults(defineProps<Props>(), {
-    height: 11,
-    barWidth: '26%'
-  })
+const props = withDefaults(defineProps<Props>(), {
+  height: 11,
+  barWidth: '26%'
+})
 
-  const { chartRef } = useChartComponent({
-    props: {
-      height: `${props.height}rem`,
-      loading: false,
-      isEmpty: !props.chartData?.length || props.chartData.every((val) => val === 0)
-    },
-    checkEmpty: () => !props.chartData?.length || props.chartData.every((val) => val === 0),
-    watchSources: [() => props.chartData, () => props.color, () => props.barWidth],
-    generateOptions: (): EChartsOption => {
-      const computedColor = props.color || useChartOps().themeColor
+const { chartRef } = useChartComponent({
+  props: {
+    height: `${props.height}rem`,
+    loading: false,
+    isEmpty: !props.chartData?.length || props.chartData.every((val) => val === 0)
+  },
+  checkEmpty: () => !props.chartData?.length || props.chartData.every((val) => val === 0),
+  watchSources: [() => props.chartData, () => props.color, () => props.barWidth],
+  generateOptions: (): EChartsOption => {
+    const computedColor = props.color || useChartOps().themeColor
 
-      return {
-        grid: {
-          top: 0,
-          right: 0,
-          bottom: 15,
-          left: 0
-        },
-        xAxis: {
-          type: 'category',
-          show: false
-        },
-        yAxis: {
-          type: 'value',
-          show: false
-        },
-        series: [
-          {
-            data: props.chartData,
-            type: 'bar',
-            barWidth: props.barWidth,
-            itemStyle: {
-              color: computedColor,
-              borderRadius: 2
-            }
+    return {
+      grid: {
+        top: 0,
+        right: 0,
+        bottom: 15,
+        left: 0
+      },
+      xAxis: {
+        type: 'category',
+        show: false
+      },
+      yAxis: {
+        type: 'value',
+        show: false
+      },
+      series: [
+        {
+          data: props.chartData,
+          type: 'bar',
+          barWidth: props.barWidth,
+          itemStyle: {
+            color: computedColor,
+            borderRadius: 2
           }
-        ]
-      }
+        }
+      ]
     }
-  })
+  }
+})
 </script>

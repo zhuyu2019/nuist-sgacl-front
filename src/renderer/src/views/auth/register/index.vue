@@ -86,157 +86,153 @@
 </template>
 
 <script setup lang="ts">
-  import { useI18n } from 'vue-i18n'
-  import type { FormInstance, FormRules } from 'element-plus'
-  import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
-  import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
+import { useI18n } from 'vue-i18n'
+import type { FormInstance, FormRules } from 'element-plus'
+import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
+import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
 
-  defineOptions({ name: 'Register' })
+defineOptions({ name: 'Register' })
 
-  interface RegisterForm {
-    username: string
-    password: string
-    confirmPassword: string
-    agreement: boolean
+interface RegisterForm {
+  username: string
+  password: string
+  confirmPassword: string
+  agreement: boolean
+}
+
+const USERNAME_MIN_LENGTH = 3
+const USERNAME_MAX_LENGTH = 20
+const PASSWORD_MIN_LENGTH = 6
+const REDIRECT_DELAY = 1000
+
+const { t, locale } = useI18n()
+const router = useRouter()
+const formRef = ref<FormInstance>()
+
+const loading = ref(false)
+const formKey = ref(0)
+
+// 监听语言切换，重置表单
+watch(locale, () => {
+  formKey.value++
+})
+
+const formData = reactive<RegisterForm>({
+  username: '',
+  password: '',
+  confirmPassword: '',
+  agreement: false
+})
+
+/**
+ * 验证密码
+ * 当密码输入后，如果确认密码已填写，则触发确认密码的验证
+ */
+const validatePassword = (_rule: any, value: string, callback: (error?: Error) => void) => {
+  if (!value) {
+    callback(new Error(t('register.placeholder.password')))
+    return
   }
 
-  const USERNAME_MIN_LENGTH = 3
-  const USERNAME_MAX_LENGTH = 20
-  const PASSWORD_MIN_LENGTH = 6
-  const REDIRECT_DELAY = 1000
-
-  const { t, locale } = useI18n()
-  const router = useRouter()
-  const formRef = ref<FormInstance>()
-
-  const loading = ref(false)
-  const formKey = ref(0)
-
-  // 监听语言切换，重置表单
-  watch(locale, () => {
-    formKey.value++
-  })
-
-  const formData = reactive<RegisterForm>({
-    username: '',
-    password: '',
-    confirmPassword: '',
-    agreement: false
-  })
-
-  /**
-   * 验证密码
-   * 当密码输入后，如果确认密码已填写，则触发确认密码的验证
-   */
-  const validatePassword = (_rule: any, value: string, callback: (error?: Error) => void) => {
-    if (!value) {
-      callback(new Error(t('register.placeholder.password')))
-      return
-    }
-
-    if (formData.confirmPassword) {
-      formRef.value?.validateField('confirmPassword')
-    }
-
-    callback()
+  if (formData.confirmPassword) {
+    formRef.value?.validateField('confirmPassword')
   }
 
-  /**
-   * 验证确认密码
-   * 检查确认密码是否与密码一致
-   */
-  const validateConfirmPassword = (
-    _rule: any,
-    value: string,
-    callback: (error?: Error) => void
-  ) => {
-    if (!value) {
-      callback(new Error(t('register.rule.confirmPasswordRequired')))
-      return
-    }
+  callback()
+}
 
-    if (value !== formData.password) {
-      callback(new Error(t('register.rule.passwordMismatch')))
-      return
-    }
-
-    callback()
+/**
+ * 验证确认密码
+ * 检查确认密码是否与密码一致
+ */
+const validateConfirmPassword = (_rule: any, value: string, callback: (error?: Error) => void) => {
+  if (!value) {
+    callback(new Error(t('register.rule.confirmPasswordRequired')))
+    return
   }
 
-  /**
-   * 验证用户协议
-   * 确保用户已勾选同意协议
-   */
-  const validateAgreement = (_rule: any, value: boolean, callback: (error?: Error) => void) => {
-    if (!value) {
-      callback(new Error(t('register.rule.agreementRequired')))
-      return
-    }
-    callback()
+  if (value !== formData.password) {
+    callback(new Error(t('register.rule.passwordMismatch')))
+    return
   }
 
-  const rules = computed<FormRules<RegisterForm>>(() => ({
-    username: [
-      { required: true, message: t('register.placeholder.username'), trigger: 'blur' },
-      {
-        min: USERNAME_MIN_LENGTH,
-        max: USERNAME_MAX_LENGTH,
-        message: t('register.rule.usernameLength'),
-        trigger: 'blur'
-      }
-    ],
-    password: [
-      { required: true, validator: validatePassword, trigger: 'blur' },
-      { min: PASSWORD_MIN_LENGTH, message: t('register.rule.passwordLength'), trigger: 'blur' }
-    ],
-    confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }],
-    agreement: [{ validator: validateAgreement, trigger: 'change' }]
-  }))
+  callback()
+}
 
-  /**
-   * 注册用户
-   * 验证表单后提交注册请求
-   */
-  const register = async () => {
-    if (!formRef.value) return
-
-    try {
-      await formRef.value.validate()
-      loading.value = true
-
-      // TODO: 替换为真实 API 调用
-      // const params = {
-      //   username: formData.username,
-      //   password: formData.password
-      // }
-      // const res = await AuthService.register(params)
-      // if (res.code === ApiStatus.success) {
-      //   ElMessage.success('注册成功')
-      //   toLogin()
-      // }
-
-      // 模拟注册请求
-      setTimeout(() => {
-        loading.value = false
-        ElMessage.success('注册成功')
-        toLogin()
-      }, REDIRECT_DELAY)
-    } catch (error) {
-      console.error('表单验证失败:', error)
-      loading.value = false
-    }
+/**
+ * 验证用户协议
+ * 确保用户已勾选同意协议
+ */
+const validateAgreement = (_rule: any, value: boolean, callback: (error?: Error) => void) => {
+  if (!value) {
+    callback(new Error(t('register.rule.agreementRequired')))
+    return
   }
+  callback()
+}
 
-  /**
-   * 跳转到登录页面
-   */
-  const toLogin = () => {
+const rules = computed<FormRules<RegisterForm>>(() => ({
+  username: [
+    { required: true, message: t('register.placeholder.username'), trigger: 'blur' },
+    {
+      min: USERNAME_MIN_LENGTH,
+      max: USERNAME_MAX_LENGTH,
+      message: t('register.rule.usernameLength'),
+      trigger: 'blur'
+    }
+  ],
+  password: [
+    { required: true, validator: validatePassword, trigger: 'blur' },
+    { min: PASSWORD_MIN_LENGTH, message: t('register.rule.passwordLength'), trigger: 'blur' }
+  ],
+  confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }],
+  agreement: [{ validator: validateAgreement, trigger: 'change' }]
+}))
+
+/**
+ * 注册用户
+ * 验证表单后提交注册请求
+ */
+const register = async () => {
+  if (!formRef.value) return
+
+  try {
+    await formRef.value.validate()
+    loading.value = true
+
+    // TODO: 替换为真实 API 调用
+    // const params = {
+    //   username: formData.username,
+    //   password: formData.password
+    // }
+    // const res = await AuthService.register(params)
+    // if (res.code === ApiStatus.success) {
+    //   ElMessage.success('注册成功')
+    //   toLogin()
+    // }
+
+    // 模拟注册请求
     setTimeout(() => {
-      router.push({ name: 'Login' })
+      loading.value = false
+      ElMessage.success('注册成功')
+      toLogin()
     }, REDIRECT_DELAY)
+  } catch (error) {
+    console.error('表单验证失败:', error)
+    loading.value = false
   }
+}
+
+/**
+ * 跳转到登录页面
+ */
+const toLogin = () => {
+  setTimeout(() => {
+    router.push({ name: 'Login' })
+  }, REDIRECT_DELAY)
+}
 </script>
 
 <style scoped>
-  @import '../login/style.css';
+@import '../login/style.css';
 </style>

@@ -20,14 +20,14 @@
 </template>
 
 <script setup lang="ts">
-  import SectionTitle from './SectionTitle.vue'
-  import { useSettingStore } from '@/store/modules/setting'
-  import { useSettingsConfig } from '../composables/useSettingsConfig'
-  import { useSettingsHandlers } from '../composables/useSettingsHandlers'
-  import { storeToRefs } from 'pinia'
+import SectionTitle from './SectionTitle.vue'
+import { useSettingStore } from '@/store/modules/setting'
+import { useSettingsConfig } from '../composables/useSettingsConfig'
+import { useSettingsHandlers } from '../composables/useSettingsHandlers'
+import { storeToRefs } from 'pinia'
 
-  const settingStore = useSettingStore()
-  const { containerWidth } = storeToRefs(settingStore)
-  const { containerWidthOptions } = useSettingsConfig()
-  const { containerHandlers } = useSettingsHandlers()
+const settingStore = useSettingStore()
+const { containerWidth } = storeToRefs(settingStore)
+const { containerWidthOptions } = useSettingsConfig()
+const { containerHandlers } = useSettingsHandlers()
 </script>

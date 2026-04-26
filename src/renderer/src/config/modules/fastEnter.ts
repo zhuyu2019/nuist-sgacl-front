@@ -47,30 +47,12 @@ const fastEnterConfig: FastEnterConfig = {
       routeName: 'Chat'
     },
     {
-      name: '官方文档',
-      description: '使用指南与开发文档',
-      icon: 'ri:bill-line',
-      iconColor: '#ffb100',
-      enabled: true,
-      order: 5,
-      link: WEB_LINKS.DOCS
-    },
-    {
-      name: '技术支持',
-      description: '技术支持与问题反馈',
-      icon: 'ri:user-location-line',
-      iconColor: '#ff6b6b',
-      enabled: true,
-      order: 6,
-      link: WEB_LINKS.COMMUNITY
-    },
-    {
       name: '哔哩哔哩',
       description: '技术分享与交流',
       icon: 'ri:bilibili-line',
       iconColor: '#FB7299',
       enabled: true,
-      order: 8,
+      order: 5,
       link: WEB_LINKS.BILIBILI
     }
   ],
@@ -80,31 +62,7 @@ const fastEnterConfig: FastEnterConfig = {
       name: '登录',
       enabled: true,
       order: 1,
-      routeName: 'Login'
-    },
-    {
-      name: '注册',
-      enabled: true,
-      order: 2,
-      routeName: 'Register'
-    },
-    {
-      name: '忘记密码',
-      enabled: true,
-      order: 3,
-      routeName: 'ForgetPassword'
-    },
-    {
-      name: '个人中心',
-      enabled: true,
-      order: 4,
-      routeName: 'UserCenter'
-    },
-    {
-      name: '留言管理',
-      enabled: true,
-      order: 6,
-      routeName: 'ArticleComment'
+      action: 'openLoginWindow'
     }
   ]
 }

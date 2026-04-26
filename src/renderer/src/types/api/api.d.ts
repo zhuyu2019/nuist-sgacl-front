@@ -60,6 +60,12 @@ declare namespace Api {
     type EnableStatus = '1' | '2'
   }
 
+  /** 标签项 */
+  interface TagItem {
+    name: string
+    color: string
+  }
+
   /** 认证类型 */
   namespace Auth {
     /** 登录参数 */
@@ -78,7 +84,7 @@ declare namespace Api {
     interface UserInfo {
       buttons: string[]
       roles: string[]
-      userId: number
+      userId: string
       userName: string
       realName?: string
       nickName?: string
@@ -89,6 +95,7 @@ declare namespace Api {
       address?: string
       introduction?: string
       role?: string
+      tags?: Api.TagItem[]
     }
   }
 
@@ -99,14 +106,16 @@ declare namespace Api {
 
     /** 用户列表项 */
     interface UserListItem {
-      id: number
+      id: string
       avatar: string
       status: string
       userName: string
+      realName: string
       userGender: string
       nickName: string
       userPhone: string
       userEmail: string
+      address: string
       userRoles: string[]
       createBy: string
       createTime: string
@@ -116,7 +125,7 @@ declare namespace Api {
 
     /** 用户搜索参数 */
     type UserSearchParams = Partial<
-      Pick<UserListItem, 'id' | 'userName' | 'userGender' | 'userPhone' | 'userEmail' | 'status'> &
+      Pick<UserListItem, 'userName' | 'userGender' | 'userPhone' | 'userEmail' | 'status'> &
         Api.Common.CommonSearchParams
     >
 
@@ -125,21 +134,131 @@ declare namespace Api {
 
     /** 角色列表项 */
     interface RoleListItem {
-      roleId: number
+      roleId: string
       roleName: string
       roleCode: string
       description: string
+      sortOrder: number
       enabled: boolean
       createTime: string
     }
 
     /** 角色搜索参数 */
     type RoleSearchParams = Partial<
-      Pick<RoleListItem, 'roleId' | 'roleName' | 'roleCode' | 'description' | 'enabled'> &
+      Pick<RoleListItem, 'roleName' | 'roleCode' | 'description' | 'enabled'> &
         Api.Common.CommonSearchParams & {
           startTime: string | null
           endTime: string | null
         }
     >
+
+    /** 菜单树项 */
+    interface MenuTreeItem {
+      id: string
+      parentId: string
+      menuName: string
+      title?: string
+      menuType: number
+      path?: string
+      component?: string
+      icon?: string
+      sortOrder: number
+      status: number
+      isHide: number
+      isHideTab: number
+      permission?: string
+      children?: MenuTreeItem[]
+    }
+
+    /** 字典类型列表 */
+    type DictTypeList = Api.Common.PaginatedResponse<DictTypeListItem>
+
+    /** 字典类型项 */
+    interface DictTypeListItem {
+      id: string
+      dictName: string
+      dictType: string
+      status: number
+      sortOrder: number
+      remark?: string
+      createTime?: string
+    }
+
+    /** 字典类型搜索参数 */
+    type DictTypeSearchParams = Partial<
+      Pick<DictTypeListItem, 'dictName' | 'dictType' | 'status'> & Api.Common.CommonSearchParams
+    >
+
+    /** 字典数据列表 */
+    type DictDataList = Api.Common.PaginatedResponse<DictDataListItem>
+
+    /** 字典数据项 */
+    interface DictDataListItem {
+      id: string
+      dictTypeId: string
+      dictLabel: string
+      dictValue: string
+      sortOrder: number
+      status: number
+      cssClass?: string
+      listClass?: string
+      remark?: string
+      createTime?: string
+    }
+
+    /** 字典数据搜索参数 */
+    type DictDataSearchParams = Partial<
+      Pick<DictDataListItem, 'dictTypeId' | 'dictLabel' | 'status'> & Api.Common.CommonSearchParams
+    >
+  }
+
+  /** 论文管理类型 */
+  namespace PaperManage {
+    /** 论文列表 */
+    type PaperList = Api.Common.PaginatedResponse<PaperListItem>
+
+    /** 论文列表项 */
+    interface PaperListItem {
+      id: string
+      title?: string
+      authors?: string
+      journal?: string
+      doi?: string
+      publishYear?: number
+      pdfUrl?: string
+      pdfName?: string
+      keywords?: string
+      createTime?: string
+      updateTime?: string
+    }
+
+    /** 论文搜索参数 */
+    type PaperSearchParams = Partial<
+      Pick<PaperListItem, 'title' | 'authors' | 'journal'> & Api.Common.CommonSearchParams
+    >
+
+    /** PDF上传响应 */
+    interface PaperUploadResponse {
+      pdfUrl: string
+      pdfName: string
+      title: string | null
+      paperId: string
+    }
+
+    /** 论文解析参数 */
+    interface PaperParseParams {
+      title?: string
+      doi?: string
+    }
+
+    /** 论文解析结果 */
+    interface PaperParseResult {
+      title?: string
+      authors?: string
+      journal?: string
+      doi?: string
+      publishYear?: number
+      keywords?: string
+    }
   }
 }

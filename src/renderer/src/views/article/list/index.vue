@@ -89,107 +89,107 @@
 </template>
 
 <script setup lang="ts">
-  import { Search } from '@element-plus/icons-vue'
-  import { router } from '@/router'
-  import { useDateFormat } from '@vueuse/core'
-  import EmojiText from '@/utils/ui/emojo'
-  import { ArticleList } from '@/mock/temp/articleList'
-  import { useCommon } from '@/hooks/core/useCommon'
+import { Search } from '@element-plus/icons-vue'
+import { router } from '@/router'
+import { useDateFormat } from '@vueuse/core'
+import EmojiText from '@/utils/ui/emojo'
+import { ArticleList } from '@/mock/temp/articleList'
+import { useCommon } from '@/hooks/core/useCommon'
 
-  defineOptions({ name: 'ArticleList' })
+defineOptions({ name: 'ArticleList' })
 
-  interface Article {
-    id: number
-    home_img: string
-    type_name: string
-    title: string
-    create_time: string
-    count: number
-  }
+interface Article {
+  id: number
+  home_img: string
+  type_name: string
+  title: string
+  create_time: string
+  count: number
+}
 
-  interface GetArticleListOptions {
-    backTop?: boolean
-  }
+interface GetArticleListOptions {
+  backTop?: boolean
+}
 
-  const YEAR_OPTIONS = ['All', '2024', '2023', '2022', '2021', '2020', '2019']
-  const PAGE_SIZE = 40
+const YEAR_OPTIONS = ['All', '2024', '2023', '2022', '2021', '2020', '2019']
+const PAGE_SIZE = 40
 
-  const yearVal = ref('All')
-  const searchVal = ref('')
-  const articleList = ref<Article[]>([])
-  const currentPage = ref(1)
-  const pageSize = ref(PAGE_SIZE)
-  const total = ref(0)
-  const isLoading = ref(true)
+const yearVal = ref('All')
+const searchVal = ref('')
+const articleList = ref<Article[]>([])
+const currentPage = ref(1)
+const pageSize = ref(PAGE_SIZE)
+const total = ref(0)
+const isLoading = ref(true)
 
-  const showEmpty = computed(() => articleList.value.length === 0 && !isLoading.value)
+const showEmpty = computed(() => articleList.value.length === 0 && !isLoading.value)
 
-  const getArticleList = async ({ backTop = false }: GetArticleListOptions = {}) => {
-    isLoading.value = true
+const getArticleList = async ({ backTop = false }: GetArticleListOptions = {}) => {
+  isLoading.value = true
 
-    try {
-      if (searchVal.value) {
-        yearVal.value = 'All'
-      }
-
-      // TODO: 替换为真实 API 调用
-      // const params = {
-      //   page: currentPage.value,
-      //   size: pageSize.value,
-      //   searchVal: searchVal.value,
-      //   year: yearVal.value === 'All' ? '' : yearVal.value
-      // }
-      // const res = await ArticleService.getArticleList(params)
-
-      articleList.value = ArticleList as Article[]
-
-      if (backTop) {
-        useCommon().scrollToTop()
-      }
-    } catch (error) {
-      console.error('获取文章列表失败:', error)
-    } finally {
-      isLoading.value = false
+  try {
+    if (searchVal.value) {
+      yearVal.value = 'All'
     }
-  }
 
-  const searchArticle = () => {
-    currentPage.value = 1
-    getArticleList({ backTop: true })
-  }
+    // TODO: 替换为真实 API 调用
+    // const params = {
+    //   page: currentPage.value,
+    //   size: pageSize.value,
+    //   searchVal: searchVal.value,
+    //   year: yearVal.value === 'All' ? '' : yearVal.value
+    // }
+    // const res = await ArticleService.getArticleList(params)
 
-  const searchArticleByYear = () => {
-    currentPage.value = 1
-    getArticleList({ backTop: true })
-  }
+    articleList.value = ArticleList as Article[]
 
-  const handleCurrentChange = (val: number) => {
-    currentPage.value = val
-    getArticleList({ backTop: true })
+    if (backTop) {
+      useCommon().scrollToTop()
+    }
+  } catch (error) {
+    console.error('获取文章列表失败:', error)
+  } finally {
+    isLoading.value = false
   }
+}
 
-  const toDetail = (item: Article) => {
-    router.push({ name: 'ArticleDetail', params: { id: item.id } })
-  }
+const searchArticle = () => {
+  currentPage.value = 1
+  getArticleList({ backTop: true })
+}
 
-  const toEdit = (item: Article) => {
-    router.push({ name: 'ArticlePublish', query: { id: item.id } })
-  }
+const searchArticleByYear = () => {
+  currentPage.value = 1
+  getArticleList({ backTop: true })
+}
 
-  const toAddArticle = () => {
-    router.push({ name: 'ArticlePublish' })
-  }
+const handleCurrentChange = (val: number) => {
+  currentPage.value = val
+  getArticleList({ backTop: true })
+}
 
-  onMounted(() => {
-    getArticleList()
-  })
+const toDetail = (item: Article) => {
+  router.push({ name: 'ArticleDetail', params: { id: item.id } })
+}
+
+const toEdit = (item: Article) => {
+  router.push({ name: 'ArticlePublish', query: { id: item.id } })
+}
+
+const toAddArticle = () => {
+  router.push({ name: 'ArticlePublish' })
+}
+
+onMounted(() => {
+  getArticleList()
+})
 </script>
 
 <style lang="scss">
-  .custom-segmented .el-segmented {
-    height: 40px;
-    padding: 6px;
+.custom-segmented .el-segmented {
+  height: 40px;
+  padding: 6px;
 
-    --el-border-radius-base: 8px;
-  }
+  --el-border-radius-base: 8px;
+}
 </style>

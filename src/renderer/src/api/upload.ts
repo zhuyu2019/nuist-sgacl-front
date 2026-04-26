@@ -7,7 +7,7 @@ import request from '@/utils/http'
 export function uploadAvatar(file: File) {
   const formData = new FormData()
   formData.append('file', file)
-  
+
   return request.post<{
     avatarUrl: string
   }>({

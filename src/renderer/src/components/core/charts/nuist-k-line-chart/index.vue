@@ -8,77 +8,77 @@
 </template>
 
 <script setup lang="ts">
-  import type { EChartsOption } from '@/plugins/echarts'
-  import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
-  import type { KLineChartProps } from '@/types/component/chart'
+import type { EChartsOption } from '@/plugins/echarts'
+import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
+import type { KLineChartProps } from '@/types/component/chart'
 
-  defineOptions({ name: 'NuistKLineChart' })
+defineOptions({ name: 'NuistKLineChart' })
 
-  const props = withDefaults(defineProps<KLineChartProps>(), {
-    height: useChartOps().chartHeight,
-    loading: false,
-    isEmpty: false,
-    colors: () => useChartOps().colors,
-    data: () => [],
-    showDataZoom: false,
-    dataZoomStart: 0,
-    dataZoomEnd: 100
-  })
+const props = withDefaults(defineProps<KLineChartProps>(), {
+  height: useChartOps().chartHeight,
+  loading: false,
+  isEmpty: false,
+  colors: () => useChartOps().colors,
+  data: () => [],
+  showDataZoom: false,
+  dataZoomStart: 0,
+  dataZoomEnd: 100
+})
 
-  const getActualColors = () => {
-    const defaultUpColor = '#4C87F3'
-    const defaultDownColor = '#8BD8FC'
+const getActualColors = () => {
+  const defaultUpColor = '#4C87F3'
+  const defaultDownColor = '#8BD8FC'
+
+  return {
+    upColor: props.colors?.[0] || defaultUpColor,
+    downColor: props.colors?.[1] || defaultDownColor
+  }
+}
+
+const {
+  getAxisLineStyle,
+  chartRef,
+  getAxisLabelStyle,
+  getAxisTickStyle,
+  getSplitLineStyle,
+  getAnimationConfig,
+  getTooltipStyle
+} = useChartComponent({
+  props,
+  checkEmpty: () => {
+    return (
+      !props.data?.length ||
+      props.data.every(
+        (item) => item.open === 0 && item.close === 0 && item.high === 0 && item.low === 0
+      )
+    )
+  },
+  watchSources: [
+    () => props.data,
+    () => props.colors,
+    () => props.showDataZoom,
+    () => props.dataZoomStart,
+    () => props.dataZoomEnd
+  ],
+  generateOptions: (): EChartsOption => {
+    const { upColor, downColor } = getActualColors()
 
     return {
-      upColor: props.colors?.[0] || defaultUpColor,
-      downColor: props.colors?.[1] || defaultDownColor
-    }
-  }
-
-  const {
-    getAxisLineStyle,
-    chartRef,
-    getAxisLabelStyle,
-    getAxisTickStyle,
-    getSplitLineStyle,
-    getAnimationConfig,
-    getTooltipStyle
-  } = useChartComponent({
-    props,
-    checkEmpty: () => {
-      return (
-        !props.data?.length ||
-        props.data.every(
-          (item) => item.open === 0 && item.close === 0 && item.high === 0 && item.low === 0
-        )
-      )
-    },
-    watchSources: [
-      () => props.data,
-      () => props.colors,
-      () => props.showDataZoom,
-      () => props.dataZoomStart,
-      () => props.dataZoomEnd
-    ],
-    generateOptions: (): EChartsOption => {
-      const { upColor, downColor } = getActualColors()
-
-      return {
-        grid: {
-          top: 20,
-          right: 20,
-          bottom: props.showDataZoom ? 80 : 20,
-          left: 20,
-          containLabel: true
+      grid: {
+        top: 20,
+        right: 20,
+        bottom: props.showDataZoom ? 80 : 20,
+        left: 20,
+        containLabel: true
+      },
+      tooltip: getTooltipStyle('axis', {
+        axisPointer: {
+          type: 'cross'
         },
-        tooltip: getTooltipStyle('axis', {
-          axisPointer: {
-            type: 'cross'
-          },
-          formatter: (params: Array<{ name: string; data: number[] }>) => {
-            const param = params[0]
-            const data = param.data
-            return `
+        formatter: (params: Array<{ name: string; data: number[] }>) => {
+          const param = params[0]
+          const data = param.data
+          return `
               <div style="padding: 5px;">
                 <div><strong>时间：</strong>${param.name}</div>
                 <div><strong>开盘：</strong>${data[0]}</div>
@@ -87,60 +87,60 @@
                 <div><strong>最高：</strong>${data[3]}</div>
               </div>
             `
-          }
-        }),
-        xAxis: {
-          type: 'category',
-          data: props.data.map((item) => item.time),
-          axisTick: getAxisTickStyle(),
-          axisLine: getAxisLineStyle(true),
-          axisLabel: getAxisLabelStyle(true)
-        },
-        yAxis: {
-          type: 'value',
-          scale: true,
-          axisLabel: getAxisLabelStyle(true),
-          axisLine: getAxisLineStyle(true),
-          splitLine: getSplitLineStyle(true)
-        },
-        series: [
-          {
-            type: 'candlestick',
-            data: props.data.map((item) => [item.open, item.close, item.low, item.high]),
+        }
+      }),
+      xAxis: {
+        type: 'category',
+        data: props.data.map((item) => item.time),
+        axisTick: getAxisTickStyle(),
+        axisLine: getAxisLineStyle(true),
+        axisLabel: getAxisLabelStyle(true)
+      },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        axisLabel: getAxisLabelStyle(true),
+        axisLine: getAxisLineStyle(true),
+        splitLine: getSplitLineStyle(true)
+      },
+      series: [
+        {
+          type: 'candlestick',
+          data: props.data.map((item) => [item.open, item.close, item.low, item.high]),
+          itemStyle: {
+            color: upColor,
+            color0: downColor,
+            borderColor: upColor,
+            borderColor0: downColor,
+            borderWidth: 1
+          },
+          emphasis: {
             itemStyle: {
-              color: upColor,
-              color0: downColor,
-              borderColor: upColor,
-              borderColor0: downColor,
-              borderWidth: 1
+              borderWidth: 2,
+              shadowBlur: 10,
+              shadowColor: 'rgba(0, 0, 0, 0.3)'
+            }
+          },
+          ...getAnimationConfig()
+        }
+      ],
+      dataZoom: props.showDataZoom
+        ? [
+            {
+              type: 'inside',
+              start: props.dataZoomStart,
+              end: props.dataZoomEnd
             },
-            emphasis: {
-              itemStyle: {
-                borderWidth: 2,
-                shadowBlur: 10,
-                shadowColor: 'rgba(0, 0, 0, 0.3)'
-              }
-            },
-            ...getAnimationConfig()
-          }
-        ],
-        dataZoom: props.showDataZoom
-          ? [
-              {
-                type: 'inside',
-                start: props.dataZoomStart,
-                end: props.dataZoomEnd
-              },
-              {
-                show: true,
-                type: 'slider',
-                top: '90%',
-                start: props.dataZoomStart,
-                end: props.dataZoomEnd
-              }
-            ]
-          : undefined
-      }
+            {
+              show: true,
+              type: 'slider',
+              top: '90%',
+              start: props.dataZoomStart,
+              end: props.dataZoomEnd
+            }
+          ]
+        : undefined
     }
-  })
+  }
+})
 </script>

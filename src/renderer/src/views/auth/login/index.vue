@@ -3,7 +3,7 @@
   <div class="login-container flex w-full h-screen">
     <!-- 顶部拖动区域 -->
     <div class="drag-region"></div>
-    
+
     <NuistLoginLeftView />
 
     <div class="relative flex-1">
@@ -111,188 +111,196 @@
 </template>
 
 <script setup lang="ts">
-  import AppConfig from '@/config'
-  import { useUserStore } from '@/store/modules/user'
-  import { useI18n } from 'vue-i18n'
-  import { HttpError } from '@/utils/http/error'
-  import { fetchLogin } from '@/api/auth'
-  import { ElNotification, type FormInstance, type FormRules } from 'element-plus'
-  import { useSettingStore } from '@/store/modules/setting'
-  import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
-  import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
+import AppConfig from '@/config'
+import { useUserStore } from '@/store/modules/user'
+import { useI18n } from 'vue-i18n'
+import { HttpError } from '@/utils/http/error'
+import { fetchLogin, fetchGetUserInfo } from '@/api/auth'
+import { ElNotification, type FormInstance, type FormRules } from 'element-plus'
+import { useSettingStore } from '@/store/modules/setting'
+import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
+import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
 
-  defineOptions({ name: 'Login' })
+defineOptions({ name: 'Login' })
 
-  const settingStore = useSettingStore()
-  const { isDark } = storeToRefs(settingStore)
-  const { t, locale } = useI18n()
-  const formKey = ref(0)
+const settingStore = useSettingStore()
+const { isDark } = storeToRefs(settingStore)
+const { t, locale } = useI18n()
+const formKey = ref(0)
 
-  // 监听语言切换，重置表单
-  watch(locale, () => {
-    formKey.value++
-  })
+// 监听语言切换，重置表单
+watch(locale, () => {
+  formKey.value++
+})
 
-  type AccountKey = 'super' | 'admin' | 'user'
+type AccountKey = 'super' | 'admin' | 'user'
 
-  export interface Account {
-    key: AccountKey
-    label: string
-    userName: string
-    password: string
-    roles: string[]
+export interface Account {
+  key: AccountKey
+  label: string
+  userName: string
+  password: string
+  roles: string[]
+}
+
+const accounts = computed<Account[]>(() => [
+  {
+    key: 'super',
+    label: t('login.roles.super'),
+    userName: 'Super',
+    password: '123456',
+    roles: ['R_SUPER']
+  },
+  {
+    key: 'admin',
+    label: t('login.roles.admin'),
+    userName: 'admin',
+    password: '123456',
+    roles: ['R_ADMIN']
+  },
+  {
+    key: 'user',
+    label: t('login.roles.user'),
+    userName: 'User',
+    password: '123456',
+    roles: ['R_USER']
   }
+])
 
-  const accounts = computed<Account[]>(() => [
-    {
-      key: 'super',
-      label: t('login.roles.super'),
-      userName: 'Super',
-      password: '123456',
-      roles: ['R_SUPER']
-    },
-    {
-      key: 'admin',
-      label: t('login.roles.admin'),
-      userName: 'admin',
-      password: '123456',
-      roles: ['R_ADMIN']
-    },
-    {
-      key: 'user',
-      label: t('login.roles.user'),
-      userName: 'User',
-      password: '123456',
-      roles: ['R_USER']
+const dragVerify = ref()
+
+const userStore = useUserStore()
+const router = useRouter()
+const route = useRoute()
+const isPassing = ref(false)
+const isClickPass = ref(false)
+
+const systemName = AppConfig.systemInfo.name
+const formRef = ref<FormInstance>()
+
+const formData = reactive({
+  account: '',
+  username: '',
+  password: '',
+  rememberPassword: true
+})
+
+const rules = computed<FormRules>(() => ({
+  username: [{ required: true, message: t('login.placeholder.username'), trigger: 'blur' }],
+  password: [{ required: true, message: t('login.placeholder.password'), trigger: 'blur' }]
+}))
+
+const loading = ref(false)
+
+onMounted(() => {
+  setupAccount('admin')
+})
+
+// 设置账号
+const setupAccount = (key: AccountKey) => {
+  const selectedAccount = accounts.value.find((account: Account) => account.key === key)
+  formData.account = key
+  formData.username = selectedAccount?.userName ?? ''
+  formData.password = selectedAccount?.password ?? ''
+}
+
+// 登录
+const handleSubmit = async () => {
+  if (!formRef.value) return
+
+  try {
+    // 表单验证
+    const valid = await formRef.value.validate()
+    if (!valid) return
+
+    // 拖拽验证
+    if (!isPassing.value) {
+      isClickPass.value = true
+      return
     }
-  ])
 
-  const dragVerify = ref()
+    loading.value = true
 
-  const userStore = useUserStore()
-  const router = useRouter()
-  const route = useRoute()
-  const isPassing = ref(false)
-  const isClickPass = ref(false)
+    // 登录请求
+    const { username, password } = formData
 
-  const systemName = AppConfig.systemInfo.name
-  const formRef = ref<FormInstance>()
+    const { token, refreshToken } = await fetchLogin({
+      userName: username,
+      password
+    })
 
-  const formData = reactive({
-    account: '',
-    username: '',
-    password: '',
-    rememberPassword: true
-  })
+    // 验证token
+    if (!token) {
+      throw new Error('Login failed - no token received')
+    }
 
-  const rules = computed<FormRules>(() => ({
-    username: [{ required: true, message: t('login.placeholder.username'), trigger: 'blur' }],
-    password: [{ required: true, message: t('login.placeholder.password'), trigger: 'blur' }]
-  }))
+    // 存储 token 和登录状态
+    userStore.setToken(token, refreshToken)
+    userStore.setLoginStatus(true)
 
-  const loading = ref(false)
+    // 获取用户信息以构建欢迎消息
+    const userInfo = await fetchGetUserInfo()
+    const displayName = userInfo.realName
+      ? `${userInfo.userName} · ${userInfo.realName}`
+      : userInfo.userName
 
-  onMounted(() => {
-    setupAccount('admin')
-  })
-
-  // 设置账号
-  const setupAccount = (key: AccountKey) => {
-    const selectedAccount = accounts.value.find((account: Account) => account.key === key)
-    formData.account = key
-    formData.username = selectedAccount?.userName ?? ''
-    formData.password = selectedAccount?.password ?? ''
-  }
-
-  // 登录
-  const handleSubmit = async () => {
-    if (!formRef.value) return
-
-    try {
-      // 表单验证
-      const valid = await formRef.value.validate()
-      if (!valid) return
-
-      // 拖拽验证
-      if (!isPassing.value) {
-        isClickPass.value = true
-        return
-      }
-
-      loading.value = true
-
-      // 登录请求
-      const { username, password } = formData
-
-      const { token, refreshToken } = await fetchLogin({
-        userName: username,
-        password
-      })
-
-      // 验证token
-      if (!token) {
-        throw new Error('Login failed - no token received')
-      }
-
-      // 存储 token 和登录状态
-      userStore.setToken(token, refreshToken)
-      userStore.setLoginStatus(true)
-
-      // 登录成功处理：存储欢迎信息到 localStorage，在主窗口显示
-      const welcomeTitle = t('login.success.title')
-      const welcomeMessage = `${t('login.success.message')}, ${systemName}!`
-      localStorage.setItem('loginWelcome', JSON.stringify({
+    // 登录成功处理：存储欢迎信息到 localStorage，在主窗口显示
+    const welcomeTitle = t('login.success.title')
+    const welcomeMessage = `${t('login.success.message')}, ${displayName}!`
+    localStorage.setItem(
+      'loginWelcome',
+      JSON.stringify({
         title: welcomeTitle,
         message: welcomeMessage
-      }))
+      })
+    )
 
-      // 通知主进程切换到主窗口
-      window.api?.loginSuccess()
-    } catch (error) {
-      // 处理 HttpError
-      if (error instanceof HttpError) {
-        // console.log(error.code)
-      } else {
-        // 处理非 HttpError
-        // ElMessage.error('登录失败，请稍后重试')
-        console.error('[Login] Unexpected error:', error)
-      }
-    } finally {
-      loading.value = false
-      resetDragVerify()
+    // 通知主进程切换到主窗口
+    window.api?.loginSuccess()
+  } catch (error) {
+    // 处理 HttpError
+    if (error instanceof HttpError) {
+      // console.log(error.code)
+    } else {
+      // 处理非 HttpError
+      // ElMessage.error('登录失败，请稍后重试')
+      console.error('[Login] Unexpected error:', error)
     }
+  } finally {
+    loading.value = false
+    resetDragVerify()
   }
+}
 
-  // 重置拖拽验证
-  const resetDragVerify = () => {
-    dragVerify.value.reset()
-  }
-
+// 重置拖拽验证
+const resetDragVerify = () => {
+  dragVerify.value.reset()
+}
 </script>
 
 <style scoped>
-  @import './style.css';
+@import './style.css';
 </style>
 
 <style lang="scss" scoped>
-  .login-container {
-    position: relative;
-  }
+.login-container {
+  position: relative;
+}
 
-  .drag-region {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 10%;
-    min-height: 64px;
-    max-height: 100px;
-    z-index: 1;
-    -webkit-app-region: drag;
-    pointer-events: none;
-  }
+.drag-region {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10%;
+  min-height: 64px;
+  max-height: 100px;
+  z-index: 1;
+  -webkit-app-region: drag;
+  pointer-events: none;
+}
 
-  :deep(.el-select__wrapper) {
-    height: 40px !important;
-  }
+:deep(.el-select__wrapper) {
+  height: 40px !important;
+}
 </style>

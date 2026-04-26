@@ -1,10 +1,7 @@
 ﻿<template>
   <div class="page-content space-y-5">
     <!-- 基础用法 -->
-    <NuistTextScroll
-      text="Nuist SGACL 是南京信息工程大学的 SGACL 管理系统"
-      showClose
-    />
+    <NuistTextScroll text="Nuist SGACL 是南京信息工程大学的 SGACL 管理系统" showClose />
 
     <!-- 使用不同的类型 -->
     <NuistTextScroll type="success" text="这是一条成功类型的滚动公告" />
@@ -39,13 +36,13 @@
 </template>
 
 <script setup lang="ts">
-  defineOptions({ name: 'WidgetsTextScroll' })
+defineOptions({ name: 'WidgetsTextScroll' })
 
-  /**
-   * 处理关闭事件
-   */
-  const handleClose = () => {
-    console.log('文本滚动组件已关闭')
-    ElMessage.info('已关闭')
-  }
+/**
+ * 处理关闭事件
+ */
+const handleClose = () => {
+  console.log('文本滚动组件已关闭')
+  ElMessage.info('已关闭')
+}
 </script>

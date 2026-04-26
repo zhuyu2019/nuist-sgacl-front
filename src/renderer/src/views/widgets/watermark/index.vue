@@ -54,22 +54,22 @@
 </template>
 
 <script setup lang="ts">
-  import { useSettingStore } from '@/store/modules/setting'
+import { useSettingStore } from '@/store/modules/setting'
 
-  defineOptions({ name: 'Watermark' })
+defineOptions({ name: 'Watermark' })
 
-  const settingStore = useSettingStore()
+const settingStore = useSettingStore()
 
-  /**
-   * 水印图片 URL
-   */
-  const watermarkImage = ref('https://element-plus.org/images/element-plus-logo.svg')
+/**
+ * 水印图片 URL
+ */
+const watermarkImage = ref('https://element-plus.org/images/element-plus-logo.svg')
 
-  /**
-   * 切换全局水印显示状态
-   */
-  const handleWatermarkVisible = () => {
-    useSettingStore().setWatermarkVisible(!settingStore.watermarkVisible)
-    ElMessage.success(settingStore.watermarkVisible ? '已显示全局水印' : '已隐藏全局水印')
-  }
+/**
+ * 切换全局水印显示状态
+ */
+const handleWatermarkVisible = () => {
+  useSettingStore().setWatermarkVisible(!settingStore.watermarkVisible)
+  ElMessage.success(settingStore.watermarkVisible ? '已显示全局水印' : '已隐藏全局水印')
+}
 </script>

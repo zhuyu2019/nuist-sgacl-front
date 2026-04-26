@@ -12,39 +12,39 @@
 </template>
 
 <script setup lang="ts">
-  defineOptions({ name: 'NuistButtonTable' })
+defineOptions({ name: 'NuistButtonTable' })
 
-  interface Props {
-    type?: 'add' | 'edit' | 'delete' | 'more' | 'view'
-    icon?: string
-    iconClass?: string
-    iconColor?: string
-    buttonBgColor?: string
-  }
+interface Props {
+  type?: 'add' | 'edit' | 'delete' | 'more' | 'view'
+  icon?: string
+  iconClass?: string
+  iconColor?: string
+  buttonBgColor?: string
+}
 
-  const props = withDefaults(defineProps<Props>(), {})
+const props = withDefaults(defineProps<Props>(), {})
 
-  const emit = defineEmits<{
-    (e: 'click'): void
-  }>()
+const emit = defineEmits<{
+  (e: 'click'): void
+}>()
 
-  const defaultButtons = {
-    add: { icon: 'ri:add-fill', class: 'bg-theme/12 text-theme' },
-    edit: { icon: 'ri:pencil-line', class: 'bg-secondary/12 text-secondary' },
-    delete: { icon: 'ri:delete-bin-5-line', class: 'bg-error/12 text-error' },
-    view: { icon: 'ri:eye-line', class: 'bg-info/12 text-info' },
-    more: { icon: 'ri:more-2-fill', class: '' }
-  } as const
+const defaultButtons = {
+  add: { icon: 'ri:add-fill', class: 'bg-theme/12 text-theme' },
+  edit: { icon: 'ri:pencil-line', class: 'bg-secondary/12 text-secondary' },
+  delete: { icon: 'ri:delete-bin-5-line', class: 'bg-error/12 text-error' },
+  view: { icon: 'ri:eye-line', class: 'bg-info/12 text-info' },
+  more: { icon: 'ri:more-2-fill', class: '' }
+} as const
 
-  const iconContent = computed(() => {
-    return props.icon || (props.type ? defaultButtons[props.type]?.icon : '') || ''
-  })
+const iconContent = computed(() => {
+  return props.icon || (props.type ? defaultButtons[props.type]?.icon : '') || ''
+})
 
-  const buttonClass = computed(() => {
-    return props.iconClass || (props.type ? defaultButtons[props.type]?.class : '') || ''
-  })
+const buttonClass = computed(() => {
+  return props.iconClass || (props.type ? defaultButtons[props.type]?.class : '') || ''
+})
 
-  const handleClick = () => {
-    emit('click')
-  }
+const handleClick = () => {
+  emit('click')
+}
 </script>

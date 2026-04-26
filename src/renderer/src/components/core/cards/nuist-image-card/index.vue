@@ -47,35 +47,35 @@
 </template>
 
 <script setup lang="ts">
-  import { Picture, View, ChatLineRound } from '@element-plus/icons-vue'
+import { Picture, View, ChatLineRound } from '@element-plus/icons-vue'
 
-  defineOptions({ name: 'NuistImageCard' })
+defineOptions({ name: 'NuistImageCard' })
 
-  interface Props {
-    imageUrl: string
-    title: string
-    category?: string
-    readTime?: string
-    views?: number
-    comments?: number
-    date?: string
-  }
+interface Props {
+  imageUrl: string
+  title: string
+  category?: string
+  readTime?: string
+  views?: number
+  comments?: number
+  date?: string
+}
 
-  const props = withDefaults(defineProps<Props>(), {
-    imageUrl: '',
-    title: '',
-    category: '',
-    readTime: '',
-    views: 0,
-    comments: 0,
-    date: ''
-  })
+const props = withDefaults(defineProps<Props>(), {
+  imageUrl: '',
+  title: '',
+  category: '',
+  readTime: '',
+  views: 0,
+  comments: 0,
+  date: ''
+})
 
-  const emit = defineEmits<{
-    (e: 'click', card: Props): void
-  }>()
+const emit = defineEmits<{
+  (e: 'click', card: Props): void
+}>()
 
-  const handleClick = () => {
-    emit('click', props)
-  }
+const handleClick = () => {
+  emit('click', props)
+}
 </script>

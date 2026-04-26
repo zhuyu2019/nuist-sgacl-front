@@ -27,36 +27,36 @@
 </template>
 
 <script setup lang="ts">
-  defineOptions({ name: 'NuistDataListCard' })
+defineOptions({ name: 'NuistDataListCard' })
 
-  interface Props {
-    list: Activity[]
-    title: string
-    subtitle?: string
-    maxCount?: number
-    showMoreButton?: boolean
-  }
+interface Props {
+  list: Activity[]
+  title: string
+  subtitle?: string
+  maxCount?: number
+  showMoreButton?: boolean
+}
 
-  interface Activity {
-    title: string
-    status: string
-    time: string
-    class: string
-    icon: string
-  }
+interface Activity {
+  title: string
+  status: string
+  time: string
+  class: string
+  icon: string
+}
 
-  const ITEM_HEIGHT = 66
-  const DEFAULT_MAX_COUNT = 5
+const ITEM_HEIGHT = 66
+const DEFAULT_MAX_COUNT = 5
 
-  const props = withDefaults(defineProps<Props>(), {
-    maxCount: DEFAULT_MAX_COUNT
-  })
+const props = withDefaults(defineProps<Props>(), {
+  maxCount: DEFAULT_MAX_COUNT
+})
 
-  const maxHeight = computed(() => `${ITEM_HEIGHT * props.maxCount}px`)
+const maxHeight = computed(() => `${ITEM_HEIGHT * props.maxCount}px`)
 
-  const emit = defineEmits<{
-    (e: 'more'): void
-  }>()
+const emit = defineEmits<{
+  (e: 'more'): void
+}>()
 
-  const handleMore = () => emit('more')
+const handleMore = () => emit('more')
 </script>

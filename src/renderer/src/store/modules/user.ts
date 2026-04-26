@@ -166,7 +166,7 @@ export const useUserStore = defineStore(
       useMenuStore().setHomePath('')
       // 重置路由状态
       resetRouterState(500)
-      
+
       // 调用 Electron API 关闭主窗口并显示登录窗口
       if (window.api && window.api.logout) {
         window.api.logout()

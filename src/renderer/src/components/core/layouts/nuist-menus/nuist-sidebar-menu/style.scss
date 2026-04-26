@@ -163,8 +163,10 @@
       font-weight: bold;
 
       &.is-dual-menu-name {
-        left: 25px;
+        left: 0;
+        right: 0;
         margin: auto;
+        text-align: center;
       }
     }
   }

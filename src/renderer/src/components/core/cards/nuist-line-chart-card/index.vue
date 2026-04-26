@@ -30,86 +30,86 @@
 </template>
 
 <script setup lang="ts">
-  import { graphic, type EChartsOption } from '@/plugins/echarts'
-  import { getCssVar, hexToRgba } from '@/utils/ui'
-  import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
+import { graphic, type EChartsOption } from '@/plugins/echarts'
+import { getCssVar, hexToRgba } from '@/utils/ui'
+import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
 
-  defineOptions({ name: 'NuistLineChartCard' })
+defineOptions({ name: 'NuistLineChartCard' })
 
-  interface Props {
-    value: number
-    label: string
-    percentage: number
-    date?: string
-    height?: number
-    color?: string
-    showAreaColor?: boolean
-    chartData: number[]
-    isMiniChart?: boolean
-  }
+interface Props {
+  value: number
+  label: string
+  percentage: number
+  date?: string
+  height?: number
+  color?: string
+  showAreaColor?: boolean
+  chartData: number[]
+  isMiniChart?: boolean
+}
 
-  const props = withDefaults(defineProps<Props>(), {
-    height: 11
-  })
+const props = withDefaults(defineProps<Props>(), {
+  height: 11
+})
 
-  const { chartRef } = useChartComponent({
-    props: {
-      height: `${props.height}rem`,
-      loading: false,
-      isEmpty: !props.chartData?.length || props.chartData.every((val) => val === 0)
-    },
-    checkEmpty: () => !props.chartData?.length || props.chartData.every((val) => val === 0),
-    watchSources: [() => props.chartData, () => props.color, () => props.showAreaColor],
-    generateOptions: (): EChartsOption => {
-      const computedColor = props.color || useChartOps().themeColor
+const { chartRef } = useChartComponent({
+  props: {
+    height: `${props.height}rem`,
+    loading: false,
+    isEmpty: !props.chartData?.length || props.chartData.every((val) => val === 0)
+  },
+  checkEmpty: () => !props.chartData?.length || props.chartData.every((val) => val === 0),
+  watchSources: [() => props.chartData, () => props.color, () => props.showAreaColor],
+  generateOptions: (): EChartsOption => {
+    const computedColor = props.color || useChartOps().themeColor
 
-      return {
-        grid: {
-          top: 0,
-          right: 0,
-          bottom: 0,
-          left: 0
-        },
-        xAxis: {
-          type: 'category',
-          show: false,
-          boundaryGap: false
-        },
-        yAxis: {
-          type: 'value',
-          show: false
-        },
-        series: [
-          {
-            data: props.chartData,
-            type: 'line',
-            smooth: true,
-            showSymbol: false,
-            lineStyle: {
-              width: 3,
-              color: computedColor
-            },
-            areaStyle: props.showAreaColor
-              ? {
-                  color: new graphic.LinearGradient(0, 0, 0, 1, [
-                    {
-                      offset: 0,
-                      color: props.color
-                        ? hexToRgba(props.color, 0.2).rgba
-                        : hexToRgba(getCssVar('--el-color-primary'), 0.2).rgba
-                    },
-                    {
-                      offset: 1,
-                      color: props.color
-                        ? hexToRgba(props.color, 0.01).rgba
-                        : hexToRgba(getCssVar('--el-color-primary'), 0.01).rgba
-                    }
-                  ])
-                }
-              : undefined
-          }
-        ]
-      }
+    return {
+      grid: {
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0
+      },
+      xAxis: {
+        type: 'category',
+        show: false,
+        boundaryGap: false
+      },
+      yAxis: {
+        type: 'value',
+        show: false
+      },
+      series: [
+        {
+          data: props.chartData,
+          type: 'line',
+          smooth: true,
+          showSymbol: false,
+          lineStyle: {
+            width: 3,
+            color: computedColor
+          },
+          areaStyle: props.showAreaColor
+            ? {
+                color: new graphic.LinearGradient(0, 0, 0, 1, [
+                  {
+                    offset: 0,
+                    color: props.color
+                      ? hexToRgba(props.color, 0.2).rgba
+                      : hexToRgba(getCssVar('--el-color-primary'), 0.2).rgba
+                  },
+                  {
+                    offset: 1,
+                    color: props.color
+                      ? hexToRgba(props.color, 0.01).rgba
+                      : hexToRgba(getCssVar('--el-color-primary'), 0.01).rgba
+                  }
+                ])
+              }
+            : undefined
+        }
+      ]
     }
-  })
+  }
+})
 </script>

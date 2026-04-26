@@ -4,21 +4,21 @@
 </template>
 
 <script setup lang="ts">
-  import { Icon } from '@iconify/vue'
+import { Icon } from '@iconify/vue'
 
-  defineOptions({ name: 'NuistSvgIcon', inheritAttrs: false })
+defineOptions({ name: 'NuistSvgIcon', inheritAttrs: false })
 
-  interface Props {
-    /** Iconify icon name */
-    icon?: string
-  }
+interface Props {
+  /** Iconify icon name */
+  icon?: string
+}
 
-  defineProps<Props>()
+defineProps<Props>()
 
-  const attrs = useAttrs()
+const attrs = useAttrs()
 
-  const bindAttrs = computed<{ class: string; style: string }>(() => ({
-    class: (attrs.class as string) || '',
-    style: (attrs.style as string) || ''
-  }))
+const bindAttrs = computed<{ class: string; style: string }>(() => ({
+  class: (attrs.class as string) || '',
+  style: (attrs.style as string) || ''
+}))
 </script>

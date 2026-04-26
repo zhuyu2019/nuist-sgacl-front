@@ -125,7 +125,7 @@
           </p>
 
           <div class="mb-5">
-            <h4 class="m-0 mb-2 text-sm font-semibold"> 当前路由权限配置： </h4>
+            <h4 class="m-0 mb-2 text-sm font-semibold">当前路由权限配置：</h4>
             <div
               class="max-h-30 p-3 overflow-y-auto font-mono text-xs break-all whitespace-pre-wrap bg-g-200 border-full-d rounded"
             >
@@ -408,122 +408,122 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
-  import { ArrowDown, Lock } from '@element-plus/icons-vue'
-  import { useAuth } from '@/hooks/core/useAuth'
-  import { useUserStore } from '@/store/modules/user'
-  import { useAppMode } from '@/hooks/core/useAppMode'
-  import { useRoute } from 'vue-router'
-  import type { AppRouteRecord } from '@/types/router'
+import { computed, ref } from 'vue'
+import { ArrowDown, Lock } from '@element-plus/icons-vue'
+import { useAuth } from '@/hooks/core/useAuth'
+import { useUserStore } from '@/store/modules/user'
+import { useAppMode } from '@/hooks/core/useAppMode'
+import { useRoute } from 'vue-router'
+import type { AppRouteRecord } from '@/types/router'
 
-  defineOptions({ name: 'PermissionButtonAuth' })
+defineOptions({ name: 'PermissionButtonAuth' })
 
-  const { hasAuth } = useAuth()
-  const { isFrontendMode } = useAppMode()
-  const userStore = useUserStore()
-  const route = useRoute()
+const { hasAuth } = useAuth()
+const { isFrontendMode } = useAppMode()
+const userStore = useUserStore()
+const route = useRoute()
 
-  // 动态功能状态
-  const dynamicFeatureEnabled = ref(false)
+// 动态功能状态
+const dynamicFeatureEnabled = ref(false)
 
-  // 当前用户角色
-  const currentUserRole = computed(() => {
-    return userStore.info?.roles?.[0] || ''
-  })
+// 当前用户角色
+const currentUserRole = computed(() => {
+  return userStore.info?.roles?.[0] || ''
+})
 
-  // 当前用户权限码
-  const currentUserPermissions = computed(() => {
-    return userStore.info?.buttons || []
-  })
+// 当前用户权限码
+const currentUserPermissions = computed(() => {
+  return userStore.info?.buttons || []
+})
 
-  // 前端模式权限列表（用户的 buttons 字段）
-  const frontendAuthList = computed(() => {
-    return userStore.info?.buttons || []
-  })
+// 前端模式权限列表（用户的 buttons 字段）
+const frontendAuthList = computed(() => {
+  return userStore.info?.buttons || []
+})
 
-  // 后端模式权限列表（路由 meta.authList 配置）
-  const backendAuthList = computed(() => {
-    type AuthItem = NonNullable<AppRouteRecord['meta']['authList']>[number]
-    return Array.isArray(route.meta.authList) ? (route.meta.authList as AuthItem[]) : []
-  })
+// 后端模式权限列表（路由 meta.authList 配置）
+const backendAuthList = computed(() => {
+  type AuthItem = NonNullable<AppRouteRecord['meta']['authList']>[number]
+  return Array.isArray(route.meta.authList) ? (route.meta.authList as AuthItem[]) : []
+})
 
-  // 是否拥有批量操作权限
-  const hasBatchPermissions = computed(() => {
-    return hasAuth('edit') || hasAuth('delete') || hasAuth('export')
-  })
+// 是否拥有批量操作权限
+const hasBatchPermissions = computed(() => {
+  return hasAuth('edit') || hasAuth('delete') || hasAuth('export')
+})
 
-  // 权限对比数据
-  const comparisonData = computed(() => [
-    {
-      feature: '权限来源',
-      frontend: '用户状态中的 buttons 字段',
-      backend: '路由配置中的 meta.authList'
-    },
-    {
-      feature: 'v-auth 指令',
-      frontend: '不可用（前端模式下指令无效）',
-      backend: '可用（根据路由权限配置检查）'
-    },
-    {
-      feature: 'hasAuth 方法',
-      frontend: '可用（检查 buttons 数组）',
-      backend: '可用（检查 meta.authList）'
-    },
-    {
-      feature: '权限管理',
-      frontend: '完全由前端控制，灵活度高',
-      backend: '后端统一管理，安全性更高'
-    },
-    {
-      feature: '适用场景',
-      frontend: '快速原型、简单应用',
-      backend: '企业级应用、复杂权限体系'
-    }
-  ])
+// 权限对比数据
+const comparisonData = computed(() => [
+  {
+    feature: '权限来源',
+    frontend: '用户状态中的 buttons 字段',
+    backend: '路由配置中的 meta.authList'
+  },
+  {
+    feature: 'v-auth 指令',
+    frontend: '不可用（前端模式下指令无效）',
+    backend: '可用（根据路由权限配置检查）'
+  },
+  {
+    feature: 'hasAuth 方法',
+    frontend: '可用（检查 buttons 数组）',
+    backend: '可用（检查 meta.authList）'
+  },
+  {
+    feature: '权限管理',
+    frontend: '完全由前端控制，灵活度高',
+    backend: '后端统一管理，安全性更高'
+  },
+  {
+    feature: '适用场景',
+    frontend: '快速原型、简单应用',
+    backend: '企业级应用、复杂权限体系'
+  }
+])
 
-  // 获取角色标签类型
-  const getRoleTagType = (role: string): 'primary' | 'success' | 'info' | 'warning' | 'danger' => {
-    const roleMap: Record<string, 'primary' | 'success' | 'info' | 'warning' | 'danger'> = {
-      R_SUPER: 'warning',
-      R_ADMIN: 'primary',
-      R_USER: 'success'
-    }
-    return roleMap[role] || 'info'
+// 获取角色标签类型
+const getRoleTagType = (role: string): 'primary' | 'success' | 'info' | 'warning' | 'danger' => {
+  const roleMap: Record<string, 'primary' | 'success' | 'info' | 'warning' | 'danger'> = {
+    R_SUPER: 'warning',
+    R_ADMIN: 'primary',
+    R_USER: 'success'
+  }
+  return roleMap[role] || 'info'
+}
+
+// 获取角色显示名称
+const getRoleDisplayName = (role: string) => {
+  const roleMap: Record<string, string> = {
+    R_SUPER: '超级管理员',
+    R_ADMIN: '管理员',
+    R_USER: '普通用户'
+  }
+  return roleMap[role] || '未知角色'
+}
+
+// 处理发布操作
+const handlePublish = () => {
+  if (hasAuth('publish')) {
+    ElMessage.success('发布成功！')
+  } else {
+    ElMessage.warning('您没有发布权限')
+  }
+}
+
+// 处理批量操作
+const handleBatchAction = (command: string) => {
+  const actions: Record<string, string> = {
+    batchEdit: '批量编辑',
+    batchDelete: '批量删除',
+    batchExport: '批量导出'
   }
 
-  // 获取角色显示名称
-  const getRoleDisplayName = (role: string) => {
-    const roleMap: Record<string, string> = {
-      R_SUPER: '超级管理员',
-      R_ADMIN: '管理员',
-      R_USER: '普通用户'
-    }
-    return roleMap[role] || '未知角色'
+  const permission = command.replace('batch', '').toLowerCase()
+
+  if (hasAuth(permission)) {
+    ElMessage.success(`${actions[command]}操作执行成功！`)
+  } else {
+    ElMessage.warning(`您没有${actions[command]}权限`)
   }
-
-  // 处理发布操作
-  const handlePublish = () => {
-    if (hasAuth('publish')) {
-      ElMessage.success('发布成功！')
-    } else {
-      ElMessage.warning('您没有发布权限')
-    }
-  }
-
-  // 处理批量操作
-  const handleBatchAction = (command: string) => {
-    const actions: Record<string, string> = {
-      batchEdit: '批量编辑',
-      batchDelete: '批量删除',
-      batchExport: '批量导出'
-    }
-
-    const permission = command.replace('batch', '').toLowerCase()
-
-    if (hasAuth(permission)) {
-      ElMessage.success(`${actions[command]}操作执行成功！`)
-    } else {
-      ElMessage.warning(`您没有${actions[command]}权限`)
-    }
-  }
+}
 </script>

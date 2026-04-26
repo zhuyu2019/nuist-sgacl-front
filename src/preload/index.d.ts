@@ -6,6 +6,7 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
+  openPdfReader: (pdfUrl: string) => void
 }
 
 declare global {

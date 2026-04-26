@@ -6,7 +6,8 @@ const api = {
   logout: () => ipcRenderer.send('logout'),
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
-  closeWindow: () => ipcRenderer.send('window-close')
+  closeWindow: () => ipcRenderer.send('window-close'),
+  openPdfReader: (pdfUrl: string) => ipcRenderer.send('open-pdf-reader', pdfUrl)
 }
 
 if (process.contextIsolated) {

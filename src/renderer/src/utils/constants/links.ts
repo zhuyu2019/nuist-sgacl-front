@@ -16,7 +16,7 @@ export const WEB_LINKS = {
   COMMUNITY: 'https://www.artd.pro/docs/zh/community/communicate.html',
 
   // 个人 Bilibili 主页
-  BILIBILI: 'https://space.bilibili.com/425500936?spm_id_from=333.1007.0.0',
+  BILIBILI: 'https://space.bilibili.com/297535576?spm_id_from=333.1007.0.0',
 
   // 项目介绍
   INTRODUCE: 'https://www.artd.pro/docs/zh/guide/introduce.html'

@@ -1,0 +1,73 @@
+export type ToolbarConfig = {
+  isShowPdfToolBar?: boolean
+  isShowFileUpload?: boolean
+  isShowZoomControls?: boolean
+  isShowTableOfContents?: boolean
+  isShowThumbnails?: boolean
+  isShowPageNavigation?: boolean
+  isEnableTextSelection?: boolean
+  isOnlyRenderFirstPage?: boolean
+}
+
+export type RendererConfig = {
+  width?: string | number
+  height?: string | number
+  minWidth?: string | number
+  minHeight?: string | number
+  maxWidth?: string | number
+  maxHeight?: string | number
+  paddingTop?: boolean
+}
+
+export interface TocItem {
+  page: number
+  title: string
+  level: number
+}
+
+export interface ThumbnailItem {
+  pageNumber: number
+  dataUrl: string
+}
+
+export type CursorMode = 'pan' | 'select'
+
+export interface PdfState {
+  pdfDocument: any | null
+  currentScale: number
+  pdfContainer: HTMLElement | null
+  totalPages: number
+  currentPage: number
+  jumpToPage: number
+  isInitialLoading: boolean
+  isEnableTextSelection: boolean
+  cursorMode: CursorMode
+  tableOfContents: TocItem[]
+  thumbnails: ThumbnailItem[]
+  renderedPages: Set<number>
+}
+
+export interface PdfActions {
+  initPdfDocument: (pdfUrl: string) => Promise<any>
+  setCurrentScale: (scale: number) => void
+  setPdfContainer: (container: HTMLElement) => void
+  setCurrentPage: (page: number) => void
+  setPdfDocument: (doc: any) => void
+  setTotalPages: (total: number) => void
+  setJumpToPage: (page: number) => void
+  setIsInitialLoading: (loading: boolean) => void
+  clearTableOfContents: () => void
+  clearThumbnails: () => void
+  addTableOfContents: (page: number, title: string, level: number) => void
+  addThumbnail: (pageNumber: number, dataUrl: string) => void
+  setCursorMode: (mode: CursorMode) => void
+  updateTextSelectionState: () => void
+}
+
+export interface PdfViewerProps {
+  toolbarConfig?: ToolbarConfig
+  pdfFileUrl?: string
+  rendererConfig?: RendererConfig
+}
+
+export interface PdfViewerEmits {}

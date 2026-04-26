@@ -18,7 +18,9 @@
         <!-- 系统信息  -->
         <div class="flex-c c-p" @click="toHome" v-if="isTopMenu">
           <NuistLogo class="pl-4.5" />
-          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg font-bold">{{ AppConfig.systemInfo.name }}</p>
+          <p v-if="width >= 1400" class="my-0 mx-2 ml-2 text-lg font-bold">
+            {{ AppConfig.systemInfo.name }}
+          </p>
         </div>
 
         <NuistLogo
@@ -129,8 +131,8 @@
               </div>
             </template>
             <template #default>
-              <p
-                >{{ $t('topBar.guide.title')
+              <p>
+                {{ $t('topBar.guide.title')
                 }}<span :style="{ color: systemThemeColor }"> {{ $t('topBar.guide.theme') }} </span
                 >、 <span :style="{ color: systemThemeColor }"> {{ $t('topBar.guide.menu') }} </span
                 >{{ $t('topBar.guide.description') }}
@@ -180,372 +182,371 @@
 </template>
 
 <script setup lang="ts">
-  import { useI18n } from 'vue-i18n'
-  import { useRouter } from 'vue-router'
-  import { useWindowSize } from '@vueuse/core'
-  import { LanguageEnum, MenuTypeEnum } from '@/enums/appEnum'
-  import { useSettingStore } from '@/store/modules/setting'
-  import { useUserStore } from '@/store/modules/user'
-  import { useMenuStore } from '@/store/modules/menu'
-  import AppConfig from '@/config'
-  import { languageOptions } from '@/locales'
-  import { mittBus } from '@/utils/sys'
-  import { themeAnimation } from '@/utils/ui/animation'
-  import { useCommon } from '@/hooks/core/useCommon'
-  import { useHeaderBar } from '@/hooks/core/useHeaderBar'
-  import NuistUserMenu from './widget/NuistUserMenu.vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { useWindowSize } from '@vueuse/core'
+import { LanguageEnum, MenuTypeEnum } from '@/enums/appEnum'
+import { useSettingStore } from '@/store/modules/setting'
+import { useUserStore } from '@/store/modules/user'
+import { useMenuStore } from '@/store/modules/menu'
+import AppConfig from '@/config'
+import { languageOptions } from '@/locales'
+import { mittBus } from '@/utils/sys'
+import { themeAnimation } from '@/utils/ui/animation'
+import { useCommon } from '@/hooks/core/useCommon'
+import { useHeaderBar } from '@/hooks/core/useHeaderBar'
+import NuistUserMenu from './widget/NuistUserMenu.vue'
 
-  defineOptions({ name: 'NuistHeaderBar' })
+defineOptions({ name: 'NuistHeaderBar' })
 
-  // 检测操作系统类型
-  const isWindows = navigator.userAgent.includes('Windows')
+// 检测操作系统类型
+const isWindows = navigator.userAgent.includes('Windows')
 
-  const router = useRouter()
-  const { locale } = useI18n()
-  const { width } = useWindowSize()
+const router = useRouter()
+const { locale } = useI18n()
+const { width } = useWindowSize()
 
-  const settingStore = useSettingStore()
-  const userStore = useUserStore()
-  const menuStore = useMenuStore()
+const settingStore = useSettingStore()
+const userStore = useUserStore()
+const menuStore = useMenuStore()
 
-  // 顶部栏功能配置
-  const {
-    shouldShowMenuButton,
-    shouldShowRefreshButton,
-    shouldShowFastEnter,
-    shouldShowBreadcrumb,
-    shouldShowGlobalSearch,
-    shouldShowNotification,
-    shouldShowChat,
-    shouldShowLanguage,
-    shouldShowSettings,
-    shouldShowThemeToggle,
-    fastEnterMinWidth: headerBarFastEnterMinWidth
-  } = useHeaderBar()
+// 顶部栏功能配置
+const {
+  shouldShowMenuButton,
+  shouldShowRefreshButton,
+  shouldShowFastEnter,
+  shouldShowBreadcrumb,
+  shouldShowGlobalSearch,
+  shouldShowNotification,
+  shouldShowChat,
+  shouldShowLanguage,
+  shouldShowSettings,
+  shouldShowThemeToggle,
+  fastEnterMinWidth: headerBarFastEnterMinWidth
+} = useHeaderBar()
 
-  const { menuOpen, systemThemeColor, showSettingGuide, menuType, isDark, tabStyle } =
-    storeToRefs(settingStore)
+const { menuOpen, systemThemeColor, showSettingGuide, menuType, isDark, tabStyle } =
+  storeToRefs(settingStore)
 
-  const { language } = storeToRefs(userStore)
-  const { menuList } = storeToRefs(menuStore)
+const { language } = storeToRefs(userStore)
+const { menuList } = storeToRefs(menuStore)
 
-  const showNotice = ref(false)
+const showNotice = ref(false)
 
-  // 菜单类型判断
-  const isLeftMenu = computed(() => menuType.value === MenuTypeEnum.LEFT)
-  const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
-  const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
-  const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
+// 菜单类型判断
+const isLeftMenu = computed(() => menuType.value === MenuTypeEnum.LEFT)
+const isDualMenu = computed(() => menuType.value === MenuTypeEnum.DUAL_MENU)
+const isTopMenu = computed(() => menuType.value === MenuTypeEnum.TOP)
+const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
 
-  onMounted(() => {
-    initLanguage()
-    document.addEventListener('click', bodyCloseNotice)
-  })
+onMounted(() => {
+  initLanguage()
+  document.addEventListener('click', bodyCloseNotice)
+})
 
-  onUnmounted(() => {
-    document.removeEventListener('click', bodyCloseNotice)
-  })
+onUnmounted(() => {
+  document.removeEventListener('click', bodyCloseNotice)
+})
 
-  /**
-   * 切换菜单显示/隐藏状态
-   */
-  const visibleMenu = (): void => {
-    settingStore.setMenuOpen(!menuOpen.value)
+/**
+ * 切换菜单显示/隐藏状态
+ */
+const visibleMenu = (): void => {
+  settingStore.setMenuOpen(!menuOpen.value)
+}
+
+const { homePath } = useCommon()
+const { refresh } = useCommon()
+
+/**
+ * 跳转到首页
+ */
+const toHome = (): void => {
+  router.push(homePath.value)
+}
+
+/**
+ * 刷新页面
+ * @param {number} time - 延迟时间，默认为0毫秒
+ */
+const reload = (time: number = 0): void => {
+  setTimeout(() => {
+    refresh()
+  }, time)
+}
+
+/**
+ * 初始化语言设置
+ */
+const initLanguage = (): void => {
+  locale.value = language.value
+}
+
+/**
+ * 切换系统语言
+ * @param {LanguageEnum} lang - 目标语言类型
+ */
+const changeLanguage = (lang: LanguageEnum): void => {
+  if (locale.value === lang) return
+  locale.value = lang
+  userStore.setLanguage(lang)
+  reload(50)
+}
+
+/**
+ * 打开设置面板
+ */
+const openSetting = (): void => {
+  mittBus.emit('openSetting')
+
+  // 隐藏设置引导提示
+  if (showSettingGuide.value) {
+    settingStore.hideSettingGuide()
   }
+}
 
-  const { homePath } = useCommon()
-  const { refresh } = useCommon()
+/**
+ * 打开全局搜索对话框
+ */
+const openSearchDialog = (): void => {
+  mittBus.emit('openSearchDialog')
+}
 
-  /**
-   * 跳转到首页
-   */
-  const toHome = (): void => {
-    router.push(homePath.value)
+/**
+ * 点击页面其他区域关闭通知面板
+ * @param {Event} e - 点击事件对象
+ */
+const bodyCloseNotice = (e: any): void => {
+  if (!showNotice.value) return
+
+  const target = e.target as HTMLElement
+
+  // 检查是否点击了通知按钮或通知面板内部
+  const isNoticeButton = target.closest('.notice-button')
+  const isNoticePanel = target.closest('.nuist-notification-panel')
+
+  if (!isNoticeButton && !isNoticePanel) {
+    showNotice.value = false
   }
+}
 
-  /**
-   * 刷新页面
-   * @param {number} time - 延迟时间，默认为0毫秒
-   */
-  const reload = (time: number = 0): void => {
-    setTimeout(() => {
-      refresh()
-    }, time)
-  }
+/**
+ * 切换通知面板显示状态
+ */
+const visibleNotice = (): void => {
+  showNotice.value = !showNotice.value
+}
 
-  /**
-   * 初始化语言设置
-   */
-  const initLanguage = (): void => {
-    locale.value = language.value
-  }
+/**
+ * 打开聊天窗口
+ */
+const openChat = (): void => {
+  mittBus.emit('openChat')
+}
 
-  /**
-   * 切换系统语言
-   * @param {LanguageEnum} lang - 目标语言类型
-   */
-  const changeLanguage = (lang: LanguageEnum): void => {
-    if (locale.value === lang) return
-    locale.value = lang
-    userStore.setLanguage(lang)
-    reload(50)
-  }
+/**
+ * 窗口控制
+ */
+const isMaximized = ref(false)
 
-  /**
-   * 打开设置面板
-   */
-  const openSetting = (): void => {
-    mittBus.emit('openSetting')
+const minimizeWindow = (): void => {
+  window.api?.minimizeWindow()
+}
 
-    // 隐藏设置引导提示
-    if (showSettingGuide.value) {
-      settingStore.hideSettingGuide()
-    }
-  }
+const maximizeWindow = (): void => {
+  window.api?.maximizeWindow()
+  isMaximized.value = !isMaximized.value
+}
 
-  /**
-   * 打开全局搜索对话框
-   */
-  const openSearchDialog = (): void => {
-    mittBus.emit('openSearchDialog')
-  }
-
-  /**
-   * 点击页面其他区域关闭通知面板
-   * @param {Event} e - 点击事件对象
-   */
-  const bodyCloseNotice = (e: any): void => {
-    if (!showNotice.value) return
-
-    const target = e.target as HTMLElement
-
-    // 检查是否点击了通知按钮或通知面板内部
-    const isNoticeButton = target.closest('.notice-button')
-    const isNoticePanel = target.closest('.nuist-notification-panel')
-
-    if (!isNoticeButton && !isNoticePanel) {
-      showNotice.value = false
-    }
-  }
-
-  /**
-   * 切换通知面板显示状态
-   */
-  const visibleNotice = (): void => {
-    showNotice.value = !showNotice.value
-  }
-
-  /**
-   * 打开聊天窗口
-   */
-  const openChat = (): void => {
-    mittBus.emit('openChat')
-  }
-
-  /**
-   * 窗口控制
-   */
-  const isMaximized = ref(false)
-
-  const minimizeWindow = (): void => {
-    window.api?.minimizeWindow()
-  }
-
-  const maximizeWindow = (): void => {
-    window.api?.maximizeWindow()
-    isMaximized.value = !isMaximized.value
-  }
-
-  const closeWindow = (): void => {
-    window.api?.closeWindow()
-  }
+const closeWindow = (): void => {
+  window.api?.closeWindow()
+}
 </script>
 
 <style lang="scss" scoped>
-  .header-bar {
-    -webkit-app-region: drag;
-  }
+.header-bar {
+  -webkit-app-region: drag;
+}
 </style>
 
 <style lang="scss">
-  .header-bar button,
-  .header-bar .c-p,
-  .header-bar .el-dropdown,
-  .header-bar .el-popover,
-  .header-bar .el-menu,
-  .header-bar input {
-    -webkit-app-region: no-drag;
-  }
+.header-bar button,
+.header-bar .c-p,
+.header-bar .el-dropdown,
+.header-bar .el-popover,
+.header-bar .el-menu,
+.header-bar input {
+  -webkit-app-region: no-drag;
+}
 </style>
 
 <style lang="scss" scoped>
-
-  /* Custom animations */
-  @keyframes rotate180 {
-    0% {
-      transform: rotate(0);
-    }
-
-    100% {
-      transform: rotate(180deg);
-    }
+/* Custom animations */
+@keyframes rotate180 {
+  0% {
+    transform: rotate(0);
   }
 
-  @keyframes shake {
-    0% {
-      transform: rotate(0);
-    }
+  100% {
+    transform: rotate(180deg);
+  }
+}
 
-    25% {
-      transform: rotate(-5deg);
-    }
-
-    50% {
-      transform: rotate(5deg);
-    }
-
-    75% {
-      transform: rotate(-5deg);
-    }
-
-    100% {
-      transform: rotate(0);
-    }
+@keyframes shake {
+  0% {
+    transform: rotate(0);
   }
 
-  @keyframes expand {
-    0% {
-      transform: scale(1);
+  25% {
+    transform: rotate(-5deg);
+  }
+
+  50% {
+    transform: rotate(5deg);
+  }
+
+  75% {
+    transform: rotate(-5deg);
+  }
+
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes expand {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shrink {
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(0.9);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes moveUp {
+  0% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes breathing {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+}
+
+/* Hover animation classes */
+.refresh-btn:hover :deep(.nuist-svg-icon) {
+  animation: rotate180 0.5s;
+}
+
+.language-btn:hover :deep(.nuist-svg-icon) {
+  animation: moveUp 0.4s;
+}
+
+.setting-btn:hover :deep(.nuist-svg-icon) {
+  animation: rotate180 0.5s;
+}
+
+.full-screen-btn:hover :deep(.nuist-svg-icon) {
+  animation: expand 0.6s forwards;
+}
+
+.exit-full-screen-btn:hover :deep(.nuist-svg-icon) {
+  animation: shrink 0.6s forwards;
+}
+
+.notice-button:hover :deep(.nuist-svg-icon) {
+  animation: shake 0.5s ease-in-out;
+}
+
+.chat-button:hover :deep(.nuist-svg-icon) {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Breathing animation for chat dot */
+.breathing-dot {
+  animation: breathing 1.5s ease-in-out infinite;
+}
+
+/* Window control buttons */
+.window-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 0 0 8px;
+  background-color: var(--nuist-gray-300);
+}
+
+.window-control-btn {
+  margin-left: 2px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+
+  &:hover :deep(.nuist-svg-icon) {
+    color: var(--el-color-primary);
+  }
+}
+
+.close-btn {
+  margin-right: 20px;
+
+  &:hover {
+    background-color: var(--el-color-danger);
+
+    :deep(.nuist-svg-icon) {
+      color: #fff;
     }
-
-    50% {
-      transform: scale(1.1);
-    }
-
-    100% {
-      transform: scale(1);
-    }
   }
+}
 
-  @keyframes shrink {
-    0% {
-      transform: scale(1);
-    }
-
-    50% {
-      transform: scale(0.9);
-    }
-
-    100% {
-      transform: scale(1);
-    }
+/* iPad breakpoint adjustments */
+@media screen and (width <= 768px) {
+  .logo2 {
+    display: block !important;
   }
+}
 
-  @keyframes moveUp {
-    0% {
-      transform: translateY(0);
-    }
-
-    50% {
-      transform: translateY(-3px);
-    }
-
-    100% {
-      transform: translateY(0);
-    }
+@media screen and (width <= 640px) {
+  .btn-box {
+    width: 40px;
   }
-
-  @keyframes breathing {
-    0% {
-      opacity: 0.4;
-      transform: scale(0.9);
-    }
-
-    50% {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-
-    100% {
-      opacity: 0.4;
-      transform: scale(0.9);
-    }
-  }
-
-  /* Hover animation classes */
-  .refresh-btn:hover :deep(.nuist-svg-icon) {
-    animation: rotate180 0.5s;
-  }
-
-  .language-btn:hover :deep(.nuist-svg-icon) {
-    animation: moveUp 0.4s;
-  }
-
-  .setting-btn:hover :deep(.nuist-svg-icon) {
-    animation: rotate180 0.5s;
-  }
-
-  .full-screen-btn:hover :deep(.nuist-svg-icon) {
-    animation: expand 0.6s forwards;
-  }
-
-  .exit-full-screen-btn:hover :deep(.nuist-svg-icon) {
-    animation: shrink 0.6s forwards;
-  }
-
-  .notice-button:hover :deep(.nuist-svg-icon) {
-    animation: shake 0.5s ease-in-out;
-  }
-
-  .chat-button:hover :deep(.nuist-svg-icon) {
-    animation: shake 0.5s ease-in-out;
-  }
-
-  /* Breathing animation for chat dot */
-  .breathing-dot {
-    animation: breathing 1.5s ease-in-out infinite;
-  }
-
-  /* Window control buttons */
-  .window-divider {
-    width: 1px;
-    height: 20px;
-    margin: 0 0 0 8px;
-    background-color: var(--nuist-gray-300);
-  }
-
-  .window-control-btn {
-    margin-left: 2px;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-
-    &:hover :deep(.nuist-svg-icon) {
-      color: var(--el-color-primary);
-    }
-  }
-
-  .close-btn {
-    margin-right: 20px;
-
-    &:hover {
-      background-color: var(--el-color-danger);
-
-      :deep(.nuist-svg-icon) {
-        color: #fff;
-      }
-    }
-  }
-
-  /* iPad breakpoint adjustments */
-  @media screen and (width <= 768px) {
-    .logo2 {
-      display: block !important;
-    }
-  }
-
-  @media screen and (width <= 640px) {
-    .btn-box {
-      width: 40px;
-    }
-  }
+}
 </style>

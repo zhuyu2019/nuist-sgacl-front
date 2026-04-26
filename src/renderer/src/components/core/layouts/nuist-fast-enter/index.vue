@@ -62,52 +62,52 @@
 </template>
 
 <script setup lang="ts">
-  import { useFastEnter } from '@/hooks/core/useFastEnter'
-  import type { FastEnterApplication, FastEnterQuickLink } from '@/types/config'
+import { useFastEnter } from '@/hooks/core/useFastEnter'
+import type { FastEnterApplication, FastEnterQuickLink } from '@/types/config'
 
-  defineOptions({ name: 'NuistFastEnter' })
+defineOptions({ name: 'NuistFastEnter' })
 
-  const router = useRouter()
-  const popoverRef = ref()
+const router = useRouter()
+const popoverRef = ref()
 
-  // 使用快速入口配置
-  const { enabledApplications, enabledQuickLinks } = useFastEnter()
+// 使用快速入口配置
+const { enabledApplications, enabledQuickLinks } = useFastEnter()
 
-  /**
-   * 处理导航跳转
-   * @param routeName 路由名称
-   * @param link 外部链接
-   */
-  const handleNavigate = (routeName?: string, link?: string): void => {
-    const targetPath = routeName || link
+/**
+ * 处理导航跳转
+ * @param routeName 路由名称
+ * @param link 外部链接
+ */
+const handleNavigate = (routeName?: string, link?: string): void => {
+  const targetPath = routeName || link
 
-    if (!targetPath) {
-      console.warn('导航配置无效：缺少路由名称或链接')
-      return
-    }
-
-    if (targetPath.startsWith('http')) {
-      window.open(targetPath, '_blank')
-    } else {
-      router.push({ name: targetPath })
-    }
-
-    popoverRef.value?.hide()
+  if (!targetPath) {
+    console.warn('导航配置无效：缺少路由名称或链接')
+    return
   }
 
-  /**
-   * 处理应用项点击
-   * @param application 应用配置对象
-   */
-  const handleApplicationClick = (application: FastEnterApplication): void => {
-    handleNavigate(application.routeName, application.link)
+  if (targetPath.startsWith('http')) {
+    window.open(targetPath, '_blank')
+  } else {
+    router.push({ name: targetPath })
   }
 
-  /**
-   * 处理快速链接点击
-   * @param quickLink 快速链接配置对象
-   */
-  const handleQuickLinkClick = (quickLink: FastEnterQuickLink): void => {
-    handleNavigate(quickLink.routeName, quickLink.link)
-  }
+  popoverRef.value?.hide()
+}
+
+/**
+ * 处理应用项点击
+ * @param application 应用配置对象
+ */
+const handleApplicationClick = (application: FastEnterApplication): void => {
+  handleNavigate(application.routeName, application.link)
+}
+
+/**
+ * 处理快速链接点击
+ * @param quickLink 快速链接配置对象
+ */
+const handleQuickLinkClick = (quickLink: FastEnterQuickLink): void => {
+  handleNavigate(quickLink.routeName, quickLink.link)
+}
 </script>

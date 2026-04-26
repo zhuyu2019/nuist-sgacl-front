@@ -27,7 +27,7 @@
           />
           <div class="w-[calc(100%-60px)] h-full">
             <span class="block text-sm font-medium text-g-800 truncate">{{
-              userInfo.userName
+              userInfo.realName ? `${userInfo.userName} | ${userInfo.realName}` : userInfo.userName
             }}</span>
             <span class="block mt-0.5 text-xs text-g-500 truncate">{{ userInfo.email }}</span>
           </div>
@@ -56,119 +56,119 @@
 </template>
 
 <script setup lang="ts">
-  import { useI18n } from 'vue-i18n'
-  import { useRouter } from 'vue-router'
-  import { ElMessageBox } from 'element-plus'
-  import { useUserStore } from '@/store/modules/user'
-  import { WEB_LINKS } from '@/utils/constants'
-  import { mittBus } from '@/utils/sys'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
+import { useUserStore } from '@/store/modules/user'
+import { WEB_LINKS } from '@/utils/constants'
+import { mittBus } from '@/utils/sys'
 
-  defineOptions({ name: 'NuistUserMenu' })
+defineOptions({ name: 'NuistUserMenu' })
 
-  const router = useRouter()
-  const { t } = useI18n()
-  const userStore = useUserStore()
+const router = useRouter()
+const { t } = useI18n()
+const userStore = useUserStore()
 
-  const { getUserInfo: userInfo } = storeToRefs(userStore)
-  const userMenuPopover = ref()
+const { getUserInfo: userInfo } = storeToRefs(userStore)
+const userMenuPopover = ref()
 
-  // 计算头像URL
-  const avatarUrl = computed(() => {
-    if (userInfo.value.avatar) {
-      if (userInfo.value.avatar.startsWith('http')) {
-        return userInfo.value.avatar
-      }
-      return `http://localhost:8080${userInfo.value.avatar}`
+// 计算头像URL
+const avatarUrl = computed(() => {
+  if (userInfo.value.avatar) {
+    if (userInfo.value.avatar.startsWith('http')) {
+      return userInfo.value.avatar
     }
-    return '/files/system/avatar/default.png'
-  })
-
-  /**
-   * 页面跳转
-   * @param {string} path - 目标路径
-   */
-  const goPage = (path: string): void => {
-    const currentPath = router.currentRoute.value.path
-    if (currentPath === path) {
-      // 如果已经在该路由，手动触发 worktab 显示
-      const worktabStore = useWorktabStore()
-      const currentRoute = router.currentRoute.value
-      worktabStore.openTab({
-        title: currentRoute.meta.title as string,
-        path: currentRoute.path,
-        name: currentRoute.name as string,
-        keepAlive: currentRoute.meta.keepAlive as boolean,
-        params: currentRoute.params,
-        query: currentRoute.query
-      })
-      return
-    }
-    router.push(path)
+    return `http://localhost:8080${userInfo.value.avatar}`
   }
+  return '/files/system/avatar/default.png'
+})
 
-  /**
-   * 打开 Gitee 页面
-   */
-  const toGitee = (): void => {
-    window.open('https://gitee.com/carzy-zy/nuist-sgacl-front')
+/**
+ * 页面跳转
+ * @param {string} path - 目标路径
+ */
+const goPage = (path: string): void => {
+  const currentPath = router.currentRoute.value.path
+  if (currentPath === path) {
+    // 如果已经在该路由，手动触发 worktab 显示
+    const worktabStore = useWorktabStore()
+    const currentRoute = router.currentRoute.value
+    worktabStore.openTab({
+      title: currentRoute.meta.title as string,
+      path: currentRoute.path,
+      name: currentRoute.name as string,
+      keepAlive: currentRoute.meta.keepAlive as boolean,
+      params: currentRoute.params,
+      query: currentRoute.query
+    })
+    return
   }
+  router.push(path)
+}
 
-  /**
-   * 打开锁屏功能
-   */
-  const lockScreen = (): void => {
-    mittBus.emit('openLockScreen')
-  }
+/**
+ * 打开 Gitee 页面
+ */
+const toGitee = (): void => {
+  window.open('https://gitee.com/carzy-zy/nuist-sgacl-front')
+}
 
-  /**
-   * 用户登出确认
-   */
-  const loginOut = (): void => {
-    closeUserMenu()
-    setTimeout(() => {
-      ElMessageBox.confirm(t('common.logOutTips'), t('common.tips'), {
-        confirmButtonText: t('common.confirm'),
-        cancelButtonText: t('common.cancel'),
-        customClass: 'login-out-dialog'
-      }).then(() => {
-        userStore.logOut()
-      })
-    }, 200)
-  }
+/**
+ * 打开锁屏功能
+ */
+const lockScreen = (): void => {
+  mittBus.emit('openLockScreen')
+}
 
-  /**
-   * 关闭用户菜单弹出层
-   */
-  const closeUserMenu = (): void => {
-    setTimeout(() => {
-      userMenuPopover.value.hide()
-    }, 100)
-  }
+/**
+ * 用户登出确认
+ */
+const loginOut = (): void => {
+  closeUserMenu()
+  setTimeout(() => {
+    ElMessageBox.confirm(t('common.logOutTips'), t('common.tips'), {
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+      customClass: 'login-out-dialog'
+    }).then(() => {
+      userStore.logOut()
+    })
+  }, 200)
+}
+
+/**
+ * 关闭用户菜单弹出层
+ */
+const closeUserMenu = (): void => {
+  setTimeout(() => {
+    userMenuPopover.value.hide()
+  }, 100)
+}
 </script>
 
 <style scoped>
-  @reference '@styles/core/tailwind.css';
+@reference '@styles/core/tailwind.css';
 
-  @layer components {
-    .btn-item {
-      @apply flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0;
+@layer components {
+  .btn-item {
+    @apply flex items-center p-2 mb-3 select-none rounded-md cursor-pointer last:mb-0;
 
-      span {
-        @apply text-sm;
-      }
+    span {
+      @apply text-sm;
+    }
 
-      .nuist-svg-icon {
-        @apply mr-2 text-base;
-      }
+    .nuist-svg-icon {
+      @apply mr-2 text-base;
+    }
 
-      &:hover {
-        background-color: var(--nuist-gray-200);
-      }
+    &:hover {
+      background-color: var(--nuist-gray-200);
     }
   }
+}
 
-  .log-out {
-    @apply py-1.5
+.log-out {
+  @apply py-1.5
     mt-5
     text-xs
     text-center
@@ -178,5 +178,5 @@
     transition-all
     duration-200
     hover:shadow-xl;
-  }
+}
 </style>

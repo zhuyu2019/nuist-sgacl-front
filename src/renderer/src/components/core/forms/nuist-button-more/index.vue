@@ -23,38 +23,38 @@
 </template>
 
 <script setup lang="ts">
-  import { useAuth } from '@/hooks/core/useAuth'
+import { useAuth } from '@/hooks/core/useAuth'
 
-  defineOptions({ name: 'NuistButtonMore' })
+defineOptions({ name: 'NuistButtonMore' })
 
-  const { hasAuth } = useAuth()
+const { hasAuth } = useAuth()
 
-  export interface ButtonMoreItem {
-    key: string | number
-    label: string
-    disabled?: boolean
-    auth?: string
-    icon?: string
-    color?: string
-    iconColor?: string
-  }
+export interface ButtonMoreItem {
+  key: string | number
+  label: string
+  disabled?: boolean
+  auth?: string
+  icon?: string
+  color?: string
+  iconColor?: string
+}
 
-  interface Props {
-    list: ButtonMoreItem[]
-    auth?: string
-  }
+interface Props {
+  list: ButtonMoreItem[]
+  auth?: string
+}
 
-  const props = withDefaults(defineProps<Props>(), {})
+const props = withDefaults(defineProps<Props>(), {})
 
-  const hasAnyAuthItem = computed(() => {
-    return props.list.some((item) => !item.auth || hasAuth(item.auth))
-  })
+const hasAnyAuthItem = computed(() => {
+  return props.list.some((item) => !item.auth || hasAuth(item.auth))
+})
 
-  const emit = defineEmits<{
-    (e: 'click', item: ButtonMoreItem): void
-  }>()
+const emit = defineEmits<{
+  (e: 'click', item: ButtonMoreItem): void
+}>()
 
-  const handleClick = (item: ButtonMoreItem) => {
-    emit('click', item)
-  }
+const handleClick = (item: ButtonMoreItem) => {
+  emit('click', item)
+}
 </script>

@@ -292,6 +292,7 @@
       "role": "Role Manage",
       "userCenter": "User Center",
       "menu": "Menu Manage",
+      "dict": "Dict Manage",
       "nested": "Nested Menu",
       "menu1": "Menu 1",
       "menu2": "Menu 2",
@@ -304,6 +305,10 @@
     "safeguard": {
       "title": "Safeguard",
       "server": "Server"
+    },
+    "studyspace": {
+      "title": "Study Space",
+      "papermanage": "Paper Manage"
     },
     "help": {
       "title": "Help Center",

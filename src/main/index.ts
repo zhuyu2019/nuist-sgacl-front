@@ -7,6 +7,7 @@ process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
 let loginWindow: BrowserWindow | null = null
 let mainWindow: BrowserWindow | null = null
+const pdfReaderWindows: BrowserWindow[] = []
 
 function createLoginWindow(): void {
   loginWindow = new BrowserWindow({
@@ -72,6 +73,42 @@ function createMainWindow(): void {
   }
 }
 
+function createPdfReaderWindow(pdfUrl: string): void {
+  const pdfWindow = new BrowserWindow({
+    width: 1200,
+    height: 1040,
+    show: false,
+    frame: false,
+    icon: icon,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      sandbox: false
+    }
+  })
+
+  pdfWindow.on('ready-to-show', () => {
+    pdfWindow.show()
+  })
+
+  pdfWindow.on('closed', () => {
+    const index = pdfReaderWindows.indexOf(pdfWindow)
+    if (index > -1) {
+      pdfReaderWindows.splice(index, 1)
+    }
+  })
+
+  pdfReaderWindows.push(pdfWindow)
+
+  const encodedUrl = encodeURIComponent(pdfUrl)
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    pdfWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#/pdf-reader?url=${encodedUrl}`)
+  } else {
+    pdfWindow.loadFile(join(__dirname, '../renderer/index.html'), {
+      hash: `/pdf-reader?url=${encodedUrl}`
+    })
+  }
+}
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.nuist.sgacl')
 
@@ -112,6 +149,10 @@ app.whenReady().then(() => {
   ipcMain.on('window-close', () => {
     const win = BrowserWindow.getFocusedWindow()
     win?.close()
+  })
+
+  ipcMain.on('open-pdf-reader', (_, pdfUrl: string) => {
+    createPdfReaderWindow(pdfUrl)
   })
 
   createLoginWindow()

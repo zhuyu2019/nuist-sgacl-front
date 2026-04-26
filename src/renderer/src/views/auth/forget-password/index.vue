@@ -42,24 +42,24 @@
 </template>
 
 <script setup lang="ts">
-  import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
-  import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
+import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
+import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
 
-  defineOptions({ name: 'ForgetPassword' })
+defineOptions({ name: 'ForgetPassword' })
 
-  const router = useRouter()
-  const showInputLabel = ref(false)
+const router = useRouter()
+const showInputLabel = ref(false)
 
-  const username = ref('')
-  const loading = ref(false)
+const username = ref('')
+const loading = ref(false)
 
-  const register = async () => {}
+const register = async () => {}
 
-  const toLogin = () => {
-    router.push({ name: 'Login' })
-  }
+const toLogin = () => {
+  router.push({ name: 'Login' })
+}
 </script>
 
 <style scoped>
-  @import '../login/style.css';
+@import '../login/style.css';
 </style>

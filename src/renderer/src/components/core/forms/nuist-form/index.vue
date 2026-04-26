@@ -90,348 +90,348 @@
 </template>
 
 <script setup lang="ts">
-  import { useWindowSize } from '@vueuse/core'
-  import { useI18n } from 'vue-i18n'
-  import { toRaw, type Component, type VNode } from 'vue'
-  import {
-    ElCascader,
-    ElCheckbox,
-    ElCheckboxGroup,
-    ElDatePicker,
-    ElInput,
-    ElInputTag,
-    ElInputNumber,
-    ElRadioGroup,
-    ElRate,
-    ElSelect,
-    ElSlider,
-    ElSwitch,
-    ElTimePicker,
-    ElTimeSelect,
-    ElTreeSelect,
-    type FormInstance
-  } from 'element-plus'
-  import { calculateResponsiveSpan, type ResponsiveBreakpoint } from '@/utils/form/responsive'
+import { useWindowSize } from '@vueuse/core'
+import { useI18n } from 'vue-i18n'
+import { toRaw, type Component, type VNode } from 'vue'
+import {
+  ElCascader,
+  ElCheckbox,
+  ElCheckboxGroup,
+  ElDatePicker,
+  ElInput,
+  ElInputTag,
+  ElInputNumber,
+  ElRadioGroup,
+  ElRate,
+  ElSelect,
+  ElSlider,
+  ElSwitch,
+  ElTimePicker,
+  ElTimeSelect,
+  ElTreeSelect,
+  type FormInstance
+} from 'element-plus'
+import { calculateResponsiveSpan, type ResponsiveBreakpoint } from '@/utils/form/responsive'
 
-  defineOptions({ name: 'NuistForm' })
+defineOptions({ name: 'NuistForm' })
 
-  const componentMap = {
-    input: ElInput,
-    inputtag: ElInputTag,
-    number: ElInputNumber,
-    select: ElSelect,
-    switch: ElSwitch,
-    checkbox: ElCheckbox,
-    checkboxgroup: ElCheckboxGroup,
-    radiogroup: ElRadioGroup,
-    date: ElDatePicker,
-    daterange: ElDatePicker,
-    datetime: ElDatePicker,
-    datetimerange: ElDatePicker,
-    rate: ElRate,
-    slider: ElSlider,
-    cascader: ElCascader,
-    timepicker: ElTimePicker,
-    timeselect: ElTimeSelect,
-    treeselect: ElTreeSelect
-  }
+const componentMap = {
+  input: ElInput,
+  inputtag: ElInputTag,
+  number: ElInputNumber,
+  select: ElSelect,
+  switch: ElSwitch,
+  checkbox: ElCheckbox,
+  checkboxgroup: ElCheckboxGroup,
+  radiogroup: ElRadioGroup,
+  date: ElDatePicker,
+  daterange: ElDatePicker,
+  datetime: ElDatePicker,
+  datetimerange: ElDatePicker,
+  rate: ElRate,
+  slider: ElSlider,
+  cascader: ElCascader,
+  timepicker: ElTimePicker,
+  timeselect: ElTimeSelect,
+  treeselect: ElTreeSelect
+}
 
-  const { width } = useWindowSize()
-  const { t } = useI18n()
-  const isMobile = computed(() => width.value < 500)
+const { width } = useWindowSize()
+const { t } = useI18n()
+const isMobile = computed(() => width.value < 500)
 
-  const formInstance = useTemplateRef<FormInstance>('formRef')
+const formInstance = useTemplateRef<FormInstance>('formRef')
 
-  export interface FormItem {
-    key: string
-    label: string | (() => VNode) | Component
-    labelWidth?: string | number
-    type?: keyof typeof componentMap | string
-    render?: (() => VNode) | Component
-    hidden?: boolean
-    span?: number
-    options?: Record<string, any>
-    props?: Record<string, any>
-    slots?: Record<string, (() => any) | undefined>
-    placeholder?: string
-  }
+export interface FormItem {
+  key: string
+  label: string | (() => VNode) | Component
+  labelWidth?: string | number
+  type?: keyof typeof componentMap | string
+  render?: (() => VNode) | Component
+  hidden?: boolean
+  span?: number
+  options?: Record<string, any>
+  props?: Record<string, any>
+  slots?: Record<string, (() => any) | undefined>
+  placeholder?: string
+}
 
-  interface FormProps {
-    items: FormItem[]
-    span?: number
-    gutter?: number
-    labelPosition?: 'left' | 'right' | 'top'
-    labelWidth?: string | number
-    buttonLeftLimit?: number
-    showReset?: boolean
-    showSubmit?: boolean
-    disabledSubmit?: boolean
-    sanitizeOutput?: Partial<SanitizeOutputOptions>
-  }
+interface FormProps {
+  items: FormItem[]
+  span?: number
+  gutter?: number
+  labelPosition?: 'left' | 'right' | 'top'
+  labelWidth?: string | number
+  buttonLeftLimit?: number
+  showReset?: boolean
+  showSubmit?: boolean
+  disabledSubmit?: boolean
+  sanitizeOutput?: Partial<SanitizeOutputOptions>
+}
 
-  interface SanitizeOutputOptions {
-    removeEmptyString: boolean
-    removeEmptyArray: boolean
-    removeEmptyObject: boolean
-    removeEmptyRichText: boolean
-    keepZero: boolean
-    keepFalse: boolean
-  }
+interface SanitizeOutputOptions {
+  removeEmptyString: boolean
+  removeEmptyArray: boolean
+  removeEmptyObject: boolean
+  removeEmptyRichText: boolean
+  keepZero: boolean
+  keepFalse: boolean
+}
 
-  const props = withDefaults(defineProps<FormProps>(), {
-    items: () => [],
-    span: 6,
-    gutter: 12,
-    labelPosition: 'right',
-    labelWidth: '70px',
-    buttonLeftLimit: 2,
-    showReset: true,
-    showSubmit: true,
-    disabledSubmit: false,
-    sanitizeOutput: () => ({})
-  })
+const props = withDefaults(defineProps<FormProps>(), {
+  items: () => [],
+  span: 6,
+  gutter: 12,
+  labelPosition: 'right',
+  labelWidth: '70px',
+  buttonLeftLimit: 2,
+  showReset: true,
+  showSubmit: true,
+  disabledSubmit: false,
+  sanitizeOutput: () => ({})
+})
 
-  interface FormEmits {
-    reset: []
-    submit: [Record<string, any>]
-  }
+interface FormEmits {
+  reset: []
+  submit: [Record<string, any>]
+}
 
-  const emit = defineEmits<FormEmits>()
+const emit = defineEmits<FormEmits>()
 
-  const modelValue = defineModel<Record<string, any>>({ default: {} })
-  const initialModelValue = ref<Record<string, any>>({})
+const modelValue = defineModel<Record<string, any>>({ default: {} })
+const initialModelValue = ref<Record<string, any>>({})
 
-  const cloneModelValue = (value: Record<string, any> | undefined) => {
-    if (!value) return {}
+const cloneModelValue = (value: Record<string, any> | undefined) => {
+  if (!value) return {}
 
-    const deepClone = (source: unknown): unknown => {
-      if (Array.isArray(source)) {
-        return source.map((item) => deepClone(item))
-      }
-
-      if (source && typeof source === 'object') {
-        const rawSource = toRaw(source)
-        return Object.keys(rawSource).reduce<Record<string, unknown>>((accumulator, key) => {
-          accumulator[key] = deepClone((rawSource as Record<string, unknown>)[key])
-          return accumulator
-        }, {})
-      }
-
-      return source
+  const deepClone = (source: unknown): unknown => {
+    if (Array.isArray(source)) {
+      return source.map((item) => deepClone(item))
     }
 
-    return deepClone(toRaw(value)) as Record<string, any>
-  }
-
-  initialModelValue.value = cloneModelValue(modelValue.value)
-
-  const rootProps = ['label', 'labelWidth', 'key', 'type', 'hidden', 'span', 'slots']
-  const sanitizeOutputOptions = computed<SanitizeOutputOptions>(() => ({
-    removeEmptyString: true,
-    removeEmptyArray: true,
-    removeEmptyObject: true,
-    removeEmptyRichText: true,
-    keepZero: true,
-    keepFalse: true,
-    ...props.sanitizeOutput
-  }))
-
-  const PATH_NUMBER_RE = /^\d+$/
-
-  const parsePath = (path: string) => {
-    return path
-      .split('.')
-      .filter(Boolean)
-      .map((segment) => (PATH_NUMBER_RE.test(segment) ? Number(segment) : segment))
-  }
-
-  const getFieldValue = (path: string) => {
-    return parsePath(path).reduce<any>((currentValue, segment) => {
-      if (currentValue == null) return undefined
-      return currentValue[segment]
-    }, modelValue.value)
-  }
-
-  const deleteFieldValue = (path: string) => {
-    const segments = parsePath(path)
-    if (!segments.length) return
-
-    const lastSegment = segments.pop()
-    const parent = segments.reduce<any>((currentValue, segment) => {
-      if (currentValue == null) return undefined
-      return currentValue[segment]
-    }, modelValue.value)
-
-    if (parent != null && lastSegment !== undefined) {
-      delete parent[lastSegment]
+    if (source && typeof source === 'object') {
+      const rawSource = toRaw(source)
+      return Object.keys(rawSource).reduce<Record<string, unknown>>((accumulator, key) => {
+        accumulator[key] = deepClone((rawSource as Record<string, unknown>)[key])
+        return accumulator
+      }, {})
     }
+
+    return source
   }
 
-  const setFieldValue = (path: string, value: unknown) => {
-    const normalizedValue = value === '' ? undefined : value
-    const segments = parsePath(path)
+  return deepClone(toRaw(value)) as Record<string, any>
+}
 
-    if (!segments.length) return
+initialModelValue.value = cloneModelValue(modelValue.value)
 
-    if (normalizedValue === undefined) {
-      deleteFieldValue(path)
+const rootProps = ['label', 'labelWidth', 'key', 'type', 'hidden', 'span', 'slots']
+const sanitizeOutputOptions = computed<SanitizeOutputOptions>(() => ({
+  removeEmptyString: true,
+  removeEmptyArray: true,
+  removeEmptyObject: true,
+  removeEmptyRichText: true,
+  keepZero: true,
+  keepFalse: true,
+  ...props.sanitizeOutput
+}))
+
+const PATH_NUMBER_RE = /^\d+$/
+
+const parsePath = (path: string) => {
+  return path
+    .split('.')
+    .filter(Boolean)
+    .map((segment) => (PATH_NUMBER_RE.test(segment) ? Number(segment) : segment))
+}
+
+const getFieldValue = (path: string) => {
+  return parsePath(path).reduce<any>((currentValue, segment) => {
+    if (currentValue == null) return undefined
+    return currentValue[segment]
+  }, modelValue.value)
+}
+
+const deleteFieldValue = (path: string) => {
+  const segments = parsePath(path)
+  if (!segments.length) return
+
+  const lastSegment = segments.pop()
+  const parent = segments.reduce<any>((currentValue, segment) => {
+    if (currentValue == null) return undefined
+    return currentValue[segment]
+  }, modelValue.value)
+
+  if (parent != null && lastSegment !== undefined) {
+    delete parent[lastSegment]
+  }
+}
+
+const setFieldValue = (path: string, value: unknown) => {
+  const normalizedValue = value === '' ? undefined : value
+  const segments = parsePath(path)
+
+  if (!segments.length) return
+
+  if (normalizedValue === undefined) {
+    deleteFieldValue(path)
+    return
+  }
+
+  let currentValue: any = modelValue.value
+
+  segments.forEach((segment, index) => {
+    const isLast = index === segments.length - 1
+
+    if (isLast) {
+      currentValue[segment] = normalizedValue
       return
     }
 
-    let currentValue: any = modelValue.value
+    const nextSegment = segments[index + 1]
+    const nextContainer = typeof nextSegment === 'number' ? [] : {}
 
-    segments.forEach((segment, index) => {
-      const isLast = index === segments.length - 1
-
-      if (isLast) {
-        currentValue[segment] = normalizedValue
-        return
-      }
-
-      const nextSegment = segments[index + 1]
-      const nextContainer = typeof nextSegment === 'number' ? [] : {}
-
-      if (
-        currentValue[segment] === null ||
-        currentValue[segment] === undefined ||
-        typeof currentValue[segment] !== 'object'
-      ) {
-        currentValue[segment] = nextContainer
-      }
-
-      currentValue = currentValue[segment]
-    })
-  }
-
-  const isRichTextEmpty = (value: string) => {
-    if (/<(img|video|audio|iframe|embed|object)\b/i.test(value)) {
-      return false
+    if (
+      currentValue[segment] === null ||
+      currentValue[segment] === undefined ||
+      typeof currentValue[segment] !== 'object'
+    ) {
+      currentValue[segment] = nextContainer
     }
 
-    return (
-      value
-        .replace(/&nbsp;/gi, '')
-        .replace(/<br\s*\/?>/gi, '')
-        .replace(/<[^>]*>/g, '')
-        .trim() === ''
+    currentValue = currentValue[segment]
+  })
+}
+
+const isRichTextEmpty = (value: string) => {
+  if (/<(img|video|audio|iframe|embed|object)\b/i.test(value)) {
+    return false
+  }
+
+  return (
+    value
+      .replace(/&nbsp;/gi, '')
+      .replace(/<br\s*\/?>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      .trim() === ''
+  )
+}
+
+const sanitizeOutputValue = (value: unknown): unknown => {
+  const options = sanitizeOutputOptions.value
+
+  if (Array.isArray(value)) {
+    const sanitizedArray = value
+      .map((item) => sanitizeOutputValue(item))
+      .filter((item) => item !== undefined)
+    return sanitizedArray.length === 0 && options.removeEmptyArray ? undefined : sanitizedArray
+  }
+
+  if (value && typeof value === 'object') {
+    const rawValue = toRaw(value)
+    const sanitizedObject = Object.entries(rawValue).reduce<Record<string, unknown>>(
+      (accumulator, [key, item]) => {
+        const sanitizedItem = sanitizeOutputValue(item)
+        if (sanitizedItem !== undefined) {
+          accumulator[key] = sanitizedItem
+        }
+        return accumulator
+      },
+      {}
     )
+    return Object.keys(sanitizedObject).length === 0 && options.removeEmptyObject
+      ? undefined
+      : sanitizedObject
   }
 
-  const sanitizeOutputValue = (value: unknown): unknown => {
-    const options = sanitizeOutputOptions.value
-
-    if (Array.isArray(value)) {
-      const sanitizedArray = value
-        .map((item) => sanitizeOutputValue(item))
-        .filter((item) => item !== undefined)
-      return sanitizedArray.length === 0 && options.removeEmptyArray ? undefined : sanitizedArray
+  if (typeof value === 'string') {
+    if (options.removeEmptyString && value.trim() === '') {
+      return undefined
     }
-
-    if (value && typeof value === 'object') {
-      const rawValue = toRaw(value)
-      const sanitizedObject = Object.entries(rawValue).reduce<Record<string, unknown>>(
-        (accumulator, [key, item]) => {
-          const sanitizedItem = sanitizeOutputValue(item)
-          if (sanitizedItem !== undefined) {
-            accumulator[key] = sanitizedItem
-          }
-          return accumulator
-        },
-        {}
-      )
-      return Object.keys(sanitizedObject).length === 0 && options.removeEmptyObject
-        ? undefined
-        : sanitizedObject
+    if (options.removeEmptyRichText && isRichTextEmpty(value)) {
+      return undefined
     }
+    return value
+  }
 
-    if (typeof value === 'string') {
-      if (options.removeEmptyString && value.trim() === '') {
-        return undefined
-      }
-      if (options.removeEmptyRichText && isRichTextEmpty(value)) {
-        return undefined
-      }
-      return value
+  if (value === 0) {
+    return options.keepZero ? value : undefined
+  }
+
+  if (value === false) {
+    return options.keepFalse ? value : undefined
+  }
+
+  return value ?? undefined
+}
+
+const getSanitizedOutput = () => {
+  return (sanitizeOutputValue(cloneModelValue(modelValue.value)) || {}) as Record<string, any>
+}
+
+const getProps = (item: FormItem) => {
+  if (item.props) return item.props
+  const props = { ...item }
+  rootProps.forEach((key) => delete (props as Record<string, any>)[key])
+  return props
+}
+
+const getSlots = (item: FormItem) => {
+  if (!item.slots) return {}
+  const validSlots: Record<string, () => any> = {}
+  Object.entries(item.slots).forEach(([key, slotFn]) => {
+    if (slotFn) {
+      validSlots[key] = slotFn
     }
-
-    if (value === 0) {
-      return options.keepZero ? value : undefined
-    }
-
-    if (value === false) {
-      return options.keepFalse ? value : undefined
-    }
-
-    return value ?? undefined
-  }
-
-  const getSanitizedOutput = () => {
-    return (sanitizeOutputValue(cloneModelValue(modelValue.value)) || {}) as Record<string, any>
-  }
-
-  const getProps = (item: FormItem) => {
-    if (item.props) return item.props
-    const props = { ...item }
-    rootProps.forEach((key) => delete (props as Record<string, any>)[key])
-    return props
-  }
-
-  const getSlots = (item: FormItem) => {
-    if (!item.slots) return {}
-    const validSlots: Record<string, () => any> = {}
-    Object.entries(item.slots).forEach(([key, slotFn]) => {
-      if (slotFn) {
-        validSlots[key] = slotFn
-      }
-    })
-    return validSlots
-  }
-
-  const getComponent = (item: FormItem) => {
-    if (item.render) {
-      return item.render
-    }
-    const { type } = item
-    return componentMap[type as keyof typeof componentMap] || componentMap['input']
-  }
-
-  const getColSpan = (itemSpan: number | undefined, breakpoint: ResponsiveBreakpoint): number => {
-    return calculateResponsiveSpan(itemSpan, span.value, breakpoint)
-  }
-
-  const visibleFormItems = computed(() => {
-    return props.items.filter((item) => !item.hidden)
   })
+  return validSlots
+}
 
-  const actionButtonsStyle = computed(() => ({
-    'justify-content': isMobile.value
-      ? 'flex-end'
-      : props.items.filter((item) => !item.hidden).length <= props.buttonLeftLimit
-        ? 'flex-start'
-        : 'flex-end'
-  }))
-
-  const handleReset = () => {
-    formInstance.value?.resetFields()
-
-    Object.keys(modelValue.value).forEach((key) => {
-      delete modelValue.value[key]
-    })
-    Object.assign(modelValue.value, cloneModelValue(initialModelValue.value))
-
-    emit('reset')
+const getComponent = (item: FormItem) => {
+  if (item.render) {
+    return item.render
   }
+  const { type } = item
+  return componentMap[type as keyof typeof componentMap] || componentMap['input']
+}
 
-  const handleSubmit = () => {
-    emit('submit', getSanitizedOutput())
-  }
+const getColSpan = (itemSpan: number | undefined, breakpoint: ResponsiveBreakpoint): number => {
+  return calculateResponsiveSpan(itemSpan, span.value, breakpoint)
+}
 
-  defineExpose({
-    ref: formInstance,
-    validate: (...args: any[]) => formInstance.value?.validate(...args),
-    reset: handleReset,
-    getOutput: getSanitizedOutput
+const visibleFormItems = computed(() => {
+  return props.items.filter((item) => !item.hidden)
+})
+
+const actionButtonsStyle = computed(() => ({
+  'justify-content': isMobile.value
+    ? 'flex-end'
+    : props.items.filter((item) => !item.hidden).length <= props.buttonLeftLimit
+      ? 'flex-start'
+      : 'flex-end'
+}))
+
+const handleReset = () => {
+  formInstance.value?.resetFields()
+
+  Object.keys(modelValue.value).forEach((key) => {
+    delete modelValue.value[key]
   })
+  Object.assign(modelValue.value, cloneModelValue(initialModelValue.value))
 
-  const { span, gutter, labelPosition, labelWidth } = toRefs(props)
+  emit('reset')
+}
+
+const handleSubmit = () => {
+  emit('submit', getSanitizedOutput())
+}
+
+defineExpose({
+  ref: formInstance,
+  validate: (...args: any[]) => formInstance.value?.validate(...args),
+  reset: handleReset,
+  getOutput: getSanitizedOutput
+})
+
+const { span, gutter, labelPosition, labelWidth } = toRefs(props)
 </script>

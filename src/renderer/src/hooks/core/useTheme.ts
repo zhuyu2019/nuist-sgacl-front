@@ -153,6 +153,10 @@ export function initializeTheme() {
 
     // 设置圆角
     document.documentElement.style.setProperty('--custom-radius', `${settingStore.customRadius}rem`)
+
+    // 设置容器样式模式（border/shadow），确保所有窗口生效
+    const boxMode = settingStore.boxBorderMode ? 'border-mode' : 'shadow-mode'
+    el.setAttribute('data-box-mode', boxMode)
   }
 
   // 应用主题

@@ -26,53 +26,53 @@
 </template>
 
 <script setup lang="ts">
-  defineOptions({ name: 'NuistProgressCard' })
+defineOptions({ name: 'NuistProgressCard' })
 
-  interface Props {
-    percentage: number
-    title: string
-    color?: string
-    icon?: string
-    iconStyle?: string
-    strokeWidth?: number
-  }
+interface Props {
+  percentage: number
+  title: string
+  color?: string
+  icon?: string
+  iconStyle?: string
+  strokeWidth?: number
+}
 
-  const props = withDefaults(defineProps<Props>(), {
-    strokeWidth: 5,
-    color: '#67C23A'
-  })
+const props = withDefaults(defineProps<Props>(), {
+  strokeWidth: 5,
+  color: '#67C23A'
+})
 
-  const animationDuration = 500
-  const currentPercentage = ref(0)
+const animationDuration = 500
+const currentPercentage = ref(0)
 
-  const animateProgress = () => {
-    const startTime = Date.now()
-    const startValue = currentPercentage.value
-    const endValue = props.percentage
+const animateProgress = () => {
+  const startTime = Date.now()
+  const startValue = currentPercentage.value
+  const endValue = props.percentage
 
-    const animate = () => {
-      const currentTime = Date.now()
-      const elapsed = currentTime - startTime
-      const progress = Math.min(elapsed / animationDuration, 1)
+  const animate = () => {
+    const currentTime = Date.now()
+    const elapsed = currentTime - startTime
+    const progress = Math.min(elapsed / animationDuration, 1)
 
-      currentPercentage.value = startValue + (endValue - startValue) * progress
+    currentPercentage.value = startValue + (endValue - startValue) * progress
 
-      if (progress < 1) {
-        requestAnimationFrame(animate)
-      }
+    if (progress < 1) {
+      requestAnimationFrame(animate)
     }
-
-    requestAnimationFrame(animate)
   }
 
-  onMounted(() => {
+  requestAnimationFrame(animate)
+}
+
+onMounted(() => {
+  animateProgress()
+})
+
+watch(
+  () => props.percentage,
+  () => {
     animateProgress()
-  })
-
-  watch(
-    () => props.percentage,
-    () => {
-      animateProgress()
-    }
-  )
+  }
+)
 </script>

@@ -19,6 +19,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
   //   meta: { title: 'menus.dashboard.title' }
   // },
   {
+    path: '/pdf-reader',
+    name: 'PdfReader',
+    component: () => import('@views/pdf-reader/index.vue'),
+    meta: { title: 'PDF阅读器', isHideTab: true }
+  },
+  {
     path: '/auth/login',
     name: 'Login',
     component: () => import('@views/auth/login/index.vue'),

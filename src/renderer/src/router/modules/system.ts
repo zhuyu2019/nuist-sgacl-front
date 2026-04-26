@@ -33,18 +33,6 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
-      path: 'user-center',
-      name: 'UserCenter',
-      component: '/system/user-center',
-      meta: {
-        title: 'menus.system.userCenter',
-        icon: 'ri:user-line',
-        isHide: true,
-        keepAlive: true,
-        isHideTab: true
-      }
-    },
-    {
       path: 'menu',
       name: 'Menus',
       component: '/system/menu',
@@ -58,6 +46,29 @@ export const systemRoutes: AppRouteRecord = {
           { title: '编辑', authMark: 'edit' },
           { title: '删除', authMark: 'delete' }
         ]
+      }
+    },
+    {
+      path: 'dict',
+      name: 'Dict',
+      component: '/system/dict',
+      meta: {
+        title: 'menus.system.dict',
+        icon: 'ri:book-2-line',
+        keepAlive: true,
+        roles: ['R_SUPER', 'R_ADMIN']
+      }
+    },
+    {
+      path: 'user-center',
+      name: 'UserCenter',
+      component: '/system/user-center',
+      meta: {
+        title: 'menus.system.userCenter',
+        icon: 'ri:user-smile-line',
+        isHide: true,
+        keepAlive: true,
+        isHideTab: false
       }
     },
     {

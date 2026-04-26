@@ -14,7 +14,11 @@
             :style="{ background: color, '--index': index }"
             @click="changeThemeColor(color)"
           >
-            <NuistSvgIcon v-if="color === systemThemeColor" icon="ri:check-fill" class="text-white" />
+            <NuistSvgIcon
+              v-if="color === systemThemeColor"
+              icon="ri:check-fill"
+              class="text-white"
+            />
           </div>
         </div>
         <div class="btn palette-btn relative z-[2] h-8 w-8 c-p flex-cc tad-300">
@@ -84,115 +88,115 @@
 </template>
 
 <script setup lang="ts">
-  import { useI18n } from 'vue-i18n'
-  import { useSettingStore } from '@/store/modules/setting'
-  import { useUserStore } from '@/store/modules/user'
-  import { useHeaderBar } from '@/hooks/core/useHeaderBar'
-  import { themeAnimation } from '@/utils/ui/animation'
-  import { languageOptions } from '@/locales'
-  import { LanguageEnum } from '@/enums/appEnum'
-  import AppConfig from '@/config'
-  import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
+import { useI18n } from 'vue-i18n'
+import { useSettingStore } from '@/store/modules/setting'
+import { useUserStore } from '@/store/modules/user'
+import { useHeaderBar } from '@/hooks/core/useHeaderBar'
+import { themeAnimation } from '@/utils/ui/animation'
+import { languageOptions } from '@/locales'
+import { LanguageEnum } from '@/enums/appEnum'
+import AppConfig from '@/config'
+import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
-  defineOptions({ name: 'NuistAuthTopBar' })
+defineOptions({ name: 'NuistAuthTopBar' })
 
-  const props = withDefaults(
-    defineProps<{
-      showWindowControls?: boolean
-    }>(),
-    {
-      showWindowControls: false
-    }
-  )
-
-  const settingStore = useSettingStore()
-  const userStore = useUserStore()
-  const { isDark, systemThemeColor } = storeToRefs(settingStore)
-  const { shouldShowThemeToggle, shouldShowLanguage } = useHeaderBar()
-  const { locale } = useI18n()
-
-  const mainColors = AppConfig.systemMainColor
-  const color = systemThemeColor // css v-bind 使用
-
-  const changeLanguage = (lang: LanguageEnum) => {
-    if (locale.value === lang) return
-    locale.value = lang
-    userStore.setLanguage(lang)
+const props = withDefaults(
+  defineProps<{
+    showWindowControls?: boolean
+  }>(),
+  {
+    showWindowControls: false
   }
+)
 
-  const changeThemeColor = (color: string) => {
-    if (systemThemeColor.value === color) return
-    settingStore.setElementTheme(color)
-    settingStore.reload()
-  }
+const settingStore = useSettingStore()
+const userStore = useUserStore()
+const { isDark, systemThemeColor } = storeToRefs(settingStore)
+const { shouldShowThemeToggle, shouldShowLanguage } = useHeaderBar()
+const { locale } = useI18n()
 
-  const minimizeWindow = () => {
-    window.api?.minimizeWindow()
-  }
+const mainColors = AppConfig.systemMainColor
+const color = systemThemeColor // css v-bind 使用
 
-  const closeWindow = () => {
-    window.api?.closeWindow()
-  }
+const changeLanguage = (lang: LanguageEnum) => {
+  if (locale.value === lang) return
+  locale.value = lang
+  userStore.setLanguage(lang)
+}
+
+const changeThemeColor = (color: string) => {
+  if (systemThemeColor.value === color) return
+  settingStore.setElementTheme(color)
+  settingStore.reload()
+}
+
+const minimizeWindow = () => {
+  window.api?.minimizeWindow()
+}
+
+const closeWindow = () => {
+  window.api?.closeWindow()
+}
 </script>
 
 <style scoped>
-  .auth-top-bar {
-    -webkit-app-region: no-drag;
-  }
+.auth-top-bar {
+  -webkit-app-region: no-drag;
+}
 
-  .color-dots {
-    pointer-events: none;
-    backdrop-filter: blur(10px);
-    box-shadow: 0 2px 12px var(--nuist-gray-300);
-    transition:
-      opacity 0.3s ease,
-      transform 0.3s ease;
-    transform: translateX(10px);
-  }
+.color-dots {
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 12px var(--nuist-gray-300);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+  transform: translateX(10px);
+}
 
-  .color-dot {
-    box-shadow: 0 2px 4px rgb(0 0 0 / 15%);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    transition-delay: calc(var(--index) * 0.05s);
-    transform: translateX(20px) scale(0.8);
-  }
+.color-dot {
+  box-shadow: 0 2px 4px rgb(0 0 0 / 15%);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition-delay: calc(var(--index) * 0.05s);
+  transform: translateX(20px) scale(0.8);
+}
 
-  .color-dot:hover {
-    box-shadow: 0 4px 8px rgb(0 0 0 / 20%);
-    transform: translateX(0) scale(1.1);
-  }
+.color-dot:hover {
+  box-shadow: 0 4px 8px rgb(0 0 0 / 20%);
+  transform: translateX(0) scale(1.1);
+}
 
-  .color-picker-expandable:hover .color-dots {
-    pointer-events: auto;
-    opacity: 1;
-    transform: translateX(0);
-  }
+.color-picker-expandable:hover .color-dots {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateX(0);
+}
 
-  .color-picker-expandable:hover .color-dot {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
+.color-picker-expandable:hover .color-dot {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
 
-  .dark .color-dots {
-    background-color: var(--nuist-gray-200);
-    box-shadow: none;
-  }
+.dark .color-dots {
+  background-color: var(--nuist-gray-200);
+  box-shadow: none;
+}
 
-  .color-picker-expandable:hover .palette-btn :deep(.nuist-svg-icon) {
-    color: v-bind(color);
-  }
+.color-picker-expandable:hover .palette-btn :deep(.nuist-svg-icon) {
+  color: v-bind(color);
+}
 
-  .minimize-btn,
-  .close-btn {
-    border-radius: 4px;
-    transition: all 0.2s ease;
-  }
+.minimize-btn,
+.close-btn {
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
 
-  .close-btn:hover {
-    background-color: var(--el-color-danger);
+.close-btn:hover {
+  background-color: var(--el-color-danger);
 
-    :deep(.nuist-svg-icon) {
-      color: #fff;
-    }
+  :deep(.nuist-svg-icon) {
+    color: #fff;
   }
+}
 </style>

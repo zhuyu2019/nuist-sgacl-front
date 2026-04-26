@@ -52,189 +52,174 @@
 </template>
 
 <script setup lang="ts">
-  import { ButtonMoreItem } from '@/components/core/forms/nuist-button-more/index.vue'
-  import { useTable } from '@/hooks/core/useTable'
-  import { fetchGetRoleList } from '@/api/system-manage'
-  import NuistButtonMore from '@/components/core/forms/nuist-button-more/index.vue'
-  import RoleSearch from './modules/role-search.vue'
-  import RoleEditDialog from './modules/role-edit-dialog.vue'
-  import RolePermissionDialog from './modules/role-permission-dialog.vue'
-  import { ElTag, ElMessageBox } from 'element-plus'
+import { useTable } from '@/hooks/core/useTable'
+import { fetchGetRoleList, fetchDeleteRole } from '@/api/system-manage'
+import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
+import RoleSearch from './modules/role-search.vue'
+import RoleEditDialog from './modules/role-edit-dialog.vue'
+import RolePermissionDialog from './modules/role-permission-dialog.vue'
+import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
 
-  defineOptions({ name: 'Role' })
+defineOptions({ name: 'Role' })
 
-  type RoleListItem = Api.SystemManage.RoleListItem
-  type RoleSearchFormParams = Api.SystemManage.RoleSearchParams & {
-    daterange?: string[]
-  }
+type RoleListItem = Api.SystemManage.RoleListItem
+type RoleSearchFormParams = Api.SystemManage.RoleSearchParams & {
+  daterange?: string[]
+}
 
-  // 搜索表单
-  const searchForm = ref<RoleSearchFormParams>({
-    roleName: undefined,
-    roleCode: undefined,
-    description: undefined,
-    enabled: undefined,
-    daterange: undefined
-  })
+// 搜索表单
+const searchForm = ref<RoleSearchFormParams>({
+  roleName: undefined,
+  roleCode: undefined,
+  description: undefined,
+  enabled: undefined,
+  daterange: undefined
+})
 
-  const showSearchBar = ref(false)
+const showSearchBar = ref(false)
 
-  const dialogVisible = ref(false)
-  const permissionDialog = ref(false)
-  const currentRoleData = ref<RoleListItem | undefined>(undefined)
+const dialogVisible = ref(false)
+const permissionDialog = ref(false)
+const currentRoleData = ref<RoleListItem | undefined>(undefined)
 
-  const {
-    columns,
-    columnChecks,
-    data,
-    loading,
-    pagination,
-    getData,
-    replaceSearchParams,
-    resetSearchParams,
-    handleSizeChange,
-    handleCurrentChange,
-    refreshData
-  } = useTable({
-    // 核心配置
-    core: {
-      apiFn: fetchGetRoleList,
-      apiParams: {
-        current: 1,
-        size: 20
+const {
+  columns,
+  columnChecks,
+  data,
+  loading,
+  pagination,
+  getData,
+  replaceSearchParams,
+  resetSearchParams,
+  handleSizeChange,
+  handleCurrentChange,
+  refreshData
+} = useTable({
+  // 核心配置
+  core: {
+    apiFn: fetchGetRoleList,
+    apiParams: {
+      current: 1,
+      size: 20
+    },
+    // 排除 apiParams 中的属性
+    excludeParams: ['daterange'],
+    columnsFactory: () => [
+      { type: 'selection', align: 'center' },
+      { type: 'index', width: 60, label: '序号', align: 'center' },
+      {
+        prop: 'roleName',
+        label: '角色名称',
+        minWidth: 120,
+        align: 'center'
       },
-      // 排除 apiParams 中的属性
-      excludeParams: ['daterange'],
-      columnsFactory: () => [
-        {
-          prop: 'roleId',
-          label: '角色ID',
-          width: 100
-        },
-        {
-          prop: 'roleName',
-          label: '角色名称',
-          minWidth: 120
-        },
-        {
-          prop: 'roleCode',
-          label: '角色编码',
-          minWidth: 120
-        },
-        {
-          prop: 'description',
-          label: '角色描述',
-          minWidth: 150,
-          showOverflowTooltip: true
-        },
-        {
-          prop: 'enabled',
-          label: '角色状态',
-          width: 100,
-          formatter: (row) => {
-            const statusConfig = row.enabled
-              ? { type: 'success', text: '启用' }
-              : { type: 'warning', text: '禁用' }
-            return h(
-              ElTag,
-              { type: statusConfig.type as 'success' | 'warning' },
-              () => statusConfig.text
-            )
-          }
-        },
-        {
-          prop: 'createTime',
-          label: '创建日期',
-          width: 180,
-          sortable: true
-        },
-        {
-          prop: 'operation',
-          label: '操作',
-          width: 80,
-          fixed: 'right',
-          formatter: (row) =>
-            h('div', [
-              h(NuistButtonMore, {
-                list: [
-                  {
-                    key: 'permission',
-                    label: '菜单权限',
-                    icon: 'ri:user-3-line'
-                  },
-                  {
-                    key: 'edit',
-                    label: '编辑角色',
-                    icon: 'ri:edit-2-line'
-                  },
-                  {
-                    key: 'delete',
-                    label: '删除角色',
-                    icon: 'ri:delete-bin-4-line',
-                    color: '#f56c6c'
-                  }
-                ],
-                onClick: (item: ButtonMoreItem) => buttonMoreClick(item, row)
-              })
-            ])
+      {
+        prop: 'roleCode',
+        label: '角色编码',
+        minWidth: 120,
+        align: 'center'
+      },
+      {
+        prop: 'description',
+        label: '角色描述',
+        minWidth: 150,
+        align: 'center',
+        showOverflowTooltip: true
+      },
+      {
+        prop: 'sortOrder',
+        label: '排序',
+        width: 80,
+        align: 'center'
+      },
+      {
+        prop: 'enabled',
+        label: '角色状态',
+        width: 100,
+        align: 'center',
+        formatter: (row) => {
+          const statusConfig = row.enabled
+            ? { type: 'success', text: '启用' }
+            : { type: 'warning', text: '禁用' }
+          return h(
+            ElTag,
+            { type: statusConfig.type as 'success' | 'warning' },
+            () => statusConfig.text
+          )
         }
-      ]
-    }
-  })
-
-  const dialogType = ref<'add' | 'edit'>('add')
-
-  const showDialog = (type: 'add' | 'edit', row?: RoleListItem) => {
-    dialogVisible.value = true
-    dialogType.value = type
-    currentRoleData.value = row
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        width: 180,
+        align: 'center',
+        sortable: true
+      },
+      {
+        prop: 'operation',
+        label: '操作',
+        width: 180,
+        align: 'center',
+        fixed: 'right',
+        formatter: (row) =>
+          h('div', { class: 'flex justify-center gap-1' }, [
+            h(NuistButtonTable, {
+              type: 'view',
+              icon: 'ri:shield-keyhole-line',
+              onClick: () => {
+                permissionDialog.value = true
+                currentRoleData.value = row
+              }
+            }),
+            h(NuistButtonTable, {
+              type: 'edit',
+              onClick: () => showDialog('edit', row)
+            }),
+            h(NuistButtonTable, {
+              type: 'delete',
+              onClick: () => deleteRole(row)
+            })
+          ])
+      }
+    ]
   }
+})
 
-  /**
-   * 搜索处理
-   * @param params 搜索参数
-   */
-  const handleSearch = (params: RoleSearchFormParams) => {
-    // 处理日期区间参数，把 daterange 转换为 startTime 和 endTime
-    const { daterange, ...filtersParams } = params
-    const [startTime, endTime] = Array.isArray(daterange) ? daterange : [null, null]
+const dialogType = ref<'add' | 'edit'>('add')
 
-    replaceSearchParams({ ...filtersParams, startTime, endTime })
-    getData()
-  }
+const showDialog = (type: 'add' | 'edit', row?: RoleListItem) => {
+  dialogVisible.value = true
+  dialogType.value = type
+  currentRoleData.value = row
+}
 
-  const buttonMoreClick = (item: ButtonMoreItem, row: RoleListItem) => {
-    switch (item.key) {
-      case 'permission':
-        showPermissionDialog(row)
-        break
-      case 'edit':
-        showDialog('edit', row)
-        break
-      case 'delete':
-        deleteRole(row)
-        break
-    }
-  }
+/**
+ * 搜索处理
+ * @param params 搜索参数
+ */
+const handleSearch = (params: RoleSearchFormParams) => {
+  // 处理日期区间参数，把 daterange 转换为 startTime 和 endTime
+  const { daterange, ...filtersParams } = params
+  const [startTime, endTime] = Array.isArray(daterange) ? daterange : [null, null]
 
-  const showPermissionDialog = (row?: RoleListItem) => {
-    permissionDialog.value = true
-    currentRoleData.value = row
-  }
+  replaceSearchParams({ ...filtersParams, startTime, endTime })
+  getData()
+}
 
-  const deleteRole = (row: RoleListItem) => {
-    ElMessageBox.confirm(`确定删除角色"${row.roleName}"吗？此操作不可恢复！`, '删除确认', {
+const deleteRole = async (row: RoleListItem) => {
+  try {
+    await ElMessageBox.confirm(`确定删除角色"${row.roleName}"吗？此操作不可恢复！`, '删除确认', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
     })
-      .then(() => {
-        // TODO: 调用删除接口
-        ElMessage.success('删除成功')
-        refreshData()
-      })
-      .catch(() => {
-        ElMessage.info('已取消删除')
-      })
+    await fetchDeleteRole(row.roleId)
+    ElMessage.success('删除成功')
+    refreshData()
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('删除角色失败:', error)
+    }
   }
+}
 </script>

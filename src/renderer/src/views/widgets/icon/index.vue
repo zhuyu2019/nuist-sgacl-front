@@ -104,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-  import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
+import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
-  defineOptions({ name: 'IconPage' })
+defineOptions({ name: 'IconPage' })
 </script>

@@ -59,9 +59,9 @@
 
           <template #subtitle>
             <div style="margin-top: 12px">
-              <p style="position: relative; z-index: 10; font-style: italic"
-                >灵活配置，强大扩展，支持自定义插槽内容</p
-              >
+              <p style="position: relative; z-index: 10; font-style: italic">
+                灵活配置，强大扩展，支持自定义插槽内容
+              </p>
             </div>
           </template>
 
@@ -144,74 +144,74 @@
 </template>
 
 <script setup lang="ts">
-  import icon2 from '@imgs/3d/icon2.webp'
-  import icon3 from '@imgs/3d/icon3.webp'
-  import icon4 from '@imgs/3d/icon4.webp'
-  import icon5 from '@imgs/3d/icon7.webp'
+import icon2 from '@imgs/3d/icon2.webp'
+import icon3 from '@imgs/3d/icon3.webp'
+import icon4 from '@imgs/3d/icon4.webp'
+import icon5 from '@imgs/3d/icon7.webp'
 
-  defineOptions({ name: 'TemplateBanners' })
+defineOptions({ name: 'TemplateBanners' })
 
-  /**
-   * 处理横幅点击事件
-   */
-  const handleBannerClick = () => {
-    console.log('banner clicked')
-  }
+/**
+ * 处理横幅点击事件
+ */
+const handleBannerClick = () => {
+  console.log('banner clicked')
+}
 
-  /**
-   * 处理确认按钮点击事件
-   */
-  const handleConfirm = () => {
-    console.log('confirm clicked')
-  }
+/**
+ * 处理确认按钮点击事件
+ */
+const handleConfirm = () => {
+  console.log('confirm clicked')
+}
 
-  /**
-   * 处理取消按钮点击事件
-   */
-  const handleCancel = () => {
-    console.log('cancel clicked')
-  }
+/**
+ * 处理取消按钮点击事件
+ */
+const handleCancel = () => {
+  console.log('cancel clicked')
+}
 
-  /**
-   * 预设横幅配置
-   * 提供常用的横幅样式配置，可直接通过 v-bind 使用
-   */
-  const PresetBanners = {
-    marketing: {
-      title: '限时优惠活动',
-      subtitle: '精选商品 48 小时闪购，最高享受 7 折优惠，数量有限！',
-      titleColor: 'var(--nuist-gray-900)',
-      subtitleColor: 'var(--nuist-gray-900)',
-      boxStyle: '!bg-success/15',
-      meteorConfig: { enabled: true, count: 15 },
-      buttonConfig: {
-        show: true,
-        text: '立即抢购',
-        color: 'var(--nuist-success)',
-        textColor: '#fff'
-      }
-    },
-    info: {
-      title: '服务到期提醒',
-      subtitle: '您的高级服务将在 7 天后到期，请及时续费以继续享受完整功能。',
-      titleColor: 'var(--nuist-gray-900)',
-      subtitleColor: 'var(--nuist-gray-900)',
-      boxStyle: '!bg-theme/15',
-      meteorConfig: { enabled: true, count: 15 },
-      buttonConfig: {
-        show: true,
-        text: '立即续费',
-        color: 'var(--nuist-secondary)',
-        textColor: '#fff'
-      }
+/**
+ * 预设横幅配置
+ * 提供常用的横幅样式配置，可直接通过 v-bind 使用
+ */
+const PresetBanners = {
+  marketing: {
+    title: '限时优惠活动',
+    subtitle: '精选商品 48 小时闪购，最高享受 7 折优惠，数量有限！',
+    titleColor: 'var(--nuist-gray-900)',
+    subtitleColor: 'var(--nuist-gray-900)',
+    boxStyle: '!bg-success/15',
+    meteorConfig: { enabled: true, count: 15 },
+    buttonConfig: {
+      show: true,
+      text: '立即抢购',
+      color: 'var(--nuist-success)',
+      textColor: '#fff'
     }
-  } as const
+  },
+  info: {
+    title: '服务到期提醒',
+    subtitle: '您的高级服务将在 7 天后到期，请及时续费以继续享受完整功能。',
+    titleColor: 'var(--nuist-gray-900)',
+    subtitleColor: 'var(--nuist-gray-900)',
+    boxStyle: '!bg-theme/15',
+    meteorConfig: { enabled: true, count: 15 },
+    buttonConfig: {
+      show: true,
+      text: '立即续费',
+      color: 'var(--nuist-secondary)',
+      textColor: '#fff'
+    }
+  }
+} as const
 </script>
 
 <style scoped>
-  @reference '@styles/core/tailwind.css';
+@reference '@styles/core/tailwind.css';
 
-  .page-title {
-    @apply my-5 text-xl font-medium first:mt-0;
-  }
+.page-title {
+  @apply my-5 text-xl font-medium first:mt-0;
+}
 </style>

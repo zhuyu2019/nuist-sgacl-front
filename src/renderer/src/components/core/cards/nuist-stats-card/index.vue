@@ -22,8 +22,9 @@
         class="mt-1 text-sm text-g-500 opacity-90"
         :style="{ color: textColor }"
         v-if="description"
-        >{{ description }}</p
       >
+        {{ description }}
+      </p>
     </div>
     <div v-if="showArrow">
       <NuistSvgIcon icon="ri:arrow-right-s-line" class="text-xl text-g-500" />
@@ -32,25 +33,25 @@
 </template>
 
 <script setup lang="ts">
-  defineOptions({ name: 'NuistStatsCard' })
+defineOptions({ name: 'NuistStatsCard' })
 
-  interface StatsCardProps {
-    boxStyle?: string
-    icon?: string
-    iconStyle?: string
-    title?: string
-    count?: number
-    decimals?: number
-    separator?: string
-    description: string
-    textColor?: string
-    showArrow?: boolean
-  }
+interface StatsCardProps {
+  boxStyle?: string
+  icon?: string
+  iconStyle?: string
+  title?: string
+  count?: number
+  decimals?: number
+  separator?: string
+  description: string
+  textColor?: string
+  showArrow?: boolean
+}
 
-  withDefaults(defineProps<StatsCardProps>(), {
-    iconSize: 30,
-    iconBgRadius: 50,
-    decimals: 0,
-    separator: ','
-  })
+withDefaults(defineProps<StatsCardProps>(), {
+  iconSize: 30,
+  iconBgRadius: 50,
+  decimals: 0,
+  separator: ','
+})
 </script>

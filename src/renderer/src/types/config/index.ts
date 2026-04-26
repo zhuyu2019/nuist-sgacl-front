@@ -99,6 +99,8 @@ export interface FastEnterBaseItem {
   routeName?: string
   /** 外部链接 */
   link?: string
+  /** 特殊动作 */
+  action?: string
 }
 
 // 快速入口应用项

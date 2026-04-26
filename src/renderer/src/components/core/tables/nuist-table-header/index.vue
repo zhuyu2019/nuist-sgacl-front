@@ -120,151 +120,151 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, ref, onMounted, onUnmounted } from 'vue'
-  import { storeToRefs } from 'pinia'
-  import { TableSizeEnum } from '@/enums/formEnum'
-  import { useTableStore } from '@/store/modules/table'
-  import { VueDraggable } from 'vue-draggable-plus'
-  import { useI18n } from 'vue-i18n'
-  import type { ColumnOption } from '@/types/component'
-  import { ElScrollbar } from 'element-plus'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { TableSizeEnum } from '@/enums/formEnum'
+import { useTableStore } from '@/store/modules/table'
+import { VueDraggable } from 'vue-draggable-plus'
+import { useI18n } from 'vue-i18n'
+import type { ColumnOption } from '@/types/component'
+import { ElScrollbar } from 'element-plus'
 
-  defineOptions({ name: 'NuistTableHeader' })
+defineOptions({ name: 'NuistTableHeader' })
 
-  const { t } = useI18n()
+const { t } = useI18n()
 
-  interface Props {
-    showZebra?: boolean
-    showBorder?: boolean
-    showHeaderBackground?: boolean
-    fullClass?: string
-    layout?: string
-    loading?: boolean
-    showSearchBar?: boolean
+interface Props {
+  showZebra?: boolean
+  showBorder?: boolean
+  showHeaderBackground?: boolean
+  fullClass?: string
+  layout?: string
+  loading?: boolean
+  showSearchBar?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  showZebra: true,
+  showBorder: true,
+  showHeaderBackground: true,
+  fullClass: 'nuist-page-view',
+  layout: 'search,refresh,size,fullscreen,columns,settings',
+  showSearchBar: undefined
+})
+
+const columns = defineModel<ColumnOption[]>('columns', {
+  required: false,
+  default: () => []
+})
+
+const emit = defineEmits<{
+  (e: 'refresh'): void
+  (e: 'search'): void
+  (e: 'update:showSearchBar', value: boolean): void
+}>()
+
+const getColumnVisibility = (col: ColumnOption): boolean => {
+  if (col.visible !== undefined) {
+    return col.visible
   }
+  return col.checked ?? true
+}
 
-  const props = withDefaults(defineProps<Props>(), {
-    showZebra: true,
-    showBorder: true,
-    showHeaderBackground: true,
-    fullClass: 'nuist-page-view',
-    layout: 'search,refresh,size,fullscreen,columns,settings',
-    showSearchBar: undefined
-  })
+const updateColumnVisibility = (col: ColumnOption, value: boolean | string | number): void => {
+  const boolValue = !!value
+  col.checked = boolValue
+  col.visible = boolValue
+}
 
-  const columns = defineModel<ColumnOption[]>('columns', {
-    required: false,
-    default: () => []
-  })
+const tableSizeOptions = [
+  { value: TableSizeEnum.SMALL, label: t('table.sizeOptions.small') },
+  { value: TableSizeEnum.DEFAULT, label: t('table.sizeOptions.default') },
+  { value: TableSizeEnum.LARGE, label: t('table.sizeOptions.large') }
+]
 
-  const emit = defineEmits<{
-    (e: 'refresh'): void
-    (e: 'search'): void
-    (e: 'update:showSearchBar', value: boolean): void
-  }>()
+const tableStore = useTableStore()
+const { tableSize, isZebra, isBorder, isHeaderBackground } = storeToRefs(tableStore)
 
-  const getColumnVisibility = (col: ColumnOption): boolean => {
-    if (col.visible !== undefined) {
-      return col.visible
-    }
-    return col.checked ?? true
+const layoutItems = computed(() => {
+  return props.layout.split(',').map((item) => item.trim())
+})
+
+const shouldShow = (componentName: string) => {
+  return layoutItems.value.includes(componentName)
+}
+
+const checkColumnMove = (event: any) => {
+  const toElement = event.related as HTMLElement
+  if (toElement && toElement.classList.contains('fixed-column')) {
+    return false
   }
+  return true
+}
 
-  const updateColumnVisibility = (col: ColumnOption, value: boolean | string | number): void => {
-    const boolValue = !!value
-    col.checked = boolValue
-    col.visible = boolValue
+const search = () => {
+  emit('update:showSearchBar', !props.showSearchBar)
+  emit('search')
+}
+
+const refresh = () => {
+  isManualRefresh.value = true
+  emit('refresh')
+}
+
+const handleTableSizeChange = (command: TableSizeEnum) => {
+  useTableStore().setTableSize(command)
+}
+
+const isManualRefresh = ref(false)
+const isFullScreen = ref(false)
+const originalOverflow = ref('')
+
+const toggleFullScreen = () => {
+  const el = document.querySelector(`.${props.fullClass}`)
+  if (!el) return
+
+  isFullScreen.value = !isFullScreen.value
+
+  if (isFullScreen.value) {
+    originalOverflow.value = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    el.classList.add('el-full-screen')
+    tableStore.setIsFullScreen(true)
+  } else {
+    document.body.style.overflow = originalOverflow.value
+    el.classList.remove('el-full-screen')
+    tableStore.setIsFullScreen(false)
   }
+}
 
-  const tableSizeOptions = [
-    { value: TableSizeEnum.SMALL, label: t('table.sizeOptions.small') },
-    { value: TableSizeEnum.DEFAULT, label: t('table.sizeOptions.default') },
-    { value: TableSizeEnum.LARGE, label: t('table.sizeOptions.large') }
-  ]
-
-  const tableStore = useTableStore()
-  const { tableSize, isZebra, isBorder, isHeaderBackground } = storeToRefs(tableStore)
-
-  const layoutItems = computed(() => {
-    return props.layout.split(',').map((item) => item.trim())
-  })
-
-  const shouldShow = (componentName: string) => {
-    return layoutItems.value.includes(componentName)
+const handleEscapeKey = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && isFullScreen.value) {
+    toggleFullScreen()
   }
+}
 
-  const checkColumnMove = (event: any) => {
-    const toElement = event.related as HTMLElement
-    if (toElement && toElement.classList.contains('fixed-column')) {
-      return false
-    }
-    return true
-  }
+onMounted(() => {
+  document.addEventListener('keydown', handleEscapeKey)
+})
 
-  const search = () => {
-    emit('update:showSearchBar', !props.showSearchBar)
-    emit('search')
-  }
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleEscapeKey)
 
-  const refresh = () => {
-    isManualRefresh.value = true
-    emit('refresh')
-  }
-
-  const handleTableSizeChange = (command: TableSizeEnum) => {
-    useTableStore().setTableSize(command)
-  }
-
-  const isManualRefresh = ref(false)
-  const isFullScreen = ref(false)
-  const originalOverflow = ref('')
-
-  const toggleFullScreen = () => {
+  if (isFullScreen.value) {
+    document.body.style.overflow = originalOverflow.value
     const el = document.querySelector(`.${props.fullClass}`)
-    if (!el) return
-
-    isFullScreen.value = !isFullScreen.value
-
-    if (isFullScreen.value) {
-      originalOverflow.value = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      el.classList.add('el-full-screen')
-      tableStore.setIsFullScreen(true)
-    } else {
-      document.body.style.overflow = originalOverflow.value
+    if (el) {
       el.classList.remove('el-full-screen')
-      tableStore.setIsFullScreen(false)
     }
   }
-
-  const handleEscapeKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && isFullScreen.value) {
-      toggleFullScreen()
-    }
-  }
-
-  onMounted(() => {
-    document.addEventListener('keydown', handleEscapeKey)
-  })
-
-  onUnmounted(() => {
-    document.removeEventListener('keydown', handleEscapeKey)
-
-    if (isFullScreen.value) {
-      document.body.style.overflow = originalOverflow.value
-      const el = document.querySelector(`.${props.fullClass}`)
-      if (el) {
-        el.classList.remove('el-full-screen')
-      }
-    }
-  })
+})
 </script>
 
 <style scoped>
-  @reference '@styles/core/tailwind.css';
+@reference '@styles/core/tailwind.css';
 
-  .button {
-    @apply ml-2 
+.button {
+  @apply ml-2 
     size-8 
     flex 
     items-center 
@@ -277,5 +277,5 @@
     hover:bg-g-300 
     md:ml-0 
     md:mr-2.5;
-  }
+}
 </style>
