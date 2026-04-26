@@ -1,8 +1,7 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
 import { join, dirname } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { existsSync, mkdirSync, unlinkSync } from 'fs'
-import { readdir, stat } from 'fs/promises'
+import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import icon from '../../resources/icon.png?asset'
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
@@ -210,30 +209,39 @@ function registerDownloadIpc(): void {
   })
 
   ipcMain.handle('get-directory-size', async (_event, dirPath: string) => {
-    if (!existsSync(dirPath)) return 0
-    let total = 0
-    const walk = async (dir: string): Promise<void> => {
-      try {
-        const entries = await readdir(dir, { withFileTypes: true })
-        for (const entry of entries) {
+    try {
+      if (!dirPath || !existsSync(dirPath)) return 0
+      let total = 0
+      const queue: string[] = [dirPath]
+      while (queue.length > 0) {
+        const dir = queue.pop()!
+        let entries: string[]
+        try {
+          entries = readdirSync(dir)
+        } catch {
+          continue
+        }
+        for (const name of entries) {
           try {
-            const fullPath = join(dir, entry.name)
-            if (entry.isDirectory()) {
-              await walk(fullPath)
-            } else if (entry.isFile()) {
-              const s = await stat(fullPath)
+            const fullPath = join(dir, name)
+            const s = statSync(fullPath)
+            if (s.isDirectory()) {
+              queue.push(fullPath)
+            } else if (s.isFile()) {
               total += s.size
             }
           } catch {
-            // skip inaccessible entries
+            // skip
           }
         }
-      } catch {
-        // skip inaccessible directories
+        if (queue.length % 50 === 0) {
+          await new Promise((r) => setImmediate(r))
+        }
       }
+      return total
+    } catch {
+      return 0
     }
-    await walk(dirPath)
-    return total
   })
 
   ipcMain.handle('select-download-path', async () => {
