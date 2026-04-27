@@ -2,30 +2,28 @@
   <ElDialog
     v-model="visible"
     :title="dialogType === 'add' ? '新增角色' : '编辑角色'"
-    width="500px"
+    width="780px"
     align-center
     :close-on-click-modal="false"
     @close="handleClose"
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <ElFormItem label="角色名称" prop="roleName">
-        <ElInput v-model="form.roleName" placeholder="请输入角色名称" />
-      </ElFormItem>
-      <ElFormItem label="角色编码" prop="roleCode">
-        <ElInput
-          v-model="form.roleCode"
-          placeholder="请输入角色编码"
-          :disabled="dialogType === 'edit'"
-        />
-      </ElFormItem>
-      <ElFormItem label="描述" prop="description">
-        <ElInput
-          v-model="form.description"
-          type="textarea"
-          :rows="3"
-          placeholder="请输入角色描述"
-        />
-      </ElFormItem>
+      <ElRow :gutter="20">
+        <ElCol :span="12">
+          <ElFormItem label="角色名称" prop="roleName">
+            <ElInput v-model="form.roleName" placeholder="请输入角色名称" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="12">
+          <ElFormItem label="角色编码" prop="roleCode">
+            <ElInput
+              v-model="form.roleCode"
+              placeholder="请输入角色编码"
+              :disabled="dialogType === 'edit'"
+            />
+          </ElFormItem>
+        </ElCol>
+      </ElRow>
       <ElRow :gutter="20">
         <ElCol :span="12">
           <ElFormItem label="排序">
@@ -43,6 +41,14 @@
           </ElFormItem>
         </ElCol>
       </ElRow>
+      <ElFormItem label="描述" prop="description">
+        <ElInput
+          v-model="form.description"
+          type="textarea"
+          :rows="3"
+          placeholder="请输入角色描述"
+        />
+      </ElFormItem>
     </ElForm>
     <template #footer>
       <ElButton @click="handleClose">取消</ElButton>

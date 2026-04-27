@@ -2,22 +2,28 @@
   <ElDialog
     v-model="visible"
     :title="dialogType === 'add' ? '新增字典类型' : '编辑字典类型'"
-    width="500px"
+    width="780px"
     align-center
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <ElFormItem label="字典名称" prop="dictName">
-        <ElInput v-model="form.dictName" placeholder="请输入字典名称" />
-      </ElFormItem>
-      <ElFormItem label="字典类型" prop="dictType">
-        <ElInput
-          v-model="form.dictType"
-          placeholder="请输入字典类型编码"
-          :disabled="dialogType === 'edit'"
-        />
-      </ElFormItem>
+      <ElRow :gutter="20">
+        <ElCol :span="12">
+          <ElFormItem label="字典名称" prop="dictName">
+            <ElInput v-model="form.dictName" placeholder="请输入字典名称" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="12">
+          <ElFormItem label="字典类型" prop="dictType">
+            <ElInput
+              v-model="form.dictType"
+              placeholder="请输入字典类型编码"
+              :disabled="dialogType === 'edit'"
+            />
+          </ElFormItem>
+        </ElCol>
+      </ElRow>
       <ElRow :gutter="20">
         <ElCol :span="12">
           <ElFormItem label="排序">

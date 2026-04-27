@@ -2,18 +2,24 @@
   <ElDialog
     v-model="visible"
     :title="dialogType === 'add' ? '新增字典数据' : '编辑字典数据'"
-    width="500px"
+    width="780px"
     align-center
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <ElFormItem label="字典标签" prop="dictLabel">
-        <ElInput v-model="form.dictLabel" placeholder="请输入字典标签" />
-      </ElFormItem>
-      <ElFormItem label="字典键值" prop="dictValue">
-        <ElInput v-model="form.dictValue" placeholder="请输入字典键值" />
-      </ElFormItem>
+      <ElRow :gutter="20">
+        <ElCol :span="12">
+          <ElFormItem label="字典标签" prop="dictLabel">
+            <ElInput v-model="form.dictLabel" placeholder="请输入字典标签" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="12">
+          <ElFormItem label="字典键值" prop="dictValue">
+            <ElInput v-model="form.dictValue" placeholder="请输入字典键值" />
+          </ElFormItem>
+        </ElCol>
+      </ElRow>
       <ElRow :gutter="20">
         <ElCol :span="12">
           <ElFormItem label="排序">

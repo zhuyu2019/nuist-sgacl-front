@@ -2,7 +2,7 @@
   <ElDialog
     v-model="dialogVisible"
     :title="dialogType === 'add' ? '新增论文' : '编辑论文'"
-    width="720px"
+    width="780px"
     align-center
     :close-on-click-modal="false"
     :before-close="handleBeforeClose"
@@ -28,16 +28,12 @@
       </ElFormItem>
 
       <!-- 论文标题 -->
-      <ElRow :gutter="20">
-        <ElCol :span="18">
-          <ElFormItem label="论文标题" prop="title">
-            <ElInput v-model="formData.title" :placeholder="titlePlaceholder" />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="6">
+      <ElFormItem label="论文标题" prop="title">
+        <div class="flex gap-2">
+          <ElInput v-model="formData.title" :placeholder="titlePlaceholder" class="flex-1" />
           <ElButton type="primary" :loading="parsing" @click="handleParse">解析论文</ElButton>
-        </ElCol>
-      </ElRow>
+        </div>
+      </ElFormItem>
 
       <!-- 作者 + DOI -->
       <ElRow :gutter="20">
