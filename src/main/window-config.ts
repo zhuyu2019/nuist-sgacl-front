@@ -3,7 +3,7 @@ import { BrowserWindow } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
-export type WindowType = 'login' | 'main' | 'pdfReader' | 'download'
+export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEditor'
 
 export interface WindowConfig {
   width: number
@@ -41,6 +41,13 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     resizable: false,
     route: '/download',
     single: true
+  },
+  noteEditor: {
+    width: 1400,
+    height: 900,
+    resizable: true,
+    route: '/note-editor',
+    single: false
   }
 }
 

@@ -8,6 +8,7 @@ const api = {
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
   openPdfReader: (pdfUrl: string) => ipcRenderer.send('open-pdf-reader', pdfUrl),
+  openNoteEditor: (notebookId: string, noteId?: string) => ipcRenderer.send('open-note-editor', { notebookId, noteId }),
   openDownloadWindow: (url?: string) => ipcRenderer.send('open-download-window', url),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
   startDownload: (url: string, name: string, recordId: string) =>

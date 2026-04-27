@@ -24,6 +24,7 @@ interface Api {
   maximizeWindow: () => void
   closeWindow: () => void
   openPdfReader: (pdfUrl: string) => void
+  openNoteEditor: (notebookId: string, noteId?: string) => void
   openDownloadWindow: (url?: string) => void
   getPendingDownloadUrl: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>

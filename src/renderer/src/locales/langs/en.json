@@ -308,7 +308,8 @@
     },
     "studyspace": {
       "title": "Study Space",
-      "papermanage": "Paper Manage"
+      "papermanage": "Paper Manage",
+      "notebook": "Notebook"
     },
     "help": {
       "title": "Help Center",

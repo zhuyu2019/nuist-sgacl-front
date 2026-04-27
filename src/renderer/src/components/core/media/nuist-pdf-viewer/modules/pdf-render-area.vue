@@ -1,7 +1,7 @@
 <template>
   <div
     v-loading="isInitialLoading"
-    class="pdf-viewer-wrapper overflow-y-auto overflow-x-hidden bg-g-100 flex-1 w-full relative box-border pt-20"
+    class="pdf-viewer-wrapper overflow-y-auto overflow-x-hidden bg-g-100 flex-1 w-full relative box-border pt-20 custom-scrollbar"
     :style="rendererStyle"
     element-loading-text="PDF渲染中..."
   >
@@ -62,4 +62,28 @@ defineExpose({
 })
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.pdf-viewer-wrapper {
+  background-color: var(--nuist-gray-100);
+}
+
+.custom-scrollbar {
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--nuist-gray-400);
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--nuist-gray-500);
+    }
+  }
+}
+</style>

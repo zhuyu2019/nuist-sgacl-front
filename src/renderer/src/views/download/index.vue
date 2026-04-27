@@ -49,11 +49,11 @@
             <div v-else class="record-actions">
               <span v-if="item.status === 'completed'" class="status-badge status-done">已完成</span>
               <span v-else class="status-badge status-fail">失败</span>
-              <ElButton v-if="item.filePath" size="small" class="action-btn folder-btn" @click="openFolder(item.filePath)">
-                <NuistSvgIcon icon="ri:folder-open-line" />目录
+              <ElButton v-if="item.filePath" size="small" text class="action-btn" @click="openFolder(item.filePath)">
+                <NuistSvgIcon icon="ri:folder-open-line" class="mr-1" />目录
               </ElButton>
-              <ElButton v-if="item.status === 'completed' && item.filePath" size="small" class="action-btn delete-btn" @click="deleteFile(item)">
-                <NuistSvgIcon icon="ri:delete-bin-line" />删除
+              <ElButton v-if="item.status === 'completed' && item.filePath" size="small" text class="action-btn delete-btn" @click="deleteFile(item)">
+                <NuistSvgIcon icon="ri:delete-bin-line" class="mr-1" />删除
               </ElButton>
             </div>
           </div>
@@ -339,25 +339,21 @@ onUnmounted(() => {
 .record-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
 }
 
 .action-btn {
-  border: 1px solid transparent !important;
+  font-size: 12px;
+  padding: 2px 6px;
 
-  &:hover {
-    border-color: currentColor !important;
+  :deep(.nuist-svg-icon) {
+    font-size: 14px;
   }
-}
-
-.folder-btn {
-  color: var(--el-color-primary) !important;
-  border-color: var(--el-color-primary) !important;
 }
 
 .delete-btn {
   color: var(--el-color-danger) !important;
-  border-color: var(--el-color-danger) !important;
+  margin-left: 0 !important;
 }
 
 .status-badge {

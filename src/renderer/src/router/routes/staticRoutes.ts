@@ -25,6 +25,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'PDF阅读器', isHideTab: true }
   },
   {
+    path: '/note-editor',
+    name: 'NoteEditor',
+    component: () => import('@views/note-editor/index.vue'),
+    meta: { title: '笔记编辑器', isHideTab: true }
+  },
+  {
     path: '/download',
     name: 'Download',
     component: () => import('@views/download/index.vue'),

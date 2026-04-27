@@ -38,66 +38,70 @@
       </div>
     </div>
 
-    <div v-show="activeTab === 'toc'" class="sidebar-content p-4 overflow-y-auto flex-1">
-      <div v-if="tableOfContents.length > 0">
-        <div
-          v-for="(item, index) in tableOfContents"
-          :key="index"
-          class="toc-item cursor-pointer py-1 px-2 rounded hover:bg-g-200 text-sm transition-colors flex justify-between items-center gap-1 overflow-hidden"
-          :style="{ paddingLeft: `${(item.level - 1) * 16 + 5}px` }"
-          @click="handleJumpToPage(item.page)"
-        >
-          <el-tooltip :content="item.title" :disabled="!isTextOverflowed(index)" placement="right">
-            <span
-              :ref="(el) => setTitleRef(el, index)"
-              class="text-g-900 truncate flex-1 min-w-0"
-              >{{ item.title }}</span
-            >
-          </el-tooltip>
-          <span class="text-xs ml-2 text-g-500 shrink-0">{{ item.page }}</span>
-        </div>
-      </div>
-      <div v-else class="no-toc-message flex items-center justify-center h-full text-g-500 text-sm">
-        <div class="text-center">
-          <svg
-            class="w-12 h-12 mx-auto mb-2 text-g-300"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+    <ElScrollbar v-show="activeTab === 'toc'" class="sidebar-content flex-1">
+      <div class="p-4">
+        <div v-if="tableOfContents.length > 0">
+          <div
+            v-for="(item, index) in tableOfContents"
+            :key="index"
+            class="toc-item cursor-pointer py-1 px-2 rounded hover:bg-g-200 text-sm transition-colors flex justify-between items-center gap-1 overflow-hidden"
+            :style="{ paddingLeft: `${(item.level - 1) * 16 + 5}px` }"
+            @click="handleJumpToPage(item.page)"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="1.5"
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-            ></path>
-          </svg>
-          该PDF文档没有目录
+            <el-tooltip :content="item.title" :disabled="!isTextOverflowed(index)" placement="right">
+              <span
+                :ref="(el) => setTitleRef(el, index)"
+                class="text-g-900 truncate flex-1 min-w-0"
+                >{{ item.title }}</span
+              >
+            </el-tooltip>
+            <span class="text-xs ml-2 text-g-500 shrink-0">{{ item.page }}</span>
+          </div>
+        </div>
+        <div v-else class="no-toc-message flex items-center justify-center h-64 text-g-500 text-sm">
+          <div class="text-center">
+            <svg
+              class="w-12 h-12 mx-auto mb-2 text-g-300"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+              ></path>
+            </svg>
+            该PDF文档没有目录
+          </div>
         </div>
       </div>
-    </div>
+    </ElScrollbar>
 
-    <div v-show="activeTab === 'thumbnails'" class="sidebar-content p-4 overflow-y-auto flex-1">
-      <div
-        v-for="thumbnail in thumbnails"
-        :key="thumbnail.pageNumber"
-        class="thumbnail-item cursor-pointer mb-3 p-2 rounded hover:bg-g-200 transition-colors"
-        :class="{ 'ring-2 ring-blue-500': currentPage === thumbnail.pageNumber }"
-        @click="handleJumpToPage(thumbnail.pageNumber)"
-      >
+    <ElScrollbar v-show="activeTab === 'thumbnails'" class="sidebar-content flex-1">
+      <div class="p-4 flex flex-col items-center">
         <div
-          class="thumbnail-container rounded mx-auto overflow-hidden"
-          style="width: 80%; aspect-ratio: 3/4"
+          v-for="thumbnail in thumbnails"
+          :key="thumbnail.pageNumber"
+          class="thumbnail-item cursor-pointer mb-2 p-1 rounded hover:bg-g-200 transition-colors border border-g-200 shadow-sm"
+          :class="{ 'ring-2 ring-blue-500 border-transparent': currentPage === thumbnail.pageNumber }"
+          @click="handleJumpToPage(thumbnail.pageNumber)"
         >
-          <img
-            :src="thumbnail.dataUrl"
-            class="w-full h-full object-contain"
-            alt="第 {{ thumbnail.pageNumber }} 页"
-          />
+          <div
+            class="thumbnail-container rounded overflow-hidden"
+            style="width: 121px; aspect-ratio: 3/4"
+          >
+            <img
+              :src="thumbnail.dataUrl"
+              class="w-full h-full object-contain"
+              alt="第 {{ thumbnail.pageNumber }} 页"
+            />
+          </div>
+          <div class="text-xs text-center mt-0.5 text-g-600">{{ thumbnail.pageNumber }}</div>
         </div>
-        <div class="text-xs text-center mt-1 text-g-600">{{ thumbnail.pageNumber }}</div>
       </div>
-    </div>
+    </ElScrollbar>
   </div>
 </template>
 

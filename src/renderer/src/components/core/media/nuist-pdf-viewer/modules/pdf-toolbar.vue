@@ -21,6 +21,11 @@
             @click="setSelectMode"
           />
         </el-tooltip>
+
+        <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton icon="ri:menu-line" @click="toggleSidebarPanel"></NuistIconButton>
+        </el-tooltip>
+
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
         <div v-if="toolbarConfig.isShowZoomControls" class="flex items-center space-x-2">
@@ -52,29 +57,26 @@
             >
             </NuistIconButton>
           </el-tooltip>
-          <el-tooltip content="重置缩放" placement="bottom" effect="light" :show-after="500">
-            <NuistIconButton icon="ri:refresh-line" @click="resetScale"></NuistIconButton>
-          </el-tooltip>
         </div>
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
-        <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
-          <NuistIconButton icon="ri:menu-line" @click="toggleSidebarPanel"></NuistIconButton>
-        </el-tooltip>
-
-        <div class="page-info flex items-center text-sm text-g-600 ml-4">
-          <el-input-number
+        <div class="page-info flex items-center text-sm text-g-600">
+          <ElInput
             v-if="totalPages > 0"
             v-model="jumpToPageValue"
+            type="number"
             :min="1"
             :max="totalPages"
-            :step="1"
             size="small"
-            class="w-20 mr-2"
+            class="w-16 page-input"
             @change="onPageJump"
           />
-          <span v-if="totalPages > 0">/ {{ totalPages }}</span>
+          <span v-if="totalPages > 0" class="page-total">/ {{ totalPages }}</span>
         </div>
+
+        <el-tooltip v-if="toolbarConfig.isShowZoomControls" content="重置缩放" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton icon="ri:refresh-line" @click="resetScale"></NuistIconButton>
+        </el-tooltip>
       </div>
     </div>
   </div>
@@ -111,8 +113,13 @@ const scaleValue = computed({
 })
 
 const jumpToPageValue = computed({
-  get: () => jumpToPageRef.value,
-  set: (val) => setJumpToPage(val)
+  get: () => String(jumpToPageRef.value || ''),
+  set: (val) => {
+    const num = parseInt(String(val), 10)
+    if (!isNaN(num) && num >= 1) {
+      setJumpToPage(num)
+    }
+  }
 })
 
 const onScaleChange = () => {
@@ -120,7 +127,10 @@ const onScaleChange = () => {
 }
 
 const onPageJump = () => {
-  jumpToPage()
+  const page = jumpToPageRef.value
+  if (page && page >= 1 && page <= totalPages.value) {
+    jumpToPage()
+  }
 }
 
 const emit = defineEmits<{
@@ -201,5 +211,29 @@ onUnmounted(() => {
 :deep(canvas),
 :deep(.textLayer) {
   outline: none !important;
+}
+
+.page-input {
+  :deep(.el-input__wrapper) {
+    padding: 0 8px;
+  }
+
+  :deep(input::-webkit-outer-spin-button),
+  :deep(input::-webkit-inner-spin-button) {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  :deep(input[type='number']) {
+    -moz-appearance: textfield;
+    text-align: center;
+  }
+}
+
+.page-total {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  white-space: nowrap;
 }
 </style>

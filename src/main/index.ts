@@ -142,6 +142,12 @@ function registerWindowIpc(): void {
     windowManager.create('pdfReader', { url: pdfUrl })
   })
 
+  ipcMain.on('open-note-editor', (_, { notebookId, noteId }: { notebookId: string; noteId?: string }) => {
+    const params: Record<string, string> = { notebookId }
+    if (noteId) params.noteId = noteId
+    windowManager.create('noteEditor', params)
+  })
+
   ipcMain.on('open-download-window', (_event, url?: string) => {
     pendingDownloadUrl = url || null
     windowManager.create('download')

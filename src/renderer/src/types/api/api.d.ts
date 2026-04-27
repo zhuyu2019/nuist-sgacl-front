@@ -261,4 +261,79 @@ declare namespace Api {
       keywords?: string
     }
   }
+
+  /** 笔记库管理类型 */
+  namespace NoteManage {
+    /** 笔记库列表 */
+    type NotebookList = Api.Common.PaginatedResponse<NotebookListItem>
+
+    /** 笔记库列表项 */
+    interface NotebookListItem {
+      id: string
+      userId: string
+      name: string
+      description?: string
+      coverImage?: string
+      noteCount: number
+      sortOrder: number
+      createTime?: string
+      updateTime?: string
+    }
+
+    /** 笔记库搜索参数 */
+    type NotebookSearchParams = Partial<
+      Pick<NotebookListItem, 'name'> & Api.Common.CommonSearchParams
+    >
+
+    /** 笔记库创建参数 */
+    interface NotebookCreateParams {
+      name: string
+      description?: string
+      coverImage?: string
+      sortOrder?: number
+    }
+
+    /** 笔记库更新参数 */
+    interface NotebookUpdateParams {
+      name?: string
+      description?: string
+      coverImage?: string
+      sortOrder?: number
+    }
+
+    /** 笔记列表 */
+    type NoteList = {
+      records: NoteListItem[]
+      total: number
+    }
+
+    /** 笔记列表项 */
+    interface NoteListItem {
+      id: string
+      notebookId: string
+      title: string
+      content?: string
+      wordCount: number
+      lastEditedAt?: string
+      createTime?: string
+      updateTime?: string
+    }
+
+    /** 笔记搜索参数 */
+    type NoteSearchParams = Partial<
+      Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams
+    >
+
+    /** 笔记创建参数 */
+    interface NoteCreateParams {
+      title: string
+      content?: string
+    }
+
+    /** 笔记更新参数 */
+    interface NoteUpdateParams {
+      title?: string
+      content?: string
+    }
+  }
 }

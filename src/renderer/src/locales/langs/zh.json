@@ -308,7 +308,8 @@
     },
     "studyspace": {
       "title": "自习空间",
-      "papermanage": "论文管理"
+      "papermanage": "论文管理",
+      "notebook": "笔记库"
     },
     "help": {
       "title": "帮助中心",
