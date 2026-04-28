@@ -7,6 +7,8 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it'
 import hljs from 'highlight.js'
+import 'katex/dist/katex.min.css'
+import markdownItKatex from '@traptitech/markdown-it-katex'
 
 interface Props {
   content?: string
@@ -30,7 +32,7 @@ const md = new MarkdownIt({
     }
     return `<pre class="hljs"><code>${md.utils.escapeHtml(str)}</code></pre>`
   }
-})
+}).use(markdownItKatex, { throwOnError: false })
 
 const renderedContent = computed(() => {
   if (!props.content) return ''
@@ -181,6 +183,18 @@ const renderedContent = computed(() => {
     max-width: 100%;
     border-radius: 8px;
   }
+
+  :deep(.katex-block) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 0;
+    text-align: center;
+  }
+
+  :deep(.katex-error) {
+    color: #e74c3c;
+    font-size: 0.9em;
+  }
 }
 
 :global(.dark) .markdown-body {
@@ -226,6 +240,10 @@ const renderedContent = computed(() => {
 
   :deep(hr) {
     border-top-color: var(--nuist-gray-700);
+  }
+
+  :deep(.katex-error) {
+    color: #ff6b6b;
   }
 }
 </style>

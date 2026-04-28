@@ -153,13 +153,15 @@ const deleteFile = async (item: DownloadRecord) => {
   }
 }
 
-const startDownloadTask = (downloadUrl: string) => {
-  const now = new Date()
-  const suffix = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
-  const name = `document_${suffix}.pdf`
+const startDownloadTask = (url: string, name?: string) => {
+  if (!name) {
+    const urlPath = url.split('?')[0]
+    name = urlPath.split('/').pop() || `document_${Date.now()}.pdf`
+  }
+  name = name.replace(/[<>:"/\\|?*\s]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
   const recordId = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  store.addRecord({ id: recordId, url: downloadUrl, name, status: 'downloading', progress: 0, filePath: '' })
-  window.api?.startDownload(downloadUrl, name, recordId)
+  store.addRecord({ id: recordId, url, name, status: 'downloading', progress: 0, filePath: '' })
+  window.api?.startDownload(url, name, recordId)
 }
 
 const handleProgress = (data: { recordId: string; progress: number; receivedBytes: number; totalBytes: number }) => {
@@ -185,9 +187,16 @@ onMounted(async () => {
   window.api?.onDownloadError(handleError)
 
   const url = await window.api?.getPendingDownloadUrl()
+  const name = url ? await window.api?.getPendingDownloadName() : null
   if (url) {
-    startDownloadTask(url)
+    startDownloadTask(url, name || undefined)
   }
+
+  window.api?.onNewDownloadUrl((newUrl: string) => {
+    window.api?.getPendingDownloadName().then((newName) => {
+      startDownloadTask(newUrl, newName || undefined)
+    })
+  })
 })
 
 onUnmounted(() => {

@@ -72,7 +72,7 @@ import NuistMarkdownEditor from '@/components/core/editor/nuist-markdown-editor/
 import NoteSidebar from './modules/note-sidebar.vue'
 import NoteFloatingMenu from './modules/note-floating-menu.vue'
 import { useDebounceFn } from '@vueuse/core'
-import { fetchGetNoteDetail, fetchUpdateNote, fetchGetNotebookDetail, fetchGetNoteList } from '@/api/note-manage'
+import { fetchGetNoteDetail, fetchUpdateNote, fetchGetNotebookDetail, fetchGetNoteList, fetchExportNote, fetchExportNotebook } from '@/api/note-manage'
 import { useNotebookHistoryStore } from '@/store/modules/notebookHistory'
 
 defineOptions({ name: 'NoteEditor' })
@@ -112,48 +112,38 @@ const handleMaximize = () => {
   isMaximized.value = !isMaximized.value
 }
 
-const exportMarkdown = () => {
-  if (!noteContent.value) {
-    ElMessage.warning('笔记内容为空')
+const getExportBaseUrl = () => {
+  return import.meta.env.VITE_API_PROXY_URL || window.location.origin
+}
+
+const exportMarkdown = async () => {
+  if (!currentNoteId.value) {
+    ElMessage.warning('请先选择笔记')
     return
   }
-  const blob = new Blob([noteContent.value], { type: 'text/markdown' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${currentNoteTitle.value || 'note'}.md`
-  a.click()
-  URL.revokeObjectURL(url)
-  ElMessage.success('导出成功')
+  try {
+    const res = await fetchExportNote(currentNoteId.value)
+    const base = getExportBaseUrl()
+    window.api?.openDownloadWindow(base + res.url, res.name)
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  }
 }
 
 const exportNotebook = async () => {
   if (!notebookId.value) return
-  
+
   try {
-    const res = await fetchGetNoteList(notebookId.value, { current: 1, size: 1000 })
-    const notes = res.records || []
-    
-    if (notes.length === 0) {
+    const noteListRes = await fetchGetNoteList(notebookId.value, { current: 1, size: 1 })
+    if (!noteListRes.records || noteListRes.records.length === 0) {
       ElMessage.warning('笔记库中没有笔记')
       return
     }
-    
-    let allContent = `# ${notebookName.value}\n\n`
-    notes.forEach((note) => {
-      allContent += `## ${note.title}\n\n`
-      allContent += note.content || '*暂无内容*'
-      allContent += '\n\n---\n\n'
-    })
-    
-    const blob = new Blob([allContent], { type: 'text/markdown' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${notebookName.value}.md`
-    a.click()
-    URL.revokeObjectURL(url)
-    ElMessage.success('导出成功')
+
+    const res = await fetchExportNotebook(notebookId.value)
+    const base = getExportBaseUrl()
+    window.api?.openDownloadWindow(base + res.url, res.name)
   } catch (error) {
     console.error('导出笔记库失败:', error)
     ElMessage.error('导出失败')

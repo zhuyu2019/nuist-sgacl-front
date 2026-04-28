@@ -6,46 +6,44 @@
           <ElIcon class="is-loading" :size="24"><Loading /></ElIcon>
           <span>加载中...</span>
         </div>
-        <div v-else-if="noteList.length === 0" class="empty-state">
-          <ElIcon :size="40"><Notebook /></ElIcon>
-          <span class="empty-text">暂无笔记</span>
-          <div class="create-card" @click="handleCreate">
-            <ElIcon :size="16"><Plus /></ElIcon>
-            <span>新建笔记</span>
+        <template v-else>
+          <div v-if="noteList.length === 0" class="empty-state">
+            <ElIcon :size="40"><Notebook /></ElIcon>
+            <span class="empty-text">暂无笔记</span>
           </div>
-        </div>
-        <div v-else class="note-list">
-          <div
-            v-for="note in noteList"
-            :key="note.id"
-            class="note-item"
-            :class="{ active: note.id === currentNoteId }"
-            @click="handleSelect(note.id)"
-          >
-            <div class="note-title">{{ note.title }}</div>
-            <div class="note-meta">
-              <span class="note-time">{{ formatTime(note.lastEditedAt || note.createTime) }}</span>
-              <ElDropdown trigger="click" @command="(cmd: string) => handleCommand(cmd, note)">
-                <ElIcon class="more-icon" @click.stop><MoreFilled /></ElIcon>
-                <template #dropdown>
-                  <ElDropdownMenu>
-                    <ElDropdownItem command="rename">
-                      <ElIcon><Edit /></ElIcon>重命名
-                    </ElDropdownItem>
-                    <ElDropdownItem command="delete" divided>
-                      <ElIcon color="var(--el-color-danger)"><Delete /></ElIcon>
-                      <span style="color: var(--el-color-danger)">删除</span>
-                    </ElDropdownItem>
-                  </ElDropdownMenu>
-                </template>
-              </ElDropdown>
+          <div v-else class="note-list">
+            <div
+              v-for="note in noteList"
+              :key="note.id"
+              class="note-item"
+              :class="{ active: note.id === currentNoteId }"
+              @click="handleSelect(note.id)"
+            >
+              <div class="note-title">{{ note.title }}</div>
+              <div class="note-meta">
+                <span class="note-time">{{ formatTime(note.lastEditedAt || note.createTime) }}</span>
+                <ElDropdown trigger="click" @command="(cmd: string) => handleCommand(cmd, note)">
+                  <ElIcon class="more-icon" @click.stop><MoreFilled /></ElIcon>
+                  <template #dropdown>
+                    <ElDropdownMenu>
+                      <ElDropdownItem command="rename">
+                        <ElIcon><Edit /></ElIcon>重命名
+                      </ElDropdownItem>
+                      <ElDropdownItem command="delete" divided>
+                        <ElIcon color="var(--el-color-danger)"><Delete /></ElIcon>
+                        <span style="color: var(--el-color-danger)">删除</span>
+                      </ElDropdownItem>
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
+              </div>
             </div>
           </div>
           <div class="create-card" @click="handleCreate">
             <ElIcon :size="16"><Plus /></ElIcon>
             <span>新建笔记</span>
           </div>
-        </div>
+        </template>
       </ElScrollbar>
     </div>
 
@@ -321,6 +319,7 @@ defineExpose({ refresh: loadNoteList })
   align-items: center;
   justify-content: center;
   gap: 6px;
+  width: 100%;
   padding: 12px;
   margin-top: 8px;
   border: 1px dashed var(--nuist-gray-300);

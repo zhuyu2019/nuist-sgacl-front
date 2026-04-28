@@ -1,5 +1,6 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, session } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, net } from 'electron'
 import { join, dirname } from 'path'
+import { writeFileSync } from 'fs'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import { windowManager } from './window-manager'
@@ -8,7 +9,7 @@ process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
 let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
 let pendingDownloadUrl: string | null = null
-const pendingDownloads = new Map<string, { name: string; recordId: string }>()
+let pendingDownloadName: string | null = null
 
 function ensureDir(dir: string): void {
   if (!existsSync(dir)) {
@@ -25,12 +26,90 @@ function registerDownloadIpc(): void {
     return true
   })
 
-  ipcMain.on('start-download', (event, { url, name, recordId }) => {
+  ipcMain.on('start-download', (_event, { url, name, recordId }) => {
     ensureDir(defaultDownloadPath)
-    pendingDownloads.set(url, { name, recordId })
+    name = name.replace(/[<>:"/\\|?*\s]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+    const filePath = join(defaultDownloadPath, name)
     windowManager.broadcast('download-started', { name, recordId })
-    const win = BrowserWindow.fromWebContents(event.sender)
-    win?.webContents.downloadURL(url)
+
+    try {
+      const request = net.request(url)
+      let received = 0
+      let total = 0
+      const chunks: Buffer[] = []
+
+      request.on('response', (response) => {
+        if (response.statusCode !== 200) {
+          let body = ''
+          response.on('data', (chunk: Buffer) => { body += chunk.toString() })
+          response.on('end', () => {
+            windowManager.broadcast('download-error', {
+              recordId,
+              error: `服务器返回 ${response.statusCode}: ${body.slice(0, 200)}`
+            })
+          })
+          return
+        }
+
+        const contentLength = response.headers['content-length']
+        total = contentLength ? parseInt(String(contentLength), 10) : 0
+
+        response.on('data', (chunk: Buffer) => {
+          chunks.push(chunk)
+          received += chunk.length
+          if (total > 0) {
+            const percent = Math.min(Math.round((received / total) * 100), 100)
+            windowManager.broadcast('download-progress', {
+              recordId,
+              progress: percent,
+              receivedBytes: received,
+              totalBytes: total
+            })
+          }
+        })
+
+        response.on('end', () => {
+          try {
+            const data = Buffer.concat(chunks)
+            if (data.length === 0) {
+              windowManager.broadcast('download-error', {
+                recordId,
+                error: '下载的文件内容为空'
+              })
+              return
+            }
+            writeFileSync(filePath, data)
+            windowManager.broadcast('download-complete', { recordId, filePath })
+          } catch (err) {
+            windowManager.broadcast('download-error', {
+              recordId,
+              error: err instanceof Error ? err.message : '文件写入失败'
+            })
+          }
+        })
+
+        response.on('error', (err) => {
+          windowManager.broadcast('download-error', {
+            recordId,
+            error: err.message
+          })
+        })
+      })
+
+      request.on('error', (err) => {
+        windowManager.broadcast('download-error', {
+          recordId,
+          error: err.message
+        })
+      })
+
+      request.end()
+    } catch (error) {
+      windowManager.broadcast('download-error', {
+        recordId,
+        error: error instanceof Error ? error.message : '下载失败'
+      })
+    }
   })
 
   ipcMain.on('open-download-folder', (_, filePath: string) => {
@@ -57,6 +136,12 @@ function registerDownloadIpc(): void {
     const url = pendingDownloadUrl
     pendingDownloadUrl = null
     return url
+  })
+
+  ipcMain.handle('get-pending-download-name', () => {
+    const name = pendingDownloadName
+    pendingDownloadName = null
+    return name
   })
 
   ipcMain.handle('get-directory-size', async (_event, dirPath: string) => {
@@ -138,8 +223,10 @@ function registerWindowIpc(): void {
     win?.close()
   })
 
-  ipcMain.on('open-pdf-reader', (_, pdfUrl: string) => {
-    windowManager.create('pdfReader', { url: pdfUrl })
+  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string) => {
+    const params: Record<string, string> = { url: pdfUrl }
+    if (title) params.title = title
+    windowManager.create('pdfReader', params)
   })
 
   ipcMain.on('open-note-editor', (_, { notebookId, noteId }: { notebookId: string; noteId?: string }) => {
@@ -148,44 +235,21 @@ function registerWindowIpc(): void {
     windowManager.create('noteEditor', params)
   })
 
-  ipcMain.on('open-download-window', (_event, url?: string) => {
+  ipcMain.on('open-download-window', (_event, url?: string, name?: string) => {
     pendingDownloadUrl = url || null
-    windowManager.create('download')
-  })
-}
-
-function registerSessionEvents(): void {
-  session.defaultSession.on('will-download', (_event, item) => {
-    const url = item.getURL()
-    const pending = pendingDownloads.get(url)
-    if (!pending) return
-
-    ensureDir(defaultDownloadPath)
-    const filePath = join(defaultDownloadPath, pending.name)
-    item.setSavePath(filePath)
-
-    item.on('updated', (_event, state) => {
-      if (state === 'progressing') {
-        const received = item.getReceivedBytes()
-        const total = item.getTotalBytes()
-        const percent = total > 0 ? Math.round((received / total) * 100) : item.getPercentComplete()
-        windowManager.broadcast('download-progress', {
-          recordId: pending.recordId,
-          progress: percent,
-          receivedBytes: received,
-          totalBytes: total
-        })
+    pendingDownloadName = name || null
+    const existing = windowManager.getSingle('download')
+    if (existing) {
+      existing.focus()
+      if (url) {
+        existing.webContents.send('new-download-url', url)
+        if (name) {
+          existing.webContents.send('new-download-name', name)
+        }
       }
-    })
-
-    item.on('done', (_event, state) => {
-      if (state === 'completed') {
-        windowManager.broadcast('download-complete', { recordId: pending.recordId, filePath })
-      } else {
-        windowManager.broadcast('download-error', { recordId: pending.recordId, error: state })
-      }
-      pendingDownloads.delete(url)
-    })
+    } else {
+      windowManager.create('download')
+    }
   })
 }
 
@@ -198,7 +262,6 @@ app.whenReady().then(() => {
 
   registerDownloadIpc()
   registerWindowIpc()
-  registerSessionEvents()
 
   windowManager.create('login')
 

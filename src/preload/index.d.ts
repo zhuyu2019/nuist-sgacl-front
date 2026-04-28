@@ -23,10 +23,11 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
-  openPdfReader: (pdfUrl: string) => void
+  openPdfReader: (pdfUrl: string, title?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string) => void
-  openDownloadWindow: (url?: string) => void
+  openDownloadWindow: (url?: string, name?: string) => void
   getPendingDownloadUrl: () => Promise<string | null>
+  getPendingDownloadName: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>
   startDownload: (url: string, name: string, recordId: string) => void
   getDownloadPath: () => Promise<string>
@@ -38,6 +39,8 @@ interface Api {
   onDownloadProgress: (callback: (data: DownloadProgressData) => void) => void
   onDownloadComplete: (callback: (data: DownloadCompleteData) => void) => void
   onDownloadError: (callback: (data: DownloadErrorData) => void) => void
+  onNewDownloadUrl: (callback: (url: string) => void) => void
+  onNewDownloadName: (callback: (name: string) => void) => void
   removeDownloadListeners: () => void
 }
 

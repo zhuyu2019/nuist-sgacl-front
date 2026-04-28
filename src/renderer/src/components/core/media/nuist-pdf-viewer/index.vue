@@ -61,6 +61,7 @@ export interface PdfViewerProps {
   height?: string
   showToolbar?: boolean
   showSidebar?: boolean
+  paperTitle?: string
 }
 
 const props = withDefaults(defineProps<PdfViewerProps>(), {
@@ -117,7 +118,11 @@ const handleMenuCommand = (cmd: string) => {
   if (cmd === 'download') {
     const downloadUrl = props.pdfFileUrl || (typeof props.src === 'string' ? props.src : '')
     if (downloadUrl) {
-      window.api?.openDownloadWindow(downloadUrl)
+      const now = new Date()
+      const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+      const title = (props.paperTitle || 'document').replace(/\s+/g, '-')
+      const name = `${title}-${ts}.pdf`
+      window.api?.openDownloadWindow(downloadUrl, name)
     }
     return
   }

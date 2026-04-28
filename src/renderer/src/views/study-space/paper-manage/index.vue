@@ -146,7 +146,7 @@ const {
               row.pdfUrl &&
                 h(NuistButtonTable, {
                   type: 'view',
-                  onClick: () => window.api?.openPdfReader(row.pdfUrl || '')
+                  onClick: () => window.api?.openPdfReader(row.pdfUrl || '', row.title || row.pdfName)
                 }),
               row.pdfUrl &&
                 h(NuistButtonTable, {

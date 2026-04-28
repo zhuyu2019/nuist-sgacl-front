@@ -31,6 +31,7 @@
         height="100%"
         :show-toolbar="true"
         :show-sidebar="false"
+        :paper-title="docTitle"
         @loaded="handleLoaded"
         @ready="handleReady"
         @error="handleError"
@@ -74,6 +75,10 @@ const isMaximized = ref(false)
 
 onMounted(() => {
   viewerUrl.value = fullUrl.value
+  const title = route.query.title as string
+  if (title) {
+    docTitle.value = decodeURIComponent(title)
+  }
 })
 
 const handleLoaded = (info: { totalPages: number; title?: string; author?: string }) => {

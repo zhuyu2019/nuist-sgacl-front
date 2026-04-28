@@ -7,15 +7,16 @@ const api = {
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
-  openPdfReader: (pdfUrl: string) => ipcRenderer.send('open-pdf-reader', pdfUrl),
+  openPdfReader: (pdfUrl: string, title?: string) => ipcRenderer.send('open-pdf-reader', pdfUrl, title),
   openNoteEditor: (notebookId: string, noteId?: string) => ipcRenderer.send('open-note-editor', { notebookId, noteId }),
-  openDownloadWindow: (url?: string) => ipcRenderer.send('open-download-window', url),
+  openDownloadWindow: (url?: string, name?: string) => ipcRenderer.send('open-download-window', url, name),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
+  getPendingDownloadName: () => ipcRenderer.invoke('get-pending-download-name'),
+  getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),
   startDownload: (url: string, name: string, recordId: string) =>
     ipcRenderer.send('start-download', { url, name, recordId }),
   getDownloadPath: () => ipcRenderer.invoke('get-download-path'),
   setDownloadPath: (path: string) => ipcRenderer.invoke('set-download-path', path),
-  getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),
   selectDownloadPath: () => ipcRenderer.invoke('select-download-path'),
   openDownloadFolder: (filePath: string) => ipcRenderer.send('open-download-folder', filePath),
   deleteDownloadFile: (filePath: string) => ipcRenderer.invoke('delete-download-file', filePath),
@@ -31,11 +32,19 @@ const api = {
   onDownloadError: (callback: (data: { recordId: string; error: string }) => void) => {
     ipcRenderer.on('download-error', (_event, data) => callback(data))
   },
+  onNewDownloadUrl: (callback: (url: string) => void) => {
+    ipcRenderer.on('new-download-url', (_event, url) => callback(url))
+  },
+  onNewDownloadName: (callback: (name: string) => void) => {
+    ipcRenderer.on('new-download-name', (_event, name) => callback(name))
+  },
   removeDownloadListeners: () => {
     ipcRenderer.removeAllListeners('download-started')
     ipcRenderer.removeAllListeners('download-progress')
     ipcRenderer.removeAllListeners('download-complete')
     ipcRenderer.removeAllListeners('download-error')
+    ipcRenderer.removeAllListeners('new-download-url')
+    ipcRenderer.removeAllListeners('new-download-name')
   }
 }
 

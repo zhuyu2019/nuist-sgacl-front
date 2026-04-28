@@ -1,8 +1,9 @@
 <template>
   <div class="nuist-markdown-editor" ref="containerRef">
-    <EditorToolbar class="editor-toolbar" @command="handleToolbarCommand" />
-    <div class="editor-main">
-      <div class="editor-area" ref="editorAreaRef">
+    <EditorFloatingBar class="editor-floating-bar" :is-read-mode="isReadMode" @toggle-mode="toggleMode" @command="handleFloatingCommand" />
+    <EditorToolbar v-if="!isReadMode" class="editor-toolbar" @command="handleToolbarCommand" />
+    <div class="editor-main" :class="{ 'is-read-mode': isReadMode }">
+      <div v-if="!isReadMode" class="editor-area" ref="editorAreaRef">
         <EditorArea ref="editorRef" v-model:content="content" @scroll="handleEditorScroll" />
       </div>
       <div class="preview-area" ref="previewAreaRef" @scroll="handlePreviewScroll">
@@ -16,6 +17,7 @@
 import EditorArea from './modules/editor-area.vue'
 import EditorToolbar from './modules/editor-toolbar.vue'
 import PreviewArea from './modules/preview-area.vue'
+import EditorFloatingBar from './modules/editor-floating-bar.vue'
 
 interface Props {
   modelValue?: string
@@ -42,6 +44,16 @@ const content = computed({
   get: () => props.modelValue,
   set: (val) => emit('update:modelValue', val)
 })
+
+const isReadMode = ref(false)
+
+const toggleMode = () => {
+  isReadMode.value = !isReadMode.value
+}
+
+const handleFloatingCommand = (_cmd: string) => {
+  ElMessage.info('功能开发中')
+}
 
 const handleEditorScroll = (scrollTop: number, scrollHeight: number) => {
   if (isScrolling.value) return
@@ -128,11 +140,18 @@ defineExpose({ focus, exportMarkdown })
   background: var(--default-box-color);
 }
 
+.editor-floating-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+}
+
 .editor-toolbar {
   position: absolute;
   top: 12px;
-  left: 0;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 20;
   display: flex;
   justify-content: center;
@@ -156,5 +175,12 @@ defineExpose({ focus, exportMarkdown })
   flex: 1;
   min-width: 0;
   overflow: auto;
+}
+
+.editor-main.is-read-mode {
+  .preview-area {
+    flex: none;
+    width: 100%;
+  }
 }
 </style>
