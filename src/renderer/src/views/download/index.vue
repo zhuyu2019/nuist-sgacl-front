@@ -47,12 +47,26 @@
               <span class="progress-text">{{ item.progress }}%</span>
             </div>
             <div v-else class="record-actions">
-              <span v-if="item.status === 'completed'" class="status-badge status-done">已完成</span>
+              <span v-if="item.status === 'completed'" class="status-badge status-done"
+                >已完成</span
+              >
               <span v-else class="status-badge status-fail">失败</span>
-              <ElButton v-if="item.filePath" size="small" text class="action-btn" @click="openFolder(item.filePath)">
+              <ElButton
+                v-if="item.filePath"
+                size="small"
+                text
+                class="action-btn"
+                @click="openFolder(item.filePath)"
+              >
                 <NuistSvgIcon icon="ri:folder-open-line" class="mr-1" />目录
               </ElButton>
-              <ElButton v-if="item.status === 'completed' && item.filePath" size="small" text class="action-btn delete-btn" @click="deleteFile(item)">
+              <ElButton
+                v-if="item.status === 'completed' && item.filePath"
+                size="small"
+                text
+                class="action-btn delete-btn"
+                @click="deleteFile(item)"
+              >
                 <NuistSvgIcon icon="ri:delete-bin-line" class="mr-1" />删除
               </ElButton>
             </div>
@@ -132,7 +146,7 @@ const saveSettings = async () => {
 const calcStorage = async () => {
   calcLoading.value = true
   try {
-    const bytes = await window.api?.getDirectorySize(downloadPath.value) || 0
+    const bytes = (await window.api?.getDirectorySize(downloadPath.value)) || 0
     storageText.value = formatBytes(bytes)
   } catch {
     storageText.value = '统计失败'
@@ -158,13 +172,21 @@ const startDownloadTask = (url: string, name?: string) => {
     const urlPath = url.split('?')[0]
     name = urlPath.split('/').pop() || `document_${Date.now()}.pdf`
   }
-  name = name.replace(/[<>:"/\\|?*\s]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  name = name
+    .replace(/[<>:"/\\|?*\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
   const recordId = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   store.addRecord({ id: recordId, url, name, status: 'downloading', progress: 0, filePath: '' })
   window.api?.startDownload(url, name, recordId)
 }
 
-const handleProgress = (data: { recordId: string; progress: number; receivedBytes: number; totalBytes: number }) => {
+const handleProgress = (data: {
+  recordId: string
+  progress: number
+  receivedBytes: number
+  totalBytes: number
+}) => {
   store.updateProgress(data.recordId, data.progress, data.receivedBytes, data.totalBytes)
 }
 

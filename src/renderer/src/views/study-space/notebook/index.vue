@@ -117,25 +117,21 @@ const {
         align: 'center',
         fixed: 'right',
         formatter: (row: NotebookListItem) =>
-          h(
-            'div',
-            { class: 'flex items-center justify-center gap-1' },
-            [
-              h(NuistButtonTable, {
-                type: 'view',
-                tooltip: '打开',
-                onClick: () => openNotebook(row)
-              }),
-              h(NuistButtonTable, {
-                type: 'edit',
-                onClick: () => showDialog('edit', row)
-              }),
-              h(NuistButtonTable, {
-                type: 'delete',
-                onClick: () => deleteNotebook(row)
-              })
-            ]
-          )
+          h('div', { class: 'flex items-center justify-center gap-1' }, [
+            h(NuistButtonTable, {
+              type: 'view',
+              tooltip: '打开',
+              onClick: () => openNotebook(row)
+            }),
+            h(NuistButtonTable, {
+              type: 'edit',
+              onClick: () => showDialog('edit', row)
+            }),
+            h(NuistButtonTable, {
+              type: 'delete',
+              onClick: () => deleteNotebook(row)
+            })
+          ])
       }
     ]
   },
@@ -169,11 +165,15 @@ const openNotebook = (row: NotebookListItem) => {
 
 const deleteNotebook = async (row: NotebookListItem) => {
   try {
-    await ElMessageBox.confirm(`确定要删除笔记库 "${row.name}" 吗？删除后笔记库内所有笔记将被删除。`, '删除笔记库', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'error'
-    })
+    await ElMessageBox.confirm(
+      `确定要删除笔记库 "${row.name}" 吗？删除后笔记库内所有笔记将被删除。`,
+      '删除笔记库',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'error'
+      }
+    )
     await fetchDeleteNotebook(row.id)
     ElMessage.success('删除成功')
     getData()

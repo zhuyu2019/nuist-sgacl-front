@@ -21,7 +21,9 @@
             >
               <div class="note-title">{{ note.title }}</div>
               <div class="note-meta">
-                <span class="note-time">{{ formatTime(note.lastEditedAt || note.createTime) }}</span>
+                <span class="note-time">{{
+                  formatTime(note.lastEditedAt || note.createTime)
+                }}</span>
                 <ElDropdown trigger="click" @command="(cmd: string) => handleCommand(cmd, note)">
                   <ElIcon class="more-icon" @click.stop><MoreFilled /></ElIcon>
                   <template #dropdown>
@@ -48,13 +50,7 @@
     </div>
 
     <div class="sidebar-collapse-btn" @click="toggleCollapse">
-      <NuistSvgIcon
-        :icon="isCollapsed ? 'ri:arrow-right-wide-fill' : 'ri:arrow-left-wide-fill'"
-      />
-    </div>
-
-    <div class="sidebar-floating-menu">
-      <slot name="floating-menu"></slot>
+      <NuistSvgIcon :icon="isCollapsed ? 'ri:arrow-right-wide-fill' : 'ri:arrow-left-wide-fill'" />
     </div>
 
     <ElDialog
@@ -75,7 +71,12 @@
 <script setup lang="ts">
 import { Plus, Loading, MoreFilled, Edit, Delete, Notebook } from '@element-plus/icons-vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
-import { fetchGetNoteList, fetchCreateNote, fetchUpdateNote, fetchDeleteNote } from '@/api/note-manage'
+import {
+  fetchGetNoteList,
+  fetchCreateNote,
+  fetchUpdateNote,
+  fetchDeleteNote
+} from '@/api/note-manage'
 import { ElMessageBox } from 'element-plus'
 
 interface Props {
@@ -115,6 +116,17 @@ const loadNoteList = async () => {
   try {
     const res = await fetchGetNoteList(props.notebookId, { current: 1, size: 100 })
     noteList.value = res.records || []
+
+    if (!props.currentNoteId && noteList.value.length > 0) {
+      const sorted = [...noteList.value].sort((a, b) => {
+        const timeA = new Date(a.lastEditedAt || a.createTime || 0).getTime()
+        const timeB = new Date(b.lastEditedAt || b.createTime || 0).getTime()
+        return timeB - timeA
+      })
+      nextTick(() => {
+        emit('select', sorted[0].id)
+      })
+    }
   } catch (error) {
     console.error('加载笔记列表失败:', error)
   } finally {
@@ -184,9 +196,13 @@ const handleDelete = async (note: Api.NoteManage.NoteListItem) => {
   }
 }
 
-watch(() => props.notebookId, () => {
-  loadNoteList()
-}, { immediate: true })
+watch(
+  () => props.notebookId,
+  () => {
+    loadNoteList()
+  },
+  { immediate: true }
+)
 
 defineExpose({ refresh: loadNoteList })
 </script>
@@ -378,14 +394,6 @@ defineExpose({ refresh: loadNoteList })
     color: var(--nuist-gray-500);
     transition: color 0.3s;
   }
-}
-
-.sidebar-floating-menu {
-  position: absolute;
-  top: 12px;
-  left: 100%;
-  margin-left: 12px;
-  z-index: 20;
 }
 
 :global(.dark) .sidebar-collapse-btn {

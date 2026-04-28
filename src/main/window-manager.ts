@@ -1,9 +1,5 @@
 import { BrowserWindow } from 'electron'
-import {
-  WindowType,
-  windowConfigs,
-  createBrowserWindow
-} from './window-config'
+import { WindowType, windowConfigs, createBrowserWindow } from './window-config'
 
 interface WindowInstance {
   window: BrowserWindow
@@ -132,6 +128,19 @@ class WindowManager {
       }
     }
     return undefined
+  }
+
+  getOldestByType(type: WindowType): BrowserWindow | undefined {
+    let oldestId: string | null = null
+    this.windows.forEach((instance, id) => {
+      if (instance.type === type && !instance.window.isDestroyed()) {
+        if (!oldestId || id < oldestId) {
+          oldestId = id
+        }
+      }
+    })
+    if (!oldestId) return undefined
+    return this.windows.get(oldestId)?.window
   }
 }
 

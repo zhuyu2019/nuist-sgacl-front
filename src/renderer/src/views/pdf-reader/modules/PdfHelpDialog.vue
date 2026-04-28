@@ -27,9 +27,9 @@ interface ShortcutItem {
 const shortcuts: ShortcutItem[] = [
   { keys: ['Tab'], desc: '切换光标模式（手型 / 选择）' },
   { keys: ['Ctrl', '滚轮'], desc: '放大 / 缩小页面' },
-  { keys: ['Ctrl', '+'], desc: '放大页面' },
-  { keys: ['Ctrl', '-'], desc: '缩小页面' },
-  { keys: ['Ctrl', '0'], desc: '重置缩放' }
+  { keys: ['Ctrl', 'PageUp'], desc: '放大页面' },
+  { keys: ['Ctrl', 'PageDown'], desc: '缩小页面' },
+  { keys: ['Ctrl', 'Alt', '0'], desc: '重置缩放' }
 ]
 
 interface Props {

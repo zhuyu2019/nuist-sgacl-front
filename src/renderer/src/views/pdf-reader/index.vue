@@ -43,14 +43,19 @@
       </div>
     </div>
     <PdfHelpDialog v-model:visible="showHelpDialog" />
+    <PdfSettingsDialog v-model:visible="showSettingsDialog" />
   </div>
 </template>
 
 <script setup lang="ts">
 import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
 import PdfHelpDialog from './modules/PdfHelpDialog.vue'
+import PdfSettingsDialog from './modules/PdfSettingsDialog.vue'
+import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 
 defineOptions({ name: 'PdfReader' })
+
+const windowSettings = useWindowSettingsStore()
 
 const route = useRoute()
 
@@ -62,9 +67,7 @@ const relativeUrl = computed(() => {
 const fullUrl = computed(() => {
   if (!relativeUrl.value) return ''
   const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-  return relativeUrl.value.startsWith('http')
-    ? relativeUrl.value
-    : baseUrl + relativeUrl.value
+  return relativeUrl.value.startsWith('http') ? relativeUrl.value : baseUrl + relativeUrl.value
 })
 
 const viewerUrl = ref('')
@@ -96,6 +99,7 @@ const handleError = (err: Error) => {
 }
 
 const showHelpDialog = ref(false)
+const showSettingsDialog = ref(false)
 
 const handleMenuCommand = (command: string) => {
   switch (command) {
@@ -105,13 +109,20 @@ const handleMenuCommand = (command: string) => {
     case 'help':
       showHelpDialog.value = true
       break
+    case 'settings':
+      showSettingsDialog.value = true
+      break
   }
 }
 
 const handleHistorySelect = (url: string) => {
-  viewerUrl.value = url
-  loading.value = true
-  docTitle.value = ''
+  if (windowSettings.pdfReaderMaxInstances === 1) {
+    viewerUrl.value = url
+    loading.value = true
+    docTitle.value = ''
+  } else {
+    window.api?.openPdfReader(url)
+  }
 }
 
 const handleMinimize = () => {

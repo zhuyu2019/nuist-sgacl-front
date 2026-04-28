@@ -48,7 +48,11 @@
             :style="{ paddingLeft: `${(item.level - 1) * 16 + 5}px` }"
             @click="handleJumpToPage(item.page)"
           >
-            <el-tooltip :content="item.title" :disabled="!isTextOverflowed(index)" placement="right">
+            <el-tooltip
+              :content="item.title"
+              :disabled="!isTextOverflowed(index)"
+              placement="right"
+            >
               <span
                 :ref="(el) => setTitleRef(el, index)"
                 class="text-g-900 truncate flex-1 min-w-0"
@@ -85,7 +89,9 @@
           v-for="thumbnail in thumbnails"
           :key="thumbnail.pageNumber"
           class="thumbnail-item cursor-pointer mb-2 p-1 rounded hover:bg-g-200 transition-colors border border-g-200 shadow-sm"
-          :class="{ 'ring-2 ring-blue-500 border-transparent': currentPage === thumbnail.pageNumber }"
+          :class="{
+            'ring-2 ring-blue-500 border-transparent': currentPage === thumbnail.pageNumber
+          }"
           @click="handleJumpToPage(thumbnail.pageNumber)"
         >
           <div

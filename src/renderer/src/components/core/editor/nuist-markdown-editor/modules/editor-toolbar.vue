@@ -1,7 +1,5 @@
 <template>
-  <div
-    class="editor-floating-toolbar"
-  >
+  <div class="editor-floating-toolbar">
     <div class="toolbar-content bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5">
       <ElTooltip content="加粗 (Ctrl+B)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:bold" @click="handleCommand('bold')" />

@@ -201,9 +201,19 @@ export default defineConfig(({ mode }) => {
           'xgplayer',
           'crypto-js',
           'file-saver',
-          'vue-img-cutter'
+          'vue-img-cutter',
+          'monaco-editor'
         ],
         exclude: ['pdfjs-dist']
+      },
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              monaco: ['monaco-editor']
+            }
+          }
+        }
       },
       css: {
         preprocessorOptions: {

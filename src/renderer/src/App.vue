@@ -13,6 +13,7 @@
 
 <script setup lang="ts">
 import { useUserStore } from './store/modules/user'
+import { useWindowSettingsStore } from './store/modules/windowSettings'
 import zh from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'
 import { systemUpgrade } from './utils/sys'
@@ -22,6 +23,8 @@ import { initializeTheme, syncThemeFromStorage } from './hooks/core/useTheme'
 
 const userStore = useUserStore()
 const { language } = storeToRefs(userStore)
+
+const windowSettings = useWindowSettingsStore()
 
 const locales = {
   zh: zh,
@@ -46,6 +49,10 @@ onMounted(() => {
       syncThemeFromStorage()
     }
   })
+
+  // 同步多实例限制设置到主进程（Pinia 持久化后会恢复此值，但主进程每次启动都会重置为 0）
+  window.api?.updateMaxInstances('pdfReader', windowSettings.pdfReaderMaxInstances)
+  window.api?.updateMaxInstances('noteEditor', windowSettings.noteEditorMaxInstances)
 
   // 检查是否需要显示登录欢迎通知（仅在非登录页面显示）
   const welcomeData = localStorage.getItem('loginWelcome')

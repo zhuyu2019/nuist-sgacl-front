@@ -1,6 +1,7 @@
 import * as pdfjs from 'pdfjs-dist'
 import { ref, shallowRef } from 'vue'
 import type { CursorMode, TocItem, ThumbnailItem } from '../types'
+import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.mjs',
@@ -151,6 +152,15 @@ export function usePdfViewer() {
     return pdfDocument.value
   }
 
+  const initCursorModeFromSettings = () => {
+    try {
+      const store = useWindowSettingsStore()
+      cursorMode.value = store.pdfDefaultCursorMode as CursorMode
+    } catch {
+      cursorMode.value = 'select'
+    }
+  }
+
   return {
     pdfDocument,
     currentScale,
@@ -177,7 +187,8 @@ export function usePdfViewer() {
     addTableOfContents,
     addThumbnail,
     setCursorMode,
-    updateTextSelectionState
+    updateTextSelectionState,
+    initCursorModeFromSettings
   }
 }
 

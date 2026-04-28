@@ -70,6 +70,12 @@ export function usePdfControls() {
     handleScaleChange()
   }
 
+  const quickScaleUpdate = () => {
+    if (!pdfContainer.value) return
+    updateAllPlaceholders()
+    updateCanvasesSizeOnly()
+  }
+
   const handleScaleChange = (useWheelDelay = false) => {
     if (!pdfContainer.value) return
 
@@ -156,12 +162,12 @@ export function usePdfControls() {
     })
   }
 
-  const updateViewerCursor = () => {
+  const updateViewerCursor = (isGrabbing = false) => {
     const viewerWrapper = document.querySelector('.pdf-viewer-wrapper') as HTMLElement
     if (!viewerWrapper) return
 
     if (cursorMode.value === 'pan') {
-      viewerWrapper.style.cursor = 'grab'
+      viewerWrapper.style.cursor = isGrabbing ? 'grabbing' : 'grab'
     } else {
       viewerWrapper.style.cursor = 'default'
     }
@@ -170,16 +176,11 @@ export function usePdfControls() {
     pdfContainers.forEach((el) => {
       const element = el as HTMLElement
       if (cursorMode.value === 'pan') {
-        element.style.cursor = 'grab'
+        element.style.cursor = isGrabbing ? 'grabbing' : 'grab'
       } else {
         element.style.cursor = 'default'
       }
     })
-
-    document.body.style.cursor = cursorMode.value === 'pan' ? 'grab' : 'default'
-    setTimeout(() => {
-      document.body.style.cursor = ''
-    }, 10)
   }
 
   const bindDragListener = (viewerWrapper: HTMLElement) => {
@@ -192,7 +193,7 @@ export function usePdfControls() {
       dragStartY = e.pageY - viewerWrapper.offsetTop
       dragScrollLeft = viewerWrapper.scrollLeft
       dragScrollTop = viewerWrapper.scrollTop
-      viewerWrapper.style.cursor = 'grabbing'
+      updateViewerCursor(true)
     })
 
     viewerWrapper.addEventListener('mousemove', (e: MouseEvent) => {
@@ -209,7 +210,7 @@ export function usePdfControls() {
 
     const endDrag = () => {
       isDragging.value = false
-      updateViewerCursor()
+      updateViewerCursor(false)
     }
 
     viewerWrapper.addEventListener('mouseup', endDrag)
@@ -317,6 +318,7 @@ export function usePdfControls() {
     zoomOut,
     resetScale,
     handleScaleChange,
+    quickScaleUpdate,
     jumpToPage,
     setPanMode,
     setSelectMode,

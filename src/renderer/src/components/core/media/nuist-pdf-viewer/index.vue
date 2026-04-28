@@ -9,8 +9,21 @@
       />
 
       <div class="flex-1 flex flex-col overflow-hidden relative">
-        <PdfFloatingMenu :current-url="props.pdfFileUrl" class="pdf-floating-menu" @command="handleMenuCommand" />
+        <PdfFloatingMenu
+          v-show="!isReadMode"
+          :current-url="props.pdfFileUrl"
+          class="pdf-floating-menu"
+          @command="handleMenuCommand"
+        />
+        <PdfFloatingBar
+          class="pdf-floating-bar"
+          :is-read-mode="isReadMode"
+          @toggle-read-mode="toggleReadMode"
+          @open-help="handleFloatingBarHelp"
+          @open-settings="handleFloatingBarSettings"
+        />
         <Toolbar
+          v-if="!isReadMode"
           :toolbar-config="toolbarConfig"
           @zoom-in="zoomIn"
           @zoom-out="zoomOut"
@@ -39,13 +52,14 @@
 <script setup lang="ts">
 import 'pdfjs-dist/web/pdf_viewer.css'
 
-import { ref, watch } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import type { ToolbarConfig, RendererConfig } from './types'
 import Toolbar from './modules/pdf-toolbar.vue'
 import PdfSidebarPanel from './modules/pdf-sidebar-panel.vue'
 import PdfRenderer from './modules/pdf-render-area.vue'
 import TextSelectionMenu from './modules/text-selection-menu.vue'
 import PdfFloatingMenu from './modules/PdfFloatingMenu.vue'
+import PdfFloatingBar from './modules/PdfFloatingBar.vue'
 import { usePdfHistoryStore } from '@/store/modules/pdfHistory'
 import { usePdfViewer } from './composables/usePdfViewer'
 import { usePdfRender } from './composables/usePdfRender'
@@ -94,9 +108,17 @@ const defaultToolbarConfig: ToolbarConfig = {
 
 const pdfHistoryStore = usePdfHistoryStore()
 
-const { setPdfContainer } = usePdfViewer()
+const { setPdfContainer, cursorMode, initCursorModeFromSettings } = usePdfViewer()
 const { loadPdfFromUrl, loadPdfFromData } = usePdfRender()
-const { zoomIn, zoomOut, resetScale, setIsResizing } = usePdfControls()
+const {
+  zoomIn,
+  zoomOut,
+  resetScale,
+  setPanMode,
+  setSelectMode,
+  setIsResizing,
+  updateViewerCursor
+} = usePdfControls()
 
 const { menuState, handleMenuAction } = usePdfListener()
 
@@ -135,6 +157,72 @@ const handleMenuCommand = (cmd: string) => {
   emit('menu-command', cmd)
 }
 
+const isReadMode = ref(false)
+
+const toggleReadMode = () => {
+  isReadMode.value = !isReadMode.value
+  if (isReadMode.value) {
+    closeSidebarPanel()
+  }
+}
+
+const handleFloatingBarHelp = () => {
+  emit('menu-command', 'help')
+}
+
+const handleFloatingBarSettings = () => {
+  emit('menu-command', 'settings')
+}
+
+const handleKeyDown = (e: KeyboardEvent) => {
+  const target = e.target as HTMLElement
+  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
+
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    if (cursorMode.value === 'pan') {
+      setSelectMode()
+    } else {
+      setPanMode()
+    }
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+    return
+  }
+
+  const hasCtrl = e.ctrlKey || e.metaKey
+  const hasAltOrShift = e.altKey || e.shiftKey
+  const k = e.key
+  const c = e.code
+
+  if (hasCtrl && (k === 'PageUp' || c === 'PageUp')) {
+    e.preventDefault()
+    zoomIn()
+  } else if (hasCtrl && (k === 'PageDown' || c === 'PageDown')) {
+    e.preventDefault()
+    zoomOut()
+  } else if (
+    hasCtrl &&
+    hasAltOrShift &&
+    (k === '=' || k === '+' || c === 'Equal' || c === 'NumpadAdd')
+  ) {
+    e.preventDefault()
+    zoomIn()
+  } else if (hasCtrl && hasAltOrShift && (k === '0' || c === 'Digit0' || c === 'Numpad0')) {
+    e.preventDefault()
+    resetScale()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('keydown', handleKeyDown, true)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleKeyDown, true)
+})
+
 defineExpose({
   addHighlight,
   removeHighlight,
@@ -151,6 +239,9 @@ const rendererConfig = ref(props.rendererConfig || {})
 
 const handleContainerReady = (container: HTMLElement) => {
   setPdfContainer(container)
+  nextTick(() => {
+    updateViewerCursor()
+  })
 }
 
 const showSidebarPanel = ref(false)
@@ -240,11 +331,22 @@ const startLoad = async () => {
   }
 }
 
-watch(() => props.pdfFileUrl, () => { startLoad() })
-watch(() => props.src, () => { startLoad() })
+watch(
+  () => props.pdfFileUrl,
+  () => {
+    startLoad()
+  }
+)
+watch(
+  () => props.src,
+  () => {
+    startLoad()
+  }
+)
 
 onMounted(() => {
   isMounted = true
+  initCursorModeFromSettings()
   startLoad()
 })
 </script>
@@ -258,6 +360,13 @@ onMounted(() => {
   position: absolute;
   top: 16px;
   left: 20px;
+  z-index: 30;
+}
+
+.pdf-floating-bar {
+  position: absolute;
+  top: 16px;
+  right: 20px;
   z-index: 30;
 }
 </style>

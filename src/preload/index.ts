@@ -7,9 +7,14 @@ const api = {
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
-  openPdfReader: (pdfUrl: string, title?: string) => ipcRenderer.send('open-pdf-reader', pdfUrl, title),
-  openNoteEditor: (notebookId: string, noteId?: string) => ipcRenderer.send('open-note-editor', { notebookId, noteId }),
-  openDownloadWindow: (url?: string, name?: string) => ipcRenderer.send('open-download-window', url, name),
+  openPdfReader: (pdfUrl: string, title?: string) =>
+    ipcRenderer.send('open-pdf-reader', pdfUrl, title),
+  openNoteEditor: (notebookId: string, noteId?: string) =>
+    ipcRenderer.send('open-note-editor', { notebookId, noteId }),
+  updateMaxInstances: (type: string, count: number) =>
+    ipcRenderer.invoke('update-max-instances', type, count),
+  openDownloadWindow: (url?: string, name?: string) =>
+    ipcRenderer.send('open-download-window', url, name),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
   getPendingDownloadName: () => ipcRenderer.invoke('get-pending-download-name'),
   getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),
@@ -23,7 +28,14 @@ const api = {
   onDownloadStarted: (callback: (data: { name: string; recordId: string }) => void) => {
     ipcRenderer.on('download-started', (_event, data) => callback(data))
   },
-  onDownloadProgress: (callback: (data: { recordId: string; progress: number; receivedBytes: number; totalBytes: number }) => void) => {
+  onDownloadProgress: (
+    callback: (data: {
+      recordId: string
+      progress: number
+      receivedBytes: number
+      totalBytes: number
+    }) => void
+  ) => {
     ipcRenderer.on('download-progress', (_event, data) => callback(data))
   },
   onDownloadComplete: (callback: (data: { recordId: string; filePath: string }) => void) => {

@@ -31,14 +31,7 @@
         @select="handleSelectNote"
         @create="handleNoteCreated"
         @refresh="handleRefresh"
-      >
-        <template #floating-menu>
-          <NoteFloatingMenu 
-            :current-notebook-id="notebookId"
-            @command="handleMenuCommand" 
-          />
-        </template>
-      </NoteSidebar>
+      />
       <div v-if="!currentNoteId" class="editor-placeholder">
         <ElIcon :size="48"><Document /></ElIcon>
         <span class="placeholder-text">请选择或新建笔记</span>
@@ -49,16 +42,22 @@
         v-model="noteContent"
         class="flex-1"
         @save="saveNote"
-      />
+        @menu-command="handleMenuCommand"
+      >
+        <template #floating-menu>
+          <NoteFloatingMenu :current-notebook-id="notebookId" @command="handleMenuCommand" />
+        </template>
+      </NuistMarkdownEditor>
     </div>
+    <EditorSettingsDialog v-model:visible="showSettingsDialog" />
     <div class="note-editor-footer">
       <div class="footer-left">
         <span class="save-status" :class="{ saved: isSaved }">{{ saveStatusText }}</span>
       </div>
       <div class="footer-right">
-        <span class="word-count" v-if="currentNoteId">字数：{{ wordCount }}</span>
-        <span class="divider" v-if="currentNoteId">|</span>
-        <span class="last-edited" v-if="currentNoteId">最后编辑：{{ lastEditedAt }}</span>
+        <span v-if="currentNoteId" class="word-count">字数：{{ wordCount }}</span>
+        <span v-if="currentNoteId" class="divider">|</span>
+        <span v-if="currentNoteId" class="last-edited">最后编辑：{{ lastEditedAt }}</span>
       </div>
     </div>
   </div>
@@ -71,18 +70,28 @@ import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vu
 import NuistMarkdownEditor from '@/components/core/editor/nuist-markdown-editor/index.vue'
 import NoteSidebar from './modules/note-sidebar.vue'
 import NoteFloatingMenu from './modules/note-floating-menu.vue'
+import EditorSettingsDialog from './modules/EditorSettingsDialog.vue'
 import { useDebounceFn } from '@vueuse/core'
-import { fetchGetNoteDetail, fetchUpdateNote, fetchGetNotebookDetail, fetchGetNoteList, fetchExportNote, fetchExportNotebook } from '@/api/note-manage'
+import {
+  fetchGetNoteDetail,
+  fetchUpdateNote,
+  fetchGetNotebookDetail,
+  fetchGetNoteList,
+  fetchExportNote,
+  fetchExportNotebook
+} from '@/api/note-manage'
 import { useNotebookHistoryStore } from '@/store/modules/notebookHistory'
+import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 
 defineOptions({ name: 'NoteEditor' })
 
 const route = useRoute()
+const router = useRouter()
 
-const notebookId = computed(() => route.query.notebookId as string || '')
-const initialNoteId = computed(() => route.query.noteId as string || '')
+const notebookId = computed(() => (route.query.notebookId as string) || '')
 
 const isMaximized = ref(false)
+const showSettingsDialog = ref(false)
 const notebookName = ref('')
 const currentNoteId = ref('')
 const currentNoteTitle = ref('')
@@ -92,6 +101,7 @@ const wordCount = ref(0)
 const lastEditedAt = ref('-')
 
 const historyStore = useNotebookHistoryStore()
+const windowSettings = useWindowSettingsStore()
 
 const headerTitle = computed(() => {
   if (!notebookName.value) return ''
@@ -157,9 +167,37 @@ const handleMenuCommand = (cmd: string) => {
     exportNotebook()
   } else if (cmd.startsWith('history:')) {
     const id = cmd.slice(8)
-    window.api?.openNoteEditor(id)
+    if (windowSettings.noteEditorMaxInstances === 1) {
+      router.replace({ query: { notebookId: id } })
+    } else {
+      window.api?.openNoteEditor(id)
+    }
+  } else if (cmd === 'help') {
+    ElMessage.info('快捷键功能开发中')
+  } else if (cmd === 'settings') {
+    showSettingsDialog.value = true
   }
 }
+
+watch(
+  notebookId,
+  () => {
+    currentNoteId.value = ''
+    currentNoteTitle.value = ''
+    noteContent.value = ''
+    isSaved.value = true
+    wordCount.value = 0
+    lastEditedAt.value = '-'
+    if (notebookId.value) {
+      loadNotebookInfo()
+      const noteId = route.query.noteId as string
+      if (noteId) {
+        loadNoteDetail(noteId)
+      }
+    }
+  },
+  { immediate: true }
+)
 
 const loadNotebookInfo = async () => {
   if (!notebookId.value) return
@@ -203,7 +241,7 @@ const handleRefresh = () => {
 
 const saveNote = async () => {
   if (!currentNoteId.value) return
-  
+
   isSaved.value = false
   try {
     await fetchUpdateNote(currentNoteId.value, {
@@ -228,13 +266,6 @@ watch(noteContent, () => {
   isSaved.value = false
   autoSave()
 })
-
-watch(notebookId, () => {
-  loadNotebookInfo()
-  if (notebookId.value && initialNoteId.value) {
-    loadNoteDetail(initialNoteId.value)
-  }
-}, { immediate: true })
 </script>
 
 <style scoped lang="scss">

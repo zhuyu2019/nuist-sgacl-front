@@ -2,11 +2,7 @@
   <div
     class="note-floating-menu bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 pointer-events-auto"
   >
-    <ElDropdown
-      trigger="click"
-      placement="bottom-start"
-      @command="handleCommand"
-    >
+    <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
       <NuistIconButton icon="ri:menu-line" />
       <template #dropdown>
         <ElDropdownMenu>
@@ -26,20 +22,22 @@
       </template>
     </ElDropdown>
 
-    <ElDropdown
-      trigger="click"
-      placement="bottom-start"
-      @command="handleCommand"
-    >
+    <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
       <NuistIconButton icon="ri:history-line" />
       <template #dropdown>
         <ElDropdownMenu>
           <template v-if="filteredRecords.length > 0">
-            <ElDropdownItem v-for="item in filteredRecords" :key="item.notebookId" :command="'history:' + item.notebookId">
+            <ElDropdownItem
+              v-for="item in filteredRecords"
+              :key="item.notebookId"
+              :command="'history:' + item.notebookId"
+            >
               <div class="flex items-center gap-2 max-w-56">
                 <NuistSvgIcon icon="ri:book-open-line" class="text-primary shrink-0" />
                 <span class="truncate text-xs">{{ item.name || '未命名笔记库' }}</span>
-                <span class="text-xs text-g-500 shrink-0 ml-auto">{{ formatTime(item.timestamp) }}</span>
+                <span class="text-xs text-g-500 shrink-0 ml-auto">{{
+                  formatTime(item.timestamp)
+                }}</span>
               </div>
             </ElDropdownItem>
           </template>

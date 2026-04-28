@@ -31,7 +31,12 @@ export const useDownloadRecordsStore = defineStore(
       }
     }
 
-    function updateProgress(id: string, progress: number, receivedBytes?: number, totalBytes?: number) {
+    function updateProgress(
+      id: string,
+      progress: number,
+      receivedBytes?: number,
+      totalBytes?: number
+    ) {
       const record = records.value.find((r) => r.id === id)
       if (record) {
         record.progress = progress

@@ -53,9 +53,12 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
 
 const RENDERER_URL = process.env['ELECTRON_RENDERER_URL']
 
-export function createBrowserWindow(type: WindowType, params?: Record<string, string>): BrowserWindow {
+export function createBrowserWindow(
+  type: WindowType,
+  params?: Record<string, string>
+): BrowserWindow {
   const config = windowConfigs[type]
-  
+
   const window = new BrowserWindow({
     width: config.width,
     height: config.height,

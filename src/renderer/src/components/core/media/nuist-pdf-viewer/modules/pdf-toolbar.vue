@@ -28,35 +28,29 @@
 
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
-        <div v-if="toolbarConfig.isShowZoomControls" class="flex items-center space-x-2">
-          <el-tooltip content="缩小" placement="bottom" effect="light" :show-after="500">
-            <NuistIconButton
-              icon="ri:zoom-out-line"
-              :class="{ 'opacity-50 cursor-not-allowed': currentScale <= 0.5 }"
-              :disabled="currentScale <= 0.5"
-              @click="zoomOut"
-            >
-            </NuistIconButton>
-          </el-tooltip>
-          <el-input-number
+        <div v-if="toolbarConfig.isShowZoomControls" class="flex items-center gap-2">
+          <ElSlider
             v-model="scaleValue"
             :min="0.5"
             :max="3"
-            :step="0.1"
-            :precision="1"
-            size="small"
-            class="w-24"
+            :step="0.05"
+            class="zoom-slider"
+            @update:modelValue="onDragZoom"
             @change="onScaleChange"
           />
-          <el-tooltip content="放大" placement="bottom" effect="light" :show-after="500">
-            <NuistIconButton
-              icon="ri:zoom-in-line"
-              :class="{ 'opacity-50 cursor-not-allowed': currentScale >= 3 }"
-              :disabled="currentScale >= 3"
-              @click="zoomIn"
-            >
-            </NuistIconButton>
-          </el-tooltip>
+          <ElSelect
+            v-model="scaleValue"
+            size="small"
+            style="width: 86px; text-align: center"
+            @change="onScaleChange"
+          >
+            <ElOption
+              v-for="opt in displayOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </ElSelect>
         </div>
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
@@ -74,7 +68,13 @@
           <span v-if="totalPages > 0" class="page-total">/ {{ totalPages }}</span>
         </div>
 
-        <el-tooltip v-if="toolbarConfig.isShowZoomControls" content="重置缩放" placement="bottom" effect="light" :show-after="500">
+        <el-tooltip
+          v-if="toolbarConfig.isShowZoomControls"
+          content="重置缩放"
+          placement="bottom"
+          effect="light"
+          :show-after="500"
+        >
           <NuistIconButton icon="ri:refresh-line" @click="resetScale"></NuistIconButton>
         </el-tooltip>
       </div>
@@ -87,7 +87,6 @@ import { ToolbarConfig } from '../types'
 import { usePdfViewer } from '../composables/usePdfViewer'
 import { usePdfControls } from '../composables/usePdfControls'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
-import { onMounted, onUnmounted } from 'vue'
 
 interface Props {
   toolbarConfig: ToolbarConfig
@@ -104,8 +103,27 @@ const {
   setJumpToPage
 } = usePdfViewer()
 
-const { handleScaleChange, jumpToPage, zoomIn, zoomOut, resetScale, setPanMode, setSelectMode } =
+const { handleScaleChange, quickScaleUpdate, jumpToPage, resetScale, setPanMode, setSelectMode } =
   usePdfControls()
+
+const zoomOptions = [
+  { label: '50%', value: 0.5 },
+  { label: '75%', value: 0.75 },
+  { label: '100%', value: 1 },
+  { label: '125%', value: 1.25 },
+  { label: '150%', value: 1.5 },
+  { label: '200%', value: 2 },
+  { label: '300%', value: 3 }
+]
+
+const displayOptions = computed(() => {
+  const exists = zoomOptions.some((o) => o.value === currentScale.value)
+  if (exists) return zoomOptions
+  return [
+    ...zoomOptions,
+    { label: `${Math.round(currentScale.value * 100)}%`, value: currentScale.value }
+  ]
+})
 
 const scaleValue = computed({
   get: () => currentScale.value,
@@ -121,6 +139,10 @@ const jumpToPageValue = computed({
     }
   }
 })
+
+const onDragZoom = () => {
+  quickScaleUpdate()
+}
 
 const onScaleChange = () => {
   handleScaleChange()
@@ -139,41 +161,6 @@ const emit = defineEmits<{
 const toggleSidebarPanel = () => {
   emit('toggleSidebarPanel')
 }
-
-const handleKeyDown = (e: KeyboardEvent) => {
-  const target = e.target as HTMLElement
-  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
-    return
-  }
-
-  if (e.key === 'Tab') {
-    e.preventDefault()
-    if (e.shiftKey) {
-      if (cursorMode.value === 'select') {
-        setPanMode()
-      } else {
-        setSelectMode()
-      }
-    } else {
-      if (cursorMode.value === 'pan') {
-        setSelectMode()
-      } else {
-        setPanMode()
-      }
-    }
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur()
-    }
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('keydown', handleKeyDown)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleKeyDown)
-})
 </script>
 
 <style scoped lang="scss">
@@ -235,5 +222,23 @@ onUnmounted(() => {
   align-items: center;
   margin-left: 4px;
   white-space: nowrap;
+}
+
+.zoom-slider {
+  width: 100px;
+  margin: 0 4px;
+
+  :deep(.el-slider__runway) {
+    height: 4px;
+  }
+
+  :deep(.el-slider__bar) {
+    height: 4px;
+  }
+
+  :deep(.el-slider__button) {
+    width: 14px;
+    height: 14px;
+  }
 }
 </style>

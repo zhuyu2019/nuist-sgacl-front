@@ -5,6 +5,11 @@ import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import { windowManager } from './window-manager'
 
+const maxInstances: Record<string, number> = {
+  pdfReader: 0,
+  noteEditor: 0
+}
+
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
 let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
@@ -28,7 +33,10 @@ function registerDownloadIpc(): void {
 
   ipcMain.on('start-download', (_event, { url, name, recordId }) => {
     ensureDir(defaultDownloadPath)
-    name = name.replace(/[<>:"/\\|?*\s]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+    name = name
+      .replace(/[<>:"/\\|?*\s]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
     const filePath = join(defaultDownloadPath, name)
     windowManager.broadcast('download-started', { name, recordId })
 
@@ -41,7 +49,9 @@ function registerDownloadIpc(): void {
       request.on('response', (response) => {
         if (response.statusCode !== 200) {
           let body = ''
-          response.on('data', (chunk: Buffer) => { body += chunk.toString() })
+          response.on('data', (chunk: Buffer) => {
+            body += chunk.toString()
+          })
           response.on('end', () => {
             windowManager.broadcast('download-error', {
               recordId,
@@ -193,6 +203,18 @@ function registerDownloadIpc(): void {
   })
 }
 
+function enforceMaxInstances(type: string): void {
+  const max = maxInstances[type]
+  if (max <= 0) return
+  const existing = windowManager.getByType(type as any)
+  if (existing.length >= max) {
+    const oldest = windowManager.getOldestByType(type as any)
+    if (oldest) {
+      oldest.destroy()
+    }
+  }
+}
+
 function registerWindowIpc(): void {
   ipcMain.on('login-success', () => {
     windowManager.create('main')
@@ -223,17 +245,29 @@ function registerWindowIpc(): void {
     win?.close()
   })
 
+  ipcMain.handle('update-max-instances', (_, type: string, count: number) => {
+    if (type === 'pdfReader' || type === 'noteEditor') {
+      maxInstances[type] = count
+    }
+    return true
+  })
+
   ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string) => {
+    enforceMaxInstances('pdfReader')
     const params: Record<string, string> = { url: pdfUrl }
     if (title) params.title = title
     windowManager.create('pdfReader', params)
   })
 
-  ipcMain.on('open-note-editor', (_, { notebookId, noteId }: { notebookId: string; noteId?: string }) => {
-    const params: Record<string, string> = { notebookId }
-    if (noteId) params.noteId = noteId
-    windowManager.create('noteEditor', params)
-  })
+  ipcMain.on(
+    'open-note-editor',
+    (_, { notebookId, noteId }: { notebookId: string; noteId?: string }) => {
+      enforceMaxInstances('noteEditor')
+      const params: Record<string, string> = { notebookId }
+      if (noteId) params.noteId = noteId
+      windowManager.create('noteEditor', params)
+    }
+  )
 
   ipcMain.on('open-download-window', (_event, url?: string, name?: string) => {
     pendingDownloadUrl = url || null

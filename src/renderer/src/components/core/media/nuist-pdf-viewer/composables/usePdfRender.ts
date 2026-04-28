@@ -8,7 +8,8 @@ export function usePdfRender() {
     pdfDocument,
     isEnableTextSelection,
     renderedPages,
-    setIsInitialLoading
+    setIsInitialLoading,
+    updateTextSelectionState
   } = usePdfViewer()
 
   const DEFAULT_PAGE_WIDTH = 810
@@ -36,6 +37,8 @@ export function usePdfRender() {
       renderPromises.push(renderPage(pageNumber, pdfContainer.value))
     }
     await Promise.all(renderPromises)
+
+    updateTextSelectionState()
   }
 
   const loadPdfFromData = async (data: ArrayBuffer) => {
@@ -55,6 +58,8 @@ export function usePdfRender() {
       renderPromises.push(renderPage(pageNumber, pdfContainer.value))
     }
     await Promise.all(renderPromises)
+
+    updateTextSelectionState()
   }
 
   const createPageContainer = async (pageNumber: number, pdfContainer: HTMLElement) => {
@@ -112,11 +117,16 @@ export function usePdfRender() {
 
     const viewport = page.getViewport({ scale: currentScale.value })
 
-    canvas.width = viewport.width
-    canvas.height = viewport.height
+    const w = Math.round(viewport.width)
+    const h = Math.round(viewport.height)
 
-    canvas.style.width = `${viewport.width}px`
-    canvas.style.height = `${viewport.height}px`
+    canvas.width = w
+    canvas.height = h
+    canvas.style.width = `${w}px`
+    canvas.style.height = `${h}px`
+
+    viewport.width = w
+    viewport.height = h
 
     await page.render({
       canvasContext: context,
@@ -141,8 +151,8 @@ export function usePdfRender() {
     const textLayerDiv = textLayerBuilder.div
 
     const viewport = page.getViewport({ scale: currentScale.value })
-    textLayerDiv.style.width = `${viewport.width}px`
-    textLayerDiv.style.height = `${viewport.height}px`
+    textLayerDiv.style.width = `${Math.round(viewport.width)}px`
+    textLayerDiv.style.height = `${Math.round(viewport.height)}px`
     textLayerDiv.style.position = 'absolute'
     textLayerDiv.style.top = '0'
     textLayerDiv.style.left = '0'
@@ -185,8 +195,10 @@ export function usePdfRender() {
 
       pdfDocument.value.getPage(pageNumber).then((page) => {
         const viewport = page.getViewport({ scale: currentScale.value })
-        canvas.style.width = `${viewport.width}px`
-        canvas.style.height = `${viewport.height}px`
+        const w = Math.round(viewport.width)
+        const h = Math.round(viewport.height)
+        canvas.style.width = `${w}px`
+        canvas.style.height = `${h}px`
       })
     })
   }
@@ -207,6 +219,7 @@ export function usePdfRender() {
     }
 
     await Promise.all(updatePromises)
+    updateTextSelectionState()
   }
 
   const updatePageScale = async (container: HTMLElement, pageNumber: number) => {
@@ -250,8 +263,8 @@ export function usePdfRender() {
     }
 
     const viewport = page.getViewport({ scale: currentScale.value })
-    textLayerDiv.style.width = `${viewport.width}px`
-    textLayerDiv.style.height = `${viewport.height}px`
+    textLayerDiv.style.width = `${Math.round(viewport.width)}px`
+    textLayerDiv.style.height = `${Math.round(viewport.height)}px`
 
     await textLayerBuilder.render({
       viewport: viewport,

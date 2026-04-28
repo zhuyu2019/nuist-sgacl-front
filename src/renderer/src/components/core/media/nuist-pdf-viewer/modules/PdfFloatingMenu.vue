@@ -24,12 +24,6 @@
               <span>下载</span>
             </div>
           </ElDropdownItem>
-          <ElDropdownItem command="help">
-            <div class="flex items-center gap-2">
-              <NuistSvgIcon icon="ri:question-line" />
-              <span>帮助</span>
-            </div>
-          </ElDropdownItem>
         </ElDropdownMenu>
       </template>
     </ElDropdown>
@@ -44,7 +38,11 @@
       <template #dropdown>
         <ElDropdownMenu>
           <template v-if="records.length > 0">
-            <ElDropdownItem v-for="item in records" :key="item.url" :command="'history:' + item.url">
+            <ElDropdownItem
+              v-for="item in records"
+              :key="item.url"
+              :command="'history:' + item.url"
+            >
               <div class="flex items-center gap-2 max-w-56">
                 <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
                 <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>

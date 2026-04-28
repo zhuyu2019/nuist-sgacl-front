@@ -32,7 +32,10 @@ export function fetchCreateNotebook(params: Api.NoteManage.NotebookCreateParams)
 /**
  * 编辑笔记库
  */
-export function fetchUpdateNotebook(notebookId: string, params: Api.NoteManage.NotebookUpdateParams) {
+export function fetchUpdateNotebook(
+  notebookId: string,
+  params: Api.NoteManage.NotebookUpdateParams
+) {
   return request.put({
     url: `/api/notebook/${notebookId}`,
     params
