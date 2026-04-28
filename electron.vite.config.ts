@@ -148,6 +148,10 @@ export default defineConfig(({ mode }) => {
           '/api': {
             target: VITE_API_PROXY_URL,
             changeOrigin: true
+          },
+          '/files': {
+            target: VITE_API_PROXY_URL,
+            changeOrigin: true
           }
         }
       },

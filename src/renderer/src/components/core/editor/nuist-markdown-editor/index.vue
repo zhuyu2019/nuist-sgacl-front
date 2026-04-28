@@ -46,9 +46,16 @@
         :class="{ dragging: isDragging }"
       ></div>
       <div class="preview-area" ref="previewAreaRef" @scroll="handlePreviewScroll">
-        <PreviewArea ref="previewRef" :content="content" />
+        <PreviewArea ref="previewRef" :content="content" :is-read-mode="isReadMode" @edit-image="handleEditImage" />
       </div>
     </div>
+
+    <ImageUploadDialog
+      v-model:visible="imageDialogVisible"
+      :edit-image="editImageInfo"
+      @insert="handleInsertImage"
+      @update="handleUpdateImage"
+    />
   </div>
 </template>
 
@@ -57,6 +64,7 @@ import EditorArea from './modules/editor-area.vue'
 import EditorToolbar from './modules/editor-toolbar.vue'
 import PreviewArea from './modules/preview-area.vue'
 import EditorFloatingBar from './modules/editor-floating-bar.vue'
+import ImageUploadDialog from './modules/image-upload-dialog.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
@@ -83,6 +91,15 @@ const editorRef = ref<InstanceType<typeof EditorArea>>()
 const isScrolling = ref(false)
 const editorWidth = ref(50)
 const isDragging = ref(false)
+const imageDialogVisible = ref(false)
+const editImageInfo = ref<{
+  url: string
+  alt: string
+  width?: number
+  widthUnit?: 'px' | '%'
+  align?: 'left' | 'center' | 'right'
+  rawText: string
+} | null>(null)
 
 const content = computed({
   get: () => props.modelValue,
@@ -90,6 +107,12 @@ const content = computed({
 })
 
 const isReadMode = ref(false)
+
+watch(imageDialogVisible, (val) => {
+  if (!val) {
+    editImageInfo.value = null
+  }
+})
 
 const toggleMode = () => {
   isReadMode.value = !isReadMode.value
@@ -142,17 +165,71 @@ const handlePreviewScroll = () => {
 }
 
 const handleToolbarCommand = (command: string) => {
-  console.log('Toolbar command:', command)
+  if (!editorRef.value) return
+
+  switch (command) {
+    case 'bold':
+      editorRef.value.insertText('****')
+      break
+    case 'italic':
+      editorRef.value.insertText('**')
+      break
+    case 'strikethrough':
+      editorRef.value.insertText('~~~~')
+      break
+    case 'heading1':
+    case 'heading2':
+    case 'heading3':
+    case 'heading4':
+    case 'heading5':
+    case 'heading6':
+      const level = command.replace('heading', '')
+      editorRef.value.insertText(`${'#'.repeat(Number(level))} `)
+      break
+    case 'ul':
+      editorRef.value.insertText('- ')
+      break
+    case 'ol':
+      editorRef.value.insertText('1. ')
+      break
+    case 'quote':
+      editorRef.value.insertText('> ')
+      break
+    case 'code':
+      editorRef.value.insertText('```\n\n```')
+      break
+    case 'link':
+      editorRef.value.insertText('[](url)')
+      break
+    case 'image':
+      imageDialogVisible.value = true
+      break
+    case 'table':
+      editorRef.value.insertText('| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |')
+      break
+  }
 }
 
-const exportMarkdown = () => {
-  const blob = new Blob([props.modelValue], { type: 'text/markdown' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `note_${Date.now()}.md`
-  a.click()
-  URL.revokeObjectURL(url)
+const handleInsertImage = (html: string) => {
+  editorRef.value?.insertText(html)
+}
+
+const handleEditImage = (info: {
+  url: string
+  alt: string
+  width?: number
+  widthUnit?: 'px' | '%'
+  align?: 'left' | 'center' | 'right'
+  rawText: string
+}) => {
+  editImageInfo.value = info
+  imageDialogVisible.value = true
+}
+
+const handleUpdateImage = (rawText: string, newHtml: string) => {
+  const newContent = content.value.replace(rawText, newHtml)
+  emit('update:modelValue', newContent)
+  editImageInfo.value = null
 }
 
 const focus = () => {
@@ -203,7 +280,7 @@ onMounted(() => {
   })
 })
 
-defineExpose({ focus, exportMarkdown })
+defineExpose({ focus })
 </script>
 
 <style scoped lang="scss">

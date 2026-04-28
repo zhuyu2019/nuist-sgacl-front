@@ -179,26 +179,6 @@ const handleMenuCommand = (cmd: string) => {
   }
 }
 
-watch(
-  notebookId,
-  () => {
-    currentNoteId.value = ''
-    currentNoteTitle.value = ''
-    noteContent.value = ''
-    isSaved.value = true
-    wordCount.value = 0
-    lastEditedAt.value = '-'
-    if (notebookId.value) {
-      loadNotebookInfo()
-      const noteId = route.query.noteId as string
-      if (noteId) {
-        loadNoteDetail(noteId)
-      }
-    }
-  },
-  { immediate: true }
-)
-
 const loadNotebookInfo = async () => {
   if (!notebookId.value) return
   try {
@@ -223,6 +203,26 @@ const loadNoteDetail = async (noteId: string) => {
     console.error('加载笔记详情失败:', error)
   }
 }
+
+watch(
+  notebookId,
+  () => {
+    currentNoteId.value = ''
+    currentNoteTitle.value = ''
+    noteContent.value = ''
+    isSaved.value = true
+    wordCount.value = 0
+    lastEditedAt.value = '-'
+    if (notebookId.value) {
+      loadNotebookInfo()
+      const noteId = route.query.noteId as string
+      if (noteId) {
+        loadNoteDetail(noteId)
+      }
+    }
+  },
+  { immediate: true }
+)
 
 const handleSelectNote = (noteId: string) => {
   if (noteId === currentNoteId.value) return
