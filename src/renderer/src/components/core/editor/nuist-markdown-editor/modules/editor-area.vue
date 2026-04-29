@@ -392,6 +392,25 @@ defineExpose({ focus, setScrollRatio, insertText, insertImage })
     background: transparent !important;
   }
 
+  /* Monaco scrollbar */
+  :deep(.monaco-editor .scrollbar > .slider) {
+    width: 6px !important;
+    border-radius: 3px !important;
+  }
+
+  :deep(.monaco-editor .scrollbar.vertical) {
+    width: 8px !important;
+  }
+
+  :deep(.monaco-editor .scrollbar.horizontal) {
+    height: 8px !important;
+  }
+
+  :deep(.monaco-editor .scrollbar > .slider:hover) {
+    width: 6px !important;
+    border-radius: 3px !important;
+  }
+
   &.drag-over {
     &::after {
       content: '释放以上传图片';

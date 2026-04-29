@@ -337,7 +337,7 @@ $font-color: #24292e;
 
 .markdown-body ol,
 .markdown-body ul {
-  padding-left: 0;
+  padding-left: 2em;
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -771,7 +771,6 @@ $font-color: #24292e;
   line-height: 28px;
   font-size: 14px;
   word-wrap: break-all;
-  list-style: disc;
   margin-left: 10px;
 }
 

@@ -98,6 +98,7 @@ const editImageInfo = ref<{
   width?: number
   widthUnit?: 'px' | '%'
   align?: 'left' | 'center' | 'right'
+  border?: boolean
   rawText: string
 } | null>(null)
 
@@ -198,6 +199,15 @@ const handleToolbarCommand = (command: string) => {
     case 'code':
       editorRef.value.insertText('```\n\n```')
       break
+    case 'code-plain':
+      editorRef.value.insertText('```\n\n```')
+      break
+    default:
+      if (command.startsWith('code-')) {
+        const lang = command.replace('code-', '')
+        editorRef.value.insertText('```' + lang + '\n\n```')
+      }
+      break
     case 'link':
       editorRef.value.insertText('[](url)')
       break
@@ -220,6 +230,7 @@ const handleEditImage = (info: {
   width?: number
   widthUnit?: 'px' | '%'
   align?: 'left' | 'center' | 'right'
+  border?: boolean
   rawText: string
 }) => {
   editImageInfo.value = info

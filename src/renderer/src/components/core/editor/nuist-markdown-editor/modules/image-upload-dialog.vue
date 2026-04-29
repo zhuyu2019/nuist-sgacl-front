@@ -91,6 +91,9 @@
               </ElRadioButton>
             </ElRadioGroup>
           </ElFormItem>
+          <ElFormItem label="边框">
+            <ElSwitch v-model="imageBorder" />
+          </ElFormItem>
         </ElForm>
       </div>
     </div>
@@ -115,6 +118,7 @@ interface EditImageInfo {
   width?: number
   widthUnit?: 'px' | '%'
   align?: 'left' | 'center' | 'right'
+  border?: boolean
   rawText: string
 }
 
@@ -151,6 +155,7 @@ const imageAlt = ref('')
 const imageWidth = ref<number | undefined>(undefined)
 const widthUnit = ref<'px' | '%'>('px')
 const imageAlign = ref<'left' | 'center' | 'right'>('left')
+const imageBorder = ref(false)
 
 const isEditMode = computed(() => !!props.editImage)
 
@@ -179,6 +184,7 @@ watch(() => props.editImage, (info) => {
     imageWidth.value = info.width
     widthUnit.value = info.widthUnit || 'px'
     imageAlign.value = info.align || 'left'
+    imageBorder.value = info.border ?? false
     activeTab.value = 'url'
     previewUrl.value = info.url
   }
@@ -232,7 +238,7 @@ const generateImageHtml = (url: string, alt: string): string => {
   const width = imageWidth.value ? `${imageWidth.value}${widthUnit.value}` : ''
   const align = imageAlign.value
 
-  if (!width && align === 'left') {
+  if (!width && align === 'left' && !imageBorder.value) {
     return `![${alt}](${url})`
   }
 
@@ -240,10 +246,15 @@ const generateImageHtml = (url: string, alt: string): string => {
   if (width) {
     style += `width:${width};`
   }
+  if (imageBorder.value) {
+    style += 'border:1px solid #e5e7eb;border-radius:8px;'
+  }
   if (align === 'center') {
-    style += 'display:block;margin:0 auto;'
+    style += 'display:block;margin:0 auto 12px;'
   } else if (align === 'right') {
-    style += 'display:block;margin-left:auto;'
+    style += 'display:block;margin-left:auto;margin-bottom:12px;'
+  } else {
+    style += 'margin-bottom:12px;'
   }
 
   return `<img src="${url}" alt="${alt}" style="${style}">`
@@ -287,6 +298,7 @@ const resetState = () => {
   imageWidth.value = undefined
   widthUnit.value = 'px'
   imageAlign.value = 'left'
+  imageBorder.value = false
   activeTab.value = 'upload'
   if (fileInputRef.value) {
     fileInputRef.value.value = ''

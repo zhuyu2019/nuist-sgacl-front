@@ -41,7 +41,27 @@
       <ElDivider direction="vertical" />
 
       <ElTooltip content="代码块" placement="bottom" :show-after="500">
-        <NuistIconButton icon="ri:code-line" @click="handleCommand('code')" />
+        <ElDropdown trigger="click" @command="handleCommand">
+          <NuistIconButton icon="ri:code-line" />
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem command="code-javascript">JavaScript</ElDropdownItem>
+              <ElDropdownItem command="code-typescript">TypeScript</ElDropdownItem>
+              <ElDropdownItem command="code-python">Python</ElDropdownItem>
+              <ElDropdownItem command="code-java">Java</ElDropdownItem>
+              <ElDropdownItem command="code-go">Go</ElDropdownItem>
+              <ElDropdownItem command="code-rust">Rust</ElDropdownItem>
+              <ElDropdownItem command="code-cpp">C++</ElDropdownItem>
+              <ElDropdownItem command="code-html">HTML</ElDropdownItem>
+              <ElDropdownItem command="code-css">CSS</ElDropdownItem>
+              <ElDropdownItem command="code-sql">SQL</ElDropdownItem>
+              <ElDropdownItem command="code-shell">Shell</ElDropdownItem>
+              <ElDropdownItem command="code-json">JSON</ElDropdownItem>
+              <ElDropdownItem command="code-yaml">YAML</ElDropdownItem>
+              <ElDropdownItem command="code-plain">纯文本</ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
       </ElTooltip>
       <ElTooltip content="链接" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:link" @click="handleCommand('link')" />
@@ -81,6 +101,8 @@ const handleCommand = (command: string) => {
     align-items: center;
     gap: 2px;
     pointer-events: auto;
+    width: fit-content;
+    border-radius: 10px;
   }
 }
 

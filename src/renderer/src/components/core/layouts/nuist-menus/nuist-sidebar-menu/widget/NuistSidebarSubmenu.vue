@@ -136,54 +136,46 @@ const isNavigableRoute = (item: AppRouteRecord): boolean => {
 /**
  * 递归过滤菜单路由，移除隐藏的菜单项
  * 但如果父菜单本身就是可访问页面，则即使子菜单都被隐藏也应该保留
+ * 优化：只递归一次，同时完成过滤和子节点处理
  * @param items 菜单项数组
- * @returns 过滤后的菜单项数组
+ * @returns 过滤后的菜单项数组（children 已处理）
  */
 const filterRoutes = (items: AppRouteRecord[]): AppRouteRecord[] => {
-  return items
-    .filter((item) => {
-      // 如果当前项被隐藏，直接过滤掉
-      if (item.meta.isHide) {
-        return false
-      }
+  const result: AppRouteRecord[] = []
 
-      // 如果有子菜单，递归过滤子菜单
-      if (item.children && item.children.length > 0) {
-        const filteredChildren = filterRoutes(item.children)
-        // 目录菜单要求有可见子菜单；页面菜单则允许仅保留自身
-        return filteredChildren.length > 0 || isNavigableRoute(item)
-      }
+  for (const item of items) {
+    // 如果当前项被隐藏，直接跳过
+    if (item.meta.isHide) {
+      continue
+    }
 
+    // 如果有子菜单，先递归过滤子菜单
+    if (item.children && item.children.length > 0) {
+      const filteredChildren = filterRoutes(item.children)
+      // 目录菜单要求有可见子菜单；页面菜单则允许仅保留自身
+      if (filteredChildren.length > 0 || isNavigableRoute(item)) {
+        result.push({
+          ...item,
+          children: filteredChildren
+        })
+      }
+    } else if (isNavigableRoute(item)) {
       // 叶子节点且未被隐藏，保留
-      return isNavigableRoute(item)
-    })
-    .map((item) => ({
-      ...item,
-      children: item.children ? filterRoutes(item.children) : undefined
-    }))
+      result.push(item)
+    }
+  }
+
+  return result
 }
 
 /**
  * 判断菜单项是否包含可见的子菜单
+ * 直接检查 children 是否存在且有内容（因为 filteredMenuItems 已经处理过了）
  * @param item 菜单项数据
  * @returns 是否包含可见的子菜单
  */
 const hasChildren = (item: AppRouteRecord): boolean => {
-  if (!item.children || item.children.length === 0) {
-    return false
-  }
-  // 递归检查是否有可见的子菜单
-  const filteredChildren = filterRoutes(item.children)
-  return filteredChildren.length > 0
-}
-
-/**
- * 判断是否为外部链接
- * @param item 菜单项数据
- * @returns 是否为外部链接
- */
-const isExternalLink = (item: AppRouteRecord): boolean => {
-  return !!(item.meta.link && !item.meta.isIframe)
+  return !!(item.children && item.children.length > 0)
 }
 
 /**

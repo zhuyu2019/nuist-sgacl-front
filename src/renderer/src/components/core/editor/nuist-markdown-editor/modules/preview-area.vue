@@ -26,6 +26,7 @@ interface ImageInfo {
   width?: number
   widthUnit?: 'px' | '%'
   align?: 'left' | 'center' | 'right'
+  border?: boolean
   rawText: string
 }
 
@@ -62,14 +63,29 @@ const md = new MarkdownIt({
   linkify: true,
   typographer: true,
   highlight: (str, lang) => {
+    let codeHtml: string
     if (lang && hljs.getLanguage(lang)) {
       try {
-        return `<pre class="hljs"><code>${hljs.highlight(str, { language: lang, ignoreIllegals: true }).value}</code></pre>`
+        codeHtml = hljs.highlight(str, { language: lang, ignoreIllegals: true }).value
       } catch {
-        // ignore
+        codeHtml = md.utils.escapeHtml(str)
       }
+    } else {
+      codeHtml = md.utils.escapeHtml(str)
     }
-    return `<pre class="hljs"><code>${md.utils.escapeHtml(str)}</code></pre>`
+
+    const langLabel = lang ? md.utils.escapeHtml(lang) : ''
+    const encodedCode = encodeURIComponent(str)
+
+    return (
+      '<div class="code-block-wrapper">' +
+      '<div class="code-block-header">' +
+      (langLabel ? '<span class="lang-label">' + langLabel + '</span>' : '') +
+      '<button class="copy-btn" data-code="' + encodedCode + '">复制</button>' +
+      '</div>' +
+      '<pre class="hljs"><code>' + codeHtml + '</code></pre>' +
+      '</div>'
+    )
   }
 }).use(markdownItKatex, { throwOnError: false })
 
@@ -78,14 +94,16 @@ const renderedContent = computed(() => {
   return md.render(props.content)
 })
 
-const parseStyle = (style: string): { width?: number; widthUnit?: 'px' | '%'; align?: 'left' | 'center' | 'right' } => {
-  const result: { width?: number; widthUnit?: 'px' | '%'; align?: 'left' | 'center' | 'right' } = {}
+const parseStyle = (style: string): { width?: number; widthUnit?: 'px' | '%'; align?: 'left' | 'center' | 'right'; border?: boolean } => {
+  const result: { width?: number; widthUnit?: 'px' | '%'; align?: 'left' | 'center' | 'right'; border?: boolean } = {}
 
   const widthMatch = style.match(/width:\s*(\d+)(px|%)/i)
   if (widthMatch) {
     result.width = parseInt(widthMatch[1])
     result.widthUnit = widthMatch[2] as 'px' | '%'
   }
+
+  result.border = /border\s*:/.test(style)
 
   if (style.includes('margin: 0 auto') || style.includes('margin:0 auto')) {
     result.align = 'center'
@@ -118,13 +136,23 @@ const escapeRegex = (str: string) => {
 
 const handleClick = (e: MouseEvent) => {
   const target = e.target as HTMLElement
-  if (target.tagName !== 'IMG') return
 
+  if (target.tagName === 'IMG') {
+    handleImageClick(target as HTMLImageElement, e)
+    return
+  }
+
+  if (target.classList.contains('copy-btn')) {
+    handleCopyClick(target as HTMLElement)
+    return
+  }
+}
+
+const handleImageClick = (img: HTMLImageElement, e: MouseEvent) => {
   e.preventDefault()
 
   if (props.isReadMode) return
 
-  const img = target as HTMLImageElement
   const src = img.getAttribute('src') || ''
   const alt = img.getAttribute('alt') || ''
   const style = img.getAttribute('style') || ''
@@ -140,7 +168,26 @@ const handleClick = (e: MouseEvent) => {
     width: parsedStyle.width,
     widthUnit: parsedStyle.widthUnit || 'px',
     align: parsedStyle.align || 'left',
+    border: parsedStyle.border,
     rawText
+  })
+}
+
+const handleCopyClick = (btn: HTMLElement) => {
+  const encodedCode = btn.getAttribute('data-code') || ''
+  const code = decodeURIComponent(encodedCode)
+  if (!code) return
+
+  navigator.clipboard.writeText(code).then(() => {
+    const originalText = btn.textContent
+    btn.textContent = '已复制'
+    btn.classList.add('copied')
+    setTimeout(() => {
+      btn.textContent = originalText
+      btn.classList.remove('copied')
+    }, 1500)
+  }).catch(() => {
+    // fallback
   })
 }
 
@@ -221,7 +268,6 @@ const handleMouseOut = (e: MouseEvent) => {
 
   :deep(.img-wrapper) {
     position: relative;
-    display: inline-block;
   }
 
   :deep(.img-preview-btn) {
@@ -250,8 +296,10 @@ const handleMouseOut = (e: MouseEvent) => {
   }
 
   :deep(img) {
+    display: block;
     border-radius: 8px;
     max-width: 100%;
+    margin-bottom: 12px !important;
     transition: box-shadow 0.2s;
   }
 
@@ -260,9 +308,103 @@ const handleMouseOut = (e: MouseEvent) => {
     overflow-y: hidden;
   }
 
-  :deep(ol),
-  :deep(ul) {
+  :deep(ol) {
+    list-style-type: decimal;
     list-style-position: outside;
+    padding-left: 2em;
+  }
+
+  :deep(ul) {
+    list-style-type: disc;
+    list-style-position: outside;
+    padding-left: 2em;
+  }
+
+  :deep(.code-block-wrapper) {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e1e4e8;
+  }
+
+  :deep(.code-block-header) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 16px;
+    background: var(--nuist-gray-100);
+    color: var(--nuist-gray-600);
+    font-size: 12px;
+    border-bottom: 1px solid var(--nuist-gray-200);
+  }
+
+  :deep(.lang-label) {
+    color: var(--nuist-gray-500);
+    font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+    font-size: 12px;
+    text-transform: lowercase;
+  }
+
+  :deep(.copy-btn) {
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--nuist-gray-500);
+    background: transparent;
+    border: 1px solid var(--nuist-gray-300);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    line-height: 20px;
+    opacity: 0;
+
+    &:hover {
+      color: var(--nuist-gray-700);
+      border-color: var(--nuist-gray-400);
+      background: var(--nuist-gray-50);
+    }
+
+    &.copied {
+      color: var(--el-color-success);
+      border-color: var(--el-color-success);
+      opacity: 1;
+    }
+  }
+
+  :deep(.code-block-wrapper:hover .copy-btn) {
+    opacity: 1;
+  }
+
+  :deep(pre) {
+    margin: 0 !important;
+    border-radius: 0 0 8px 8px !important;
+    overflow-x: auto;
+    padding: 0;
+    white-space: pre;
+  }
+
+  :deep(.hljs) {
+    background: #ffffff;
+    padding: 16px;
+    overflow: visible !important;
+    display: block;
+  }
+
+  :deep(pre.hljs code),
+  :deep(pre code) {
+    background: transparent !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    font-size: 13px;
+    line-height: 1.6;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  }
+
+  :deep(code):not(pre code) {
+    background: var(--nuist-gray-100);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.875em;
+    color: var(--el-color-error);
   }
 }
 
@@ -314,5 +456,110 @@ const handleMouseOut = (e: MouseEvent) => {
   --color-accent-emphasis: #1f6feb;
   --color-attention-subtle: rgba(187, 128, 9, 0.15);
   --color-danger-fg: #f85149;
+}
+
+:global(.dark) .markdown-body {
+  :deep(.code-block-wrapper) {
+    border-color: #30363d;
+  }
+
+  :deep(.code-block-header) {
+    background: #161b22;
+    color: #8b949e;
+    border-color: #30363d;
+  }
+
+  :deep(.lang-label) {
+    color: #8b949e;
+  }
+
+  :deep(.copy-btn) {
+    color: #8b949e;
+    border-color: rgba(255, 255, 255, 0.1);
+
+    &:hover {
+      color: #e6edf3;
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    &.copied {
+      color: #7ee787;
+      border-color: #7ee787;
+    }
+  }
+
+  :deep(.code-block-header) {
+    background: #161b22;
+    color: #8b949e;
+  }
+
+  :deep(.lang-label) {
+    color: #8b949e;
+  }
+
+  :deep(.copy-btn) {
+    color: #8b949e;
+    border-color: rgba(255, 255, 255, 0.1);
+
+    &:hover {
+      color: #e6edf3;
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    &.copied {
+      color: #7ee787;
+      border-color: #7ee787;
+    }
+  }
+
+  :deep(code):not(pre code) {
+    background: var(--nuist-gray-700);
+    color: var(--el-color-error-light-3);
+  }
+
+  /* highlight.js dark theme token overrides */
+  :deep(.hljs) {
+    background: #0d1117;
+    color: #e6edf3;
+  }
+
+  :deep(.hljs-keyword),
+  :deep(.hljs-selector-tag),
+  :deep(.hljs-type) { color: #ff7b72; }
+
+  :deep(.hljs-string),
+  :deep(.hljs-addition) { color: #a5d6ff; }
+
+  :deep(.hljs-number),
+  :deep(.hljs-literal) { color: #79c0ff; }
+
+  :deep(.hljs-comment),
+  :deep(.hljs-quote) { color: #8b949e; }
+
+  :deep(.hljs-built_in),
+  :deep(.hljs-title) { color: #d2a8ff; }
+
+  :deep(.hljs-attr),
+  :deep(.hljs-attribute) { color: #79c0ff; }
+
+  :deep(.hljs-variable),
+  :deep(.hljs-template-variable) { color: #ffa657; }
+
+  :deep(.hljs-deletion) { color: #ffdcd7; background: #67060c; }
+
+  :deep(.hljs-regexp),
+  :deep(.hljs-symbol) { color: #a5d6ff; }
+
+  :deep(.hljs-link) { color: #2f81f7; }
+
+  :deep(.hljs-meta) { color: #8b949e; }
+
+  :deep(.hljs-emphasis) { font-style: italic; }
+
+  :deep(.hljs-strong) { font-weight: bold; }
+
+  :deep(.hljs-section) { color: #1f6feb; }
 }
 </style>
