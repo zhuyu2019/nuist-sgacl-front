@@ -78,13 +78,13 @@ const md = new MarkdownIt({
     const encodedCode = encodeURIComponent(str)
 
     return (
-      '<div class="code-block-wrapper">' +
+      '<pre class="code-block-wrapper">' +
       '<div class="code-block-header">' +
       (langLabel ? '<span class="lang-label">' + langLabel + '</span>' : '') +
       '<button class="copy-btn" data-code="' + encodedCode + '">复制</button>' +
       '</div>' +
-      '<pre class="hljs"><code>' + codeHtml + '</code></pre>' +
-      '</div>'
+      '<code class="hljs">' + codeHtml + '</code>' +
+      '</pre>'
     )
   }
 }).use(markdownItKatex, { throwOnError: false })
@@ -325,6 +325,13 @@ const handleMouseOut = (e: MouseEvent) => {
     border-radius: 8px;
     overflow: hidden;
     border: 1px solid #e1e4e8;
+    font-family: inherit;
+    font-size: inherit;
+    white-space: normal;
+    word-wrap: normal;
+    margin: 0;
+    padding: 0;
+    background: none;
   }
 
   :deep(.code-block-header) {
@@ -374,32 +381,20 @@ const handleMouseOut = (e: MouseEvent) => {
     opacity: 1;
   }
 
-  :deep(pre) {
-    margin: 0 !important;
-    border-radius: 0 0 8px 8px !important;
-    overflow-x: auto;
-    padding: 0;
-    white-space: pre;
-  }
-
   :deep(.hljs) {
+    display: block;
     background: #ffffff;
     padding: 16px;
-    overflow: visible !important;
-    display: block;
-  }
-
-  :deep(pre.hljs code),
-  :deep(pre code) {
-    background: transparent !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
+    margin: 0;
+    border-radius: 0 0 8px 8px;
+    overflow-x: auto;
+    white-space: pre;
     font-size: 13px;
     line-height: 1.6;
     font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
   }
 
-  :deep(code):not(pre code) {
+  :deep(code:not(.hljs)) {
     background: var(--nuist-gray-100);
     padding: 2px 6px;
     border-radius: 4px;
@@ -514,7 +509,7 @@ const handleMouseOut = (e: MouseEvent) => {
     }
   }
 
-  :deep(code):not(pre code) {
+  :deep(code:not(.hljs)) {
     background: var(--nuist-gray-700);
     color: var(--el-color-error-light-3);
   }

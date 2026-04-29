@@ -332,6 +332,66 @@ const insertImage = (url: string, alt: string = '') => {
   insertText(`![${alt}](${url})`)
 }
 
+const wrapText = (before: string, after: string) => {
+  if (!editorInstance) return
+
+  const selection = editorInstance.getSelection()
+  const model = editorInstance.getModel()
+  if (!model || !selection) return
+
+  if (selection.isEmpty()) {
+    const pos = selection.getStartPosition()
+    editorInstance.executeEdits('wrap-text', [
+      {
+        range: new monaco.Range(pos.lineNumber, pos.column, pos.lineNumber, pos.column),
+        text: before + after
+      }
+    ])
+    editorInstance.setPosition(new monaco.Position(pos.lineNumber, pos.column + before.length))
+  } else {
+    const selectedText = model.getValueInRange(selection)
+    editorInstance.executeEdits('wrap-text', [
+      {
+        range: selection,
+        text: before + selectedText + after
+      }
+    ])
+    const endCol = selection.startColumn + (before + selectedText + after).length
+    editorInstance.setPosition(new monaco.Position(selection.endLineNumber, endCol))
+  }
+  editorInstance.focus()
+}
+
+const insertLinePrefix = (prefix: string) => {
+  if (!editorInstance) return
+
+  const position = editorInstance.getPosition()
+  const model = editorInstance.getModel()
+  if (!model || !position) return
+
+  const lineNumber = position.lineNumber
+  const lineContent = model.getLineContent(lineNumber)
+
+  const headingMatch = lineContent.match(/^(#{1,6})\s/)
+  if (headingMatch) {
+    const oldPrefix = headingMatch[1] + ' '
+    editorInstance.executeEdits('insert-line-prefix', [
+      {
+        range: new monaco.Range(lineNumber, 1, lineNumber, oldPrefix.length + 1),
+        text: prefix
+      }
+    ])
+  } else {
+    editorInstance.executeEdits('insert-line-prefix', [
+      {
+        range: new monaco.Range(lineNumber, 1, lineNumber, 1),
+        text: prefix
+      }
+    ])
+  }
+  editorInstance.focus()
+}
+
 const destroyEditor = () => {
   if (editorContainer.value) {
     editorContainer.value.removeEventListener('paste', handlePaste)
@@ -376,7 +436,7 @@ onUnmounted(() => {
   destroyEditor()
 })
 
-defineExpose({ focus, setScrollRatio, insertText, insertImage })
+defineExpose({ focus, setScrollRatio, insertText, insertImage, wrapText, insertLinePrefix })
 </script>
 
 <style scoped lang="scss">

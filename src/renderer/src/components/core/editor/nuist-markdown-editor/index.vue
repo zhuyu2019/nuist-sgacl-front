@@ -170,13 +170,13 @@ const handleToolbarCommand = (command: string) => {
 
   switch (command) {
     case 'bold':
-      editorRef.value.insertText('****')
+      editorRef.value.wrapText('**', '**')
       break
     case 'italic':
-      editorRef.value.insertText('**')
+      editorRef.value.wrapText('*', '*')
       break
     case 'strikethrough':
-      editorRef.value.insertText('~~~~')
+      editorRef.value.wrapText('~~', '~~')
       break
     case 'heading1':
     case 'heading2':
@@ -185,7 +185,7 @@ const handleToolbarCommand = (command: string) => {
     case 'heading5':
     case 'heading6':
       const level = command.replace('heading', '')
-      editorRef.value.insertText(`${'#'.repeat(Number(level))} `)
+      editorRef.value.insertLinePrefix('#'.repeat(Number(level)) + ' ')
       break
     case 'ul':
       editorRef.value.insertText('- ')
