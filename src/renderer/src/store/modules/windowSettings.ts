@@ -10,6 +10,8 @@ export const useWindowSettingsStore = defineStore(
     const noteEditorMaxInstances = ref(0)
     const pdfDefaultCursorMode = ref<PdfCursorMode>('select')
     const pdfDefaultScale = ref(1)
+    const editorSyncScroll = ref(true)
+    const noteSidebarCollapseAlwaysVisible = ref(false)
 
     function setPdfReaderMaxInstances(val: number) {
       pdfReaderMaxInstances.value = val
@@ -27,15 +29,27 @@ export const useWindowSettingsStore = defineStore(
       pdfDefaultScale.value = val
     }
 
+    function setEditorSyncScroll(val: boolean) {
+      editorSyncScroll.value = val
+    }
+
+    function setNoteSidebarCollapseAlwaysVisible(val: boolean) {
+      noteSidebarCollapseAlwaysVisible.value = val
+    }
+
     return {
       pdfReaderMaxInstances,
       noteEditorMaxInstances,
       pdfDefaultCursorMode,
       pdfDefaultScale,
+      editorSyncScroll,
+      noteSidebarCollapseAlwaysVisible,
       setPdfReaderMaxInstances,
       setNoteEditorMaxInstances,
       setPdfDefaultCursorMode,
-      setPdfDefaultScale
+      setPdfDefaultScale,
+      setEditorSyncScroll,
+      setNoteSidebarCollapseAlwaysVisible
     }
   },
   {

@@ -65,6 +65,39 @@ $font-color: #24292e;
   background-color: transparent !important;
 }
 
+.dark .markdown-body blockquote {
+  background: #161b22;
+  border-left-color: #30363d;
+}
+
+.dark .markdown-body table tr {
+  background-color: var(--bgColor-default, #0d1117);
+}
+
+.dark .markdown-body table tr:nth-child(2n) {
+  background-color: var(--bgColor-muted, #151b23);
+}
+
+.dark .markdown-body table td,
+.dark .markdown-body table th {
+  border-color: var(--borderColor-default, #3d444d);
+}
+
+.dark .markdown-body img {
+  background-color: transparent;
+}
+
+.dark .markdown-body hr {
+  background-color: var(--borderColor-default, #3d444d);
+}
+
+.dark .markdown-body kbd {
+  color: var(--fgColor-default, #f0f6fc);
+  background-color: var(--bgColor-muted, #151b23);
+  border-color: var(--borderColor-default, #3d444d);
+  box-shadow: inset 0 -1px 0 var(--borderColor-default, #3d444d);
+}
+
 .line-numbers-mode {
   background-color: var(--nuist-code-bg);
   border-radius: 8px;

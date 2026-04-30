@@ -137,7 +137,14 @@ export function syncThemeFromStorage() {
 
   try {
     const stored = JSON.parse(localStorage.getItem(settingKey) || '{}')
-    const { systemThemeMode, systemThemeType, customRadius, boxBorderMode, colorWeak } = stored
+    const {
+      systemThemeMode,
+      systemThemeType,
+      systemThemeColor,
+      customRadius,
+      boxBorderMode,
+      colorWeak
+    } = stored
 
     let actualTheme = systemThemeType || 'light'
     if (systemThemeMode === 'auto') {
@@ -155,6 +162,14 @@ export function syncThemeFromStorage() {
     } else {
       el.classList.remove('color-weak')
     }
+
+    const primary = systemThemeColor || '#1677ff'
+
+    const settingStore = useSettingStore()
+    settingStore.systemThemeType = actualTheme
+    settingStore.systemThemeMode = systemThemeMode || actualTheme
+
+    setElementThemeColor(primary)
   } catch {
     // 静默失败
   }

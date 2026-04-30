@@ -1,126 +1,228 @@
 <template>
-  <div class="nuist-markdown-editor" ref="containerRef">
-    <div class="md-floating-menu">
-      <slot name="floating-menu">
-        <div
-          class="default-floating-menu bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 pointer-events-auto"
-          style="display: flex; gap: 4px"
-        >
-          <ElDropdown trigger="click" placement="bottom-start" @command="handleDefaultMenuCommand">
-            <NuistIconButton icon="ri:menu-line" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <ElDropdownItem command="exportMd">
-                  <div class="flex items-center gap-2">
-                    <NuistSvgIcon icon="ri:file-text-line" />
-                    <span>导出 Markdown</span>
-                  </div>
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
+  <div ref="containerRef" class="nuist-markdown-editor" :class="{ 'has-outline': showOutline }">
+    <NoteSidebar
+      v-if="notebookId"
+      :notebook-id="notebookId"
+      :current-note-id="currentNoteId"
+      class="note-sidebar"
+      @select="handleSelectNote"
+      @create="handleNoteCreated"
+    />
+    <div class="editor-body">
+      <div v-if="notebookId && !currentNoteId" class="editor-placeholder">
+        <ElIcon :size="48"><Document /></ElIcon>
+        <span class="placeholder-text">{{ isLoadingNote ? '加载中...' : '请选择或新建笔记' }}</span>
+      </div>
+      <template v-else>
+        <div class="md-floating-menu">
+          <slot name="floating-menu">
+            <div
+              class="default-floating-menu bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 pointer-events-auto"
+              style="display: flex; gap: 4px"
+            >
+              <ElDropdown trigger="click" placement="bottom-start" @command="handleDefaultMenuCommand">
+                <NuistIconButton icon="ri:menu-line" />
+                <template #dropdown>
+                  <ElDropdownMenu>
+                    <ElDropdownItem command="exportMd">
+                      <div class="flex items-center gap-2">
+                        <NuistSvgIcon icon="ri:file-text-line" />
+                        <span>导出 Markdown</span>
+                      </div>
+                    </ElDropdownItem>
+                    <ElDropdownItem command="toggleOutline">
+                      <div class="flex items-center gap-2">
+                        <NuistSvgIcon icon="ri:list-ordered" />
+                        <span>{{ showOutline ? '隐藏目录' : '显示目录' }}</span>
+                      </div>
+                    </ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
+            </div>
+          </slot>
         </div>
-      </slot>
-    </div>
-    <EditorFloatingBar
-      class="editor-floating-bar"
-      :is-read-mode="isReadMode"
-      @toggle-mode="toggleMode"
-      @open-help="handleOpenHelp"
-      @open-settings="handleOpenSettings"
-    />
-    <EditorToolbar v-if="!isReadMode" class="editor-toolbar" @command="handleToolbarCommand" />
-    <div class="editor-main" :class="{ 'is-read-mode': isReadMode }">
-      <div
-        v-if="!isReadMode"
-        class="editor-area"
-        ref="editorAreaRef"
-        :style="{ width: editorWidth + '%' }"
-      >
-        <EditorArea ref="editorRef" v-model:content="content" @scroll="handleEditorScroll" />
+        <EditorFloatingBar
+          class="editor-floating-bar"
+          :is-read-mode="isReadMode"
+          @toggle-outline="showOutline = !showOutline"
+          @toggle-mode="toggleMode"
+          @open-help="handleOpenHelp"
+          @open-settings="handleOpenSettings"
+        />
+        <EditorToolbar v-if="!isReadMode" class="editor-toolbar" @command="handleToolbarCommand" />
+        <div class="editor-main" :class="{ 'is-read-mode': isReadMode }">
+          <div
+            v-if="!isReadMode"
+            ref="editorAreaRef"
+            class="editor-area"
+            :style="{ width: editorWidth + '%' }"
+          >
+            <EditorArea
+              ref="editorRef"
+              v-model:content="content"
+              @scroll="handleEditorScroll"
+              @shortcut="handleToolbarCommand"
+            />
+          </div>
+          <div
+            v-if="!isReadMode"
+            class="splitter"
+            @mousedown="startResize"
+            :class="{ dragging: isDragging }"
+          ></div>
+      <div class="preview-area">
+        <PreviewArea
+          ref="previewRef"
+          :content="content"
+          :is-read-mode="isReadMode"
+          @edit-image="handleEditImage"
+          @delete-image="handleDeleteImage"
+          @scroll="handlePreviewScroll"
+        />
       </div>
-      <div
-        v-if="!isReadMode"
-        class="splitter"
-        @mousedown="startResize"
-        :class="{ dragging: isDragging }"
-      ></div>
-      <div class="preview-area" ref="previewAreaRef" @scroll="handlePreviewScroll">
-        <PreviewArea ref="previewRef" :content="content" :is-read-mode="isReadMode" @edit-image="handleEditImage" />
-      </div>
-    </div>
+          <OutlinePanel
+            v-if="showOutline"
+            ref="outlinePanelRef"
+            :content="content"
+            class="outline-panel"
+            @navigate="handleOutlineNavigate"
+          />
+        </div>
 
-    <ImageUploadDialog
-      v-model:visible="imageDialogVisible"
-      :edit-image="editImageInfo"
-      @insert="handleInsertImage"
-      @update="handleUpdateImage"
-    />
+        <ImageUploadDialog
+          v-model:visible="imageDialogVisible"
+          :edit-image="editImageInfo"
+          @insert="handleInsertImage"
+          @update="handleUpdateImage"
+        />
+
+        <EditorHelpDialog v-model:visible="helpDialogVisible" />
+
+        <TableDialog v-model:visible="tableDialogVisible" @insert="handleInsertTable" />
+        <div v-if="notebookId && currentNoteId" class="editor-statusbar">
+          <div class="statusbar-left">
+            <span class="save-status" :class="{ saved: !isSaving }">{{ saveStatusText }}</span>
+          </div>
+          <div class="statusbar-right">
+            <span class="word-count">{{ content.length }} 字符</span>
+            <span class="divider">|</span>
+            <span class="last-edited">最后编辑：{{ currentLastEditedAt }}</span>
+          </div>
+        </div>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Document } from '@element-plus/icons-vue'
 import EditorArea from './modules/editor-area.vue'
 import EditorToolbar from './modules/editor-toolbar.vue'
 import PreviewArea from './modules/preview-area.vue'
 import EditorFloatingBar from './modules/editor-floating-bar.vue'
 import ImageUploadDialog from './modules/image-upload-dialog.vue'
+import EditorHelpDialog from './modules/editor-help-dialog.vue'
+import OutlinePanel from './modules/outline-panel.vue'
+import TableDialog from './modules/table-dialog.vue'
+import NoteSidebar from './modules/note-sidebar.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
+import { useNoteManagement } from './hooks/useNoteManagement'
+import { useScrollSync } from './hooks/useScrollSync'
+import { useSplitterResize } from './hooks/useSplitterResize'
+import { useImageEditing } from './hooks/useImageEditing'
+import { useToolbarCommands } from './hooks/useToolbarCommands'
+import { useExportMarkdown } from './hooks/useExportMarkdown'
+
 interface Props {
   modelValue?: string
-}
-
-interface Emits {
-  (e: 'update:modelValue', value: string): void
-  (e: 'save'): void
-  (e: 'menu-command', cmd: string): void
+  syncScroll?: boolean
+  notebookId?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  modelValue: ''
+  modelValue: '',
+  syncScroll: true,
+  notebookId: ''
 })
 
-const emit = defineEmits<Emits>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: string): void
+  (e: 'save'): void
+  (e: 'menu-command', cmd: string): void
+  (e: 'note-change', info: {
+    id: string
+    title: string
+    wordCount: number
+    lastEditedAt: string
+    isSaved: boolean
+  }): void
+}>()
 
 const containerRef = ref<HTMLElement>()
-const previewAreaRef = ref<HTMLElement>()
 const editorRef = ref<InstanceType<typeof EditorArea>>()
+const previewRef = ref<InstanceType<typeof PreviewArea>>()
+const outlinePanelRef = ref<InstanceType<typeof OutlinePanel>>()
 
-const isScrolling = ref(false)
-const editorWidth = ref(50)
-const isDragging = ref(false)
-const imageDialogVisible = ref(false)
-const editImageInfo = ref<{
-  url: string
-  alt: string
-  width?: number
-  widthUnit?: 'px' | '%'
-  align?: 'left' | 'center' | 'right'
-  border?: boolean
-  rawText: string
-} | null>(null)
+const internalContent = ref(props.modelValue)
 
 const content = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val)
-})
-
-const isReadMode = ref(false)
-
-watch(imageDialogVisible, (val) => {
-  if (!val) {
-    editImageInfo.value = null
+  get: () => internalContent.value,
+  set: (val) => {
+    internalContent.value = val
+    emit('update:modelValue', val)
   }
 })
+
+watch(() => props.modelValue, (val) => {
+  if (val !== internalContent.value) {
+    internalContent.value = val
+  }
+})
+
+const notebookId = computed(() => props.notebookId)
+const syncScroll = computed(() => props.syncScroll)
+
+const isReadMode = ref(false)
+const showOutline = ref(false)
+const helpDialogVisible = ref(false)
+const tableDialogVisible = ref(false)
+
+const hookEmit = (...args: any[]) => (emit as any)(...args)
+
+const {
+  currentNoteId,
+  currentNoteTitle,
+  currentLastEditedAt,
+  isSaving,
+  isLoadingNote,
+  saveStatusText,
+  doSave,
+  handleSelectNote,
+  handleNoteCreated
+} = useNoteManagement(notebookId, content, hookEmit)
+
+const { handleEditorScroll, handlePreviewScroll } = useScrollSync(
+  previewRef,
+  editorRef,
+  outlinePanelRef,
+  showOutline,
+  syncScroll
+)
+
+const { editorWidth, isDragging, startResize } = useSplitterResize(containerRef)
+const { imageDialogVisible, editImageInfo, handleInsertImage, handleUpdateImage, handleDeleteImage, handleEditImage } = useImageEditing(content, hookEmit, editorRef)
+const { handleToolbarCommand } = useToolbarCommands(editorRef, imageDialogVisible, tableDialogVisible)
+const { exportMarkdown } = useExportMarkdown(content, currentNoteTitle)
 
 const toggleMode = () => {
   isReadMode.value = !isReadMode.value
 }
 
 const handleOpenHelp = () => {
-  emit('menu-command', 'help')
+  helpDialogVisible.value = true
 }
 
 const handleOpenSettings = () => {
@@ -130,142 +232,23 @@ const handleOpenSettings = () => {
 const handleDefaultMenuCommand = (cmd: string) => {
   if (cmd === 'exportMd') {
     exportMarkdown()
+  } else if (cmd === 'toggleOutline') {
+    showOutline.value = !showOutline.value
   } else {
     emit('menu-command', cmd)
   }
 }
 
-const handleEditorScroll = (scrollTop: number, scrollHeight: number) => {
-  if (isScrolling.value) return
-  isScrolling.value = true
-
-  const previewEl = previewAreaRef.value
-  if (previewEl && scrollHeight > 0) {
-    const ratio = scrollTop / scrollHeight
-    previewEl.scrollTop = ratio * previewEl.scrollHeight
-  }
-
-  requestAnimationFrame(() => {
-    isScrolling.value = false
-  })
+const handleInsertTable = (table: string) => {
+  editorRef.value?.insertText(table)
 }
 
-const handlePreviewScroll = () => {
-  if (isScrolling.value) return
-  isScrolling.value = true
-
-  const previewEl = previewAreaRef.value
-  if (previewEl) {
-    const ratio = previewEl.scrollTop / previewEl.scrollHeight
-    editorRef.value?.setScrollRatio(ratio)
-  }
-
-  requestAnimationFrame(() => {
-    isScrolling.value = false
-  })
-}
-
-const handleToolbarCommand = (command: string) => {
-  if (!editorRef.value) return
-
-  switch (command) {
-    case 'bold':
-      editorRef.value.wrapText('**', '**')
-      break
-    case 'italic':
-      editorRef.value.wrapText('*', '*')
-      break
-    case 'strikethrough':
-      editorRef.value.wrapText('~~', '~~')
-      break
-    case 'heading1':
-    case 'heading2':
-    case 'heading3':
-    case 'heading4':
-    case 'heading5':
-    case 'heading6':
-      const level = command.replace('heading', '')
-      editorRef.value.insertLinePrefix('#'.repeat(Number(level)) + ' ')
-      break
-    case 'ul':
-      editorRef.value.insertText('- ')
-      break
-    case 'ol':
-      editorRef.value.insertText('1. ')
-      break
-    case 'quote':
-      editorRef.value.insertText('> ')
-      break
-    case 'code':
-      editorRef.value.insertText('```\n\n```')
-      break
-    case 'code-plain':
-      editorRef.value.insertText('```\n\n```')
-      break
-    default:
-      if (command.startsWith('code-')) {
-        const lang = command.replace('code-', '')
-        editorRef.value.insertText('```' + lang + '\n\n```')
-      }
-      break
-    case 'link':
-      editorRef.value.insertText('[](url)')
-      break
-    case 'image':
-      imageDialogVisible.value = true
-      break
-    case 'table':
-      editorRef.value.insertText('| 列1 | 列2 | 列3 |\n| --- | --- | --- |\n| 内容 | 内容 | 内容 |')
-      break
-  }
-}
-
-const handleInsertImage = (html: string) => {
-  editorRef.value?.insertText(html)
-}
-
-const handleEditImage = (info: {
-  url: string
-  alt: string
-  width?: number
-  widthUnit?: 'px' | '%'
-  align?: 'left' | 'center' | 'right'
-  border?: boolean
-  rawText: string
-}) => {
-  editImageInfo.value = info
-  imageDialogVisible.value = true
-}
-
-const handleUpdateImage = (rawText: string, newHtml: string) => {
-  const newContent = content.value.replace(rawText, newHtml)
-  emit('update:modelValue', newContent)
-  editImageInfo.value = null
+const handleOutlineNavigate = (heading: { level: number; text: string; line: number }) => {
+  editorRef.value?.scrollToLine(heading.line)
 }
 
 const focus = () => {
   editorRef.value?.focus()
-}
-
-const startResize = (e: MouseEvent) => {
-  e.preventDefault()
-  isDragging.value = true
-
-  const handleMouseMove = (moveEvent: MouseEvent) => {
-    if (!containerRef.value) return
-    const containerRect = containerRef.value.getBoundingClientRect()
-    const newWidth = ((moveEvent.clientX - containerRect.left) / containerRect.width) * 100
-    editorWidth.value = Math.min(80, Math.max(20, newWidth))
-  }
-
-  const handleMouseUp = () => {
-    isDragging.value = false
-    document.removeEventListener('mousemove', handleMouseMove)
-    document.removeEventListener('mouseup', handleMouseUp)
-  }
-
-  document.addEventListener('mousemove', handleMouseMove)
-  document.addEventListener('mouseup', handleMouseUp)
 }
 
 onMounted(() => {
@@ -274,7 +257,11 @@ onMounted(() => {
       switch (e.key.toLowerCase()) {
         case 's':
           e.preventDefault()
-          emit('save')
+          if (props.notebookId && currentNoteId.value) {
+            doSave()
+          } else {
+            emit('save')
+          }
           break
         case 'e':
           e.preventDefault()
@@ -295,87 +282,5 @@ defineExpose({ focus })
 </script>
 
 <style scoped lang="scss">
-.nuist-markdown-editor {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-  background: var(--default-box-color);
-}
-
-.md-floating-menu {
-  position: absolute;
-  top: 12px;
-  left: 20px;
-  z-index: 30;
-}
-
-.editor-floating-bar {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 30;
-}
-
-.editor-toolbar {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  display: flex;
-  justify-content: center;
-}
-
-.editor-main {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  margin-top: 68px;
-}
-
-.editor-area {
-  flex: none;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.splitter {
-  width: 1px;
-  cursor: col-resize;
-  background: var(--nuist-gray-200);
-  transition: width 0.2s, background 0.2s;
-  flex-shrink: 0;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -3px;
-    width: 7px;
-    height: 100%;
-  }
-
-  &:hover,
-  &.dragging {
-    width: 5px;
-    background: var(--el-color-primary);
-  }
-}
-
-.preview-area {
-  flex: 1;
-  min-width: 0;
-  overflow: auto;
-}
-
-.editor-main.is-read-mode {
-  .preview-area {
-    flex: none;
-    width: 100%;
-  }
-}
+@use './styles/editor-layout.scss';
 </style>

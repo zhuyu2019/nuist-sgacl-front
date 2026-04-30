@@ -177,7 +177,7 @@ const handleJumpToPage = (page: number) => {
   }
 }
 
-:global(.dark) .tab-panel-active {
+:global(.dark .tab-panel-active) {
   box-shadow:
     inset 0 0 0 1px var(--nuist-gray-500),
     0 1px 2px 0 rgb(0 0 0 / 0.05) !important;

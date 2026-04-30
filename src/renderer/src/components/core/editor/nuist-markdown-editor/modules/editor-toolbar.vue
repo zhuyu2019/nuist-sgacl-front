@@ -1,6 +1,13 @@
 <template>
   <div class="editor-floating-toolbar">
     <div class="toolbar-content bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5">
+      <ElTooltip content="撤销 (Ctrl+Z)" placement="bottom" :show-after="500">
+        <NuistIconButton icon="ri:arrow-go-back-line" @click="handleCommand('undo')" />
+      </ElTooltip>
+      <ElTooltip content="重做 (Ctrl+Y)" placement="bottom" :show-after="500">
+        <NuistIconButton icon="ri:arrow-go-forward-line" @click="handleCommand('redo')" />
+      </ElTooltip>
+      <ElDivider direction="vertical" />
       <ElTooltip content="加粗 (Ctrl+B)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:bold" @click="handleCommand('bold')" />
       </ElTooltip>
@@ -13,12 +20,12 @@
 
       <ElDivider direction="vertical" />
 
-      <ElTooltip content="标题" placement="bottom" :show-after="500">
+      <ElTooltip content="标题 (Ctrl+1/2/3)" placement="bottom" :show-after="500">
         <ElDropdown trigger="click" @command="handleCommand">
           <NuistIconButton icon="ri:heading" />
           <template #dropdown>
             <ElDropdownMenu>
-              <ElDropdownItem :command="`heading${i}`" v-for="i in 6" :key="i">
+              <ElDropdownItem v-for="i in 6" :key="i" :command="`heading${i}`">
                 H{{ i }} 标题
               </ElDropdownItem>
             </ElDropdownMenu>
@@ -28,19 +35,28 @@
 
       <ElDivider direction="vertical" />
 
-      <ElTooltip content="无序列表" placement="bottom" :show-after="500">
+      <ElTooltip content="无序列表 (Ctrl+U)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:list-unordered" @click="handleCommand('ul')" />
       </ElTooltip>
-      <ElTooltip content="有序列表" placement="bottom" :show-after="500">
+      <ElTooltip content="有序列表 (Ctrl+Shift+U)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:list-ordered" @click="handleCommand('ol')" />
       </ElTooltip>
-      <ElTooltip content="引用" placement="bottom" :show-after="500">
-        <NuistIconButton icon="ri:quote-text" @click="handleCommand('quote')" />
+      <ElTooltip content="任务列表 (Ctrl+Alt+U)" placement="bottom" :show-after="500">
+        <NuistIconButton icon="ri:checkbox-line" @click="handleCommand('tasklist')" />
+      </ElTooltip>
+      <ElTooltip content="引用 (Ctrl+Q)" placement="bottom" :show-after="500">
+        <NuistIconButton icon="ri:double-quotes-l" @click="handleCommand('quote')" />
       </ElTooltip>
 
       <ElDivider direction="vertical" />
 
-      <ElTooltip content="代码块" placement="bottom" :show-after="500">
+      <ElTooltip content="分隔线 (Ctrl+Shift+-)" placement="bottom" :show-after="500">
+        <NuistIconButton icon="ri:subtract-line" @click="handleCommand('hr')" />
+      </ElTooltip>
+
+      <ElDivider direction="vertical" />
+
+      <ElTooltip content="代码块 (Ctrl+Shift+`)" placement="bottom" :show-after="500">
         <ElDropdown trigger="click" @command="handleCommand">
           <NuistIconButton icon="ri:code-line" />
           <template #dropdown>
@@ -63,13 +79,13 @@
           </template>
         </ElDropdown>
       </ElTooltip>
-      <ElTooltip content="链接" placement="bottom" :show-after="500">
+      <ElTooltip content="链接 (Ctrl+K)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:link" @click="handleCommand('link')" />
       </ElTooltip>
-      <ElTooltip content="图片" placement="bottom" :show-after="500">
+      <ElTooltip content="图片 (Ctrl+Shift+I)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:image-line" @click="handleCommand('image')" />
       </ElTooltip>
-      <ElTooltip content="表格" placement="bottom" :show-after="500">
+      <ElTooltip content="表格 (Ctrl+Shift+T)" placement="bottom" :show-after="500">
         <NuistIconButton icon="ri:table-line" @click="handleCommand('table')" />
       </ElTooltip>
     </div>
@@ -85,7 +101,7 @@ interface Emits {
 
 const emit = defineEmits<Emits>()
 
-const handleCommand = (command: string) => {
+const handleCommand = (command: string): void => {
   emit('command', command)
 }
 </script>

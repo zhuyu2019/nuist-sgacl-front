@@ -1,0 +1,75 @@
+.outline-panel {
+  width: 220px;
+  height: 100%;
+  background: var(--default-box-color);
+  border-left: 1px solid var(--nuist-border-color);
+  border-top: 1px solid var(--nuist-border-color);
+  display: flex;
+  flex-direction: column;
+}
+
+.outline-content {
+  flex: 1;
+  overflow: hidden;
+}
+
+.outline-empty {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--nuist-gray-400);
+  font-size: 13px;
+}
+
+.outline-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-left: 2px solid transparent;
+
+  &:hover {
+    background: var(--nuist-gray-100);
+  }
+
+  &.active {
+    background: var(--el-color-primary-light-9);
+    border-left-color: var(--el-color-primary);
+
+    .outline-text {
+      color: var(--el-color-primary);
+    }
+  }
+}
+
+.outline-marker {
+  font-size: 11px;
+  color: var(--nuist-gray-400);
+  font-weight: 500;
+  min-width: 18px;
+}
+
+.outline-text {
+  font-size: 13px;
+  color: var(--nuist-gray-700);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.dark) {
+  .outline-item {
+    &:hover {
+      background: var(--nuist-gray-800);
+    }
+
+    &.active {
+      background: rgba(64, 158, 255, 0.1);
+    }
+  }
+
+  .outline-text {
+    color: var(--nuist-gray-300);
+  }
+}

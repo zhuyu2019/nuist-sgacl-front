@@ -2,6 +2,9 @@
   <div
     class="editor-floating-bar bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 pointer-events-auto"
   >
+    <ElTooltip content="目录" placement="bottom" :show-after="500">
+      <NuistIconButton icon="ri:list-ordered" @click="emit('toggle-outline')" />
+    </ElTooltip>
     <NuistIconButton
       :icon="isReadMode ? 'ri:edit-line' : 'ri:eye-line'"
       @click="emit('toggle-mode')"
@@ -19,6 +22,7 @@ interface Props {
 }
 
 interface Emits {
+  (e: 'toggle-outline'): void
   (e: 'toggle-mode'): void
   (e: 'open-help'): void
   (e: 'open-settings'): void

@@ -29,6 +29,7 @@
 
   /* Border Colors */
   --nuist-card-border: rgba(0, 0, 0, 0.08);
+  --nuist-border-color: var(--nuist-gray-200);
 
   --default-border: #e2e8ee;
   --default-border-dashed: #dbdfe9;
@@ -65,6 +66,7 @@
 
   /* Border Colors */
   --nuist-card-border: rgba(255, 255, 255, 0.08);
+  --nuist-border-color: rgba(255, 255, 255, 0.1);
 
   --default-border: rgba(255, 255, 255, 0.1);
   --default-border-dashed: #363843;

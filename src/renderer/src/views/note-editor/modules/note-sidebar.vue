@@ -78,6 +78,7 @@ import {
   fetchDeleteNote
 } from '@/api/note-manage'
 import { ElMessageBox } from 'element-plus'
+import { formatTime } from '@/utils/time-format'
 
 interface Props {
   notebookId: string
@@ -99,12 +100,6 @@ const renameDialogVisible = ref(false)
 const renameTitle = ref('')
 const currentRenameNote = ref<Api.NoteManage.NoteListItem | null>(null)
 const isCollapsed = ref(false)
-
-const formatTime = (time?: string) => {
-  if (!time) return '-'
-  const d = new Date(time)
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
 
 const toggleCollapse = () => {
   isCollapsed.value = !isCollapsed.value
@@ -129,6 +124,7 @@ const loadNoteList = async () => {
     }
   } catch (error) {
     console.error('加载笔记列表失败:', error)
+    ElMessage.error('加载笔记列表失败')
   } finally {
     loading.value = false
   }
@@ -213,7 +209,7 @@ defineExpose({ refresh: loadNoteList })
   display: flex;
   height: 100%;
   background: var(--default-box-color);
-  border-right: 1px solid var(--nuist-gray-200);
+  border-right: 1px solid var(--nuist-border-color);
   transition: width 0.25s;
 
   &:not(.collapsed) {
@@ -284,7 +280,7 @@ defineExpose({ refresh: loadNoteList })
 .note-item {
   padding: 10px 12px;
   border-radius: 6px;
-  border: 1px solid var(--nuist-gray-200);
+  border: 1px solid var(--nuist-border-color);
   cursor: pointer;
   transition: all 0.2s;
 
@@ -352,7 +348,7 @@ defineExpose({ refresh: loadNoteList })
   }
 }
 
-:global(.dark) .create-card {
+:global(.dark .create-card) {
   border-color: var(--nuist-gray-600);
   color: var(--nuist-gray-400);
 
@@ -373,7 +369,7 @@ defineExpose({ refresh: loadNoteList })
   align-items: center;
   justify-content: center;
   background-color: var(--default-box-color);
-  border: 1px solid var(--nuist-gray-200);
+  border: 1px solid var(--nuist-border-color);
   border-left: none;
   border-radius: 0 15px 15px 0;
   cursor: pointer;
@@ -396,7 +392,5 @@ defineExpose({ refresh: loadNoteList })
   }
 }
 
-:global(.dark) .sidebar-collapse-btn {
-  border-color: var(--nuist-gray-700);
-}
+
 </style>

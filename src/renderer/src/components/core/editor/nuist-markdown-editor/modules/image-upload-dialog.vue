@@ -2,35 +2,34 @@
   <ElDialog
     v-model="visible"
     :title="isEditMode ? '编辑图片' : '插入图片'"
-    width="700px"
+    width="800px"
     align-center
     :close-on-click-modal="false"
   >
     <div class="dialog-content">
       <div class="left-panel">
-        <ElTabs v-model="activeTab" v-if="!isEditMode" class="upload-tabs">
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept="image/*"
+          style="display: none"
+          @change="handleFileSelect"
+        />
+        <ElTabs v-if="!isEditMode" v-model="activeTab" class="upload-tabs">
           <ElTabPane label="上传图片" name="upload">
             <div
               class="upload-area"
               :class="{ 'is-dragover': isDragover }"
-              @click="triggerFileInput"
               @dragover.prevent="isDragover = true"
               @dragleave.prevent="isDragover = false"
               @drop.prevent="handleDrop"
             >
-              <input
-                ref="fileInputRef"
-                type="file"
-                accept="image/*"
-                style="display: none"
-                @change="handleFileSelect"
-              />
-              <div v-if="!previewUrl" class="upload-placeholder">
+              <div v-if="!previewUrl" class="upload-placeholder" @click="triggerFileInput">
                 <NuistSvgIcon icon="ri:image-add-line" :size="40" />
                 <p>点击或拖拽图片上传</p>
               </div>
-              <div v-else class="preview-container" @click.stop>
-                <img :src="previewDisplayUrl" alt="预览" class="preview-image" />
+              <div v-else class="preview-container" @click.stop="triggerFileInput">
+                <img :src="previewDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
                 <div v-if="isUploading" class="upload-mask">
                   <ElIcon class="is-loading" :size="32"><Loading /></ElIcon>
                 </div>
@@ -38,30 +37,53 @@
             </div>
           </ElTabPane>
           <ElTabPane label="网络图片" name="url">
-            <ElInput
-              v-model="imageUrl"
-              placeholder="请输入图片URL"
-              clearable
-            />
+            <ElInput v-model="imageUrl" placeholder="请输入图片URL" clearable />
             <div v-if="imageUrl" class="url-preview">
-              <img :src="imageDisplayUrl" alt="预览" class="preview-image" />
+              <img :src="imageDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
             </div>
           </ElTabPane>
         </ElTabs>
 
-        <div v-else class="edit-preview">
-          <img :src="imageDisplayUrl" alt="预览" class="preview-image" />
+        <div v-else class="edit-mode-panel">
+          <div
+            class="edit-preview"
+            @mouseenter="showReplaceOverlay = true"
+            @mouseleave="showReplaceOverlay = false"
+          >
+            <img :src="imageDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
+            <div v-if="showReplaceOverlay" class="replace-overlay">
+              <div class="replace-title">更换图片</div>
+              <div class="replace-actions">
+                <button class="overlay-btn" @click.stop="triggerFileInput">
+                  <NuistSvgIcon icon="ri:upload-2-line" />
+                  本地上传
+                </button>
+                <button class="overlay-btn" @click.stop="showReplaceUrlInput = true">
+                  <NuistSvgIcon icon="ri:link" />
+                  网络图片
+                </button>
+              </div>
+            </div>
+          </div>
+          <div v-if="showReplaceUrlInput" class="replace-url-input">
+            <ElInput
+              v-model="replaceUrl"
+              placeholder="请输入图片URL"
+              clearable
+              size="small"
+            >
+              <template #append>
+                <ElButton size="small" @click="handleUrlReplace">确定</ElButton>
+              </template>
+            </ElInput>
+          </div>
         </div>
       </div>
 
       <div class="right-panel">
-        <ElForm label-position="top" class="settings-form">
+        <ElForm label-position="left" label-width="80px" class="settings-form">
           <ElFormItem label="图片描述">
-            <ElInput
-              v-model="imageAlt"
-              placeholder="图片替代文本"
-              clearable
-            />
+            <ElInput v-model="imageAlt" placeholder="图片替代文本" clearable />
           </ElFormItem>
           <ElFormItem label="宽度">
             <div class="width-input">
@@ -100,9 +122,7 @@
 
     <template #footer>
       <ElButton @click="visible = false">取消</ElButton>
-      <ElButton type="primary" @click="handleConfirm" :loading="isUploading">
-        确定
-      </ElButton>
+      <ElButton type="primary" @click="handleConfirm" :loading="isUploading"> 确定 </ElButton>
     </template>
   </ElDialog>
 </template>
@@ -111,6 +131,7 @@
 import { Loading } from '@element-plus/icons-vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import { uploadImage } from '@/api/upload'
+import { getFullUrl } from '../utils/markdown-url'
 
 interface EditImageInfo {
   url: string
@@ -156,42 +177,72 @@ const imageWidth = ref<number | undefined>(undefined)
 const widthUnit = ref<'px' | '%'>('px')
 const imageAlign = ref<'left' | 'center' | 'right'>('left')
 const imageBorder = ref(false)
+const showReplaceOverlay = ref(false)
+const showReplaceUrlInput = ref(false)
+const replaceUrl = ref('')
+
+const previewImageStyle = computed(() => {
+  const style: Record<string, string> = {}
+  if (imageWidth.value) {
+    style.width = `${imageWidth.value}${widthUnit.value}`
+  }
+  if (imageBorder.value) {
+    style.border = '1px solid var(--nuist-gray-300)'
+    style.borderRadius = '8px'
+    style.padding = '4px'
+  }
+  style.display = 'block'
+  if (imageAlign.value === 'center') {
+    style.margin = '0 auto'
+  } else if (imageAlign.value === 'right') {
+    style.marginLeft = 'auto'
+  } else {
+    style.marginRight = 'auto'
+  }
+  return style
+})
 
 const isEditMode = computed(() => !!props.editImage)
 
-const getPreviewUrl = (url: string) => {
-  if (!url) return ''
-  if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
-    return url
-  }
-  const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8080'
-  return `${baseUrl}${url}`
-}
-
 const previewDisplayUrl = computed(() => {
   if (previewUrl.value) {
-    return previewUrl.value.startsWith('blob:') ? previewUrl.value : getPreviewUrl(previewUrl.value)
+    return previewUrl.value.startsWith('blob:') ? previewUrl.value : getFullUrl(previewUrl.value)
   }
   return ''
 })
 
-const imageDisplayUrl = computed(() => getPreviewUrl(imageUrl.value))
+const imageDisplayUrl = computed(() => getFullUrl(imageUrl.value))
 
-watch(() => props.editImage, (info) => {
-  if (info) {
-    imageUrl.value = info.url
-    imageAlt.value = info.alt
-    imageWidth.value = info.width
-    widthUnit.value = info.widthUnit || 'px'
-    imageAlign.value = info.align || 'left'
-    imageBorder.value = info.border ?? false
-    activeTab.value = 'url'
-    previewUrl.value = info.url
-  }
-}, { immediate: true })
+watch(
+  () => props.editImage,
+  (info) => {
+    if (info) {
+      imageUrl.value = info.url
+      imageAlt.value = info.alt
+      imageWidth.value = info.width
+      widthUnit.value = info.widthUnit || 'px'
+      imageAlign.value = info.align || 'left'
+      imageBorder.value = info.border ?? false
+      activeTab.value = 'url'
+      previewUrl.value = info.url
+    }
+  },
+  { immediate: true }
+)
 
 const triggerFileInput = () => {
   fileInputRef.value?.click()
+}
+
+const handleUrlReplace = () => {
+  if (!replaceUrl.value.trim()) {
+    ElMessage.warning('请输入图片URL')
+    return
+  }
+  imageUrl.value = replaceUrl.value.trim()
+  showReplaceUrlInput.value = false
+  replaceUrl.value = ''
+  ElMessage.success('已更换为网络图片')
 }
 
 const handleFileSelect = (e: Event) => {
@@ -213,7 +264,7 @@ const handleDrop = (e: DragEvent) => {
 const selectFile = async (file: File) => {
   previewUrl.value = URL.createObjectURL(file)
   imageAlt.value = file.name.replace(/\.[^/.]+$/, '')
-  
+
   isUploading.value = true
   try {
     const res = await uploadImage(file, 'file')
@@ -279,13 +330,13 @@ const handleConfirm = async () => {
 
   if (finalUrl) {
     const html = generateImageHtml(finalUrl, imageAlt.value.trim())
-    
-    if (isEditMode.value && props.editImage?.rawText) {
-      emit('update', props.editImage.rawText, html)
+
+    if (isEditMode.value) {
+      emit('update', props.editImage?.rawText || '', html)
     } else {
       emit('insert', html)
     }
-    
+
     resetState()
     visible.value = false
   }
@@ -300,6 +351,9 @@ const resetState = () => {
   imageAlign.value = 'left'
   imageBorder.value = false
   activeTab.value = 'upload'
+  showReplaceOverlay.value = false
+  showReplaceUrlInput.value = false
+  replaceUrl.value = ''
   if (fileInputRef.value) {
     fileInputRef.value.value = ''
   }
@@ -313,150 +367,5 @@ watch(visible, (val) => {
 </script>
 
 <style scoped lang="scss">
-.dialog-content {
-  display: flex;
-  gap: 24px;
-}
-
-.left-panel {
-  width: 320px;
-  flex-shrink: 0;
-}
-
-.right-panel {
-  flex: 1;
-  min-width: 0;
-}
-
-.upload-tabs {
-  :deep(.el-tabs__header) {
-    margin-bottom: 12px;
-  }
-}
-
-.upload-area {
-  border: 2px dashed var(--nuist-gray-300);
-  border-radius: 8px;
-  padding: 24px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  min-height: 220px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &:hover,
-  &.is-dragover {
-    border-color: var(--el-color-primary);
-    background: rgba(64, 158, 255, 0.05);
-  }
-}
-
-.upload-placeholder {
-  color: var(--nuist-gray-500);
-
-  p {
-    margin: 8px 0 0;
-    font-size: 13px;
-  }
-}
-
-.preview-container {
-  position: relative;
-  width: 100%;
-
-  .preview-image {
-    max-width: 100%;
-    max-height: 200px;
-    cursor: pointer;
-  }
-
-  .upload-mask {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-  }
-}
-
-.url-preview {
-  margin-top: 12px;
-  text-align: center;
-
-  .preview-image {
-    max-width: 100%;
-    max-height: 150px;
-    cursor: pointer;
-  }
-}
-
-.edit-preview {
-  border: 1px solid var(--nuist-gray-200);
-  border-radius: 8px;
-  padding: 16px;
-  text-align: center;
-  background: var(--nuist-gray-50);
-  min-height: 220px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  .preview-image {
-    max-width: 100%;
-    max-height: 200px;
-    cursor: pointer;
-  }
-}
-
-.settings-form {
-  .width-input {
-    display: flex;
-    gap: 8px;
-
-    :deep(.el-input-number) {
-      flex: 1;
-    }
-  }
-
-  .align-group {
-    display: flex;
-    width: 100%;
-
-    :deep(.el-radio-button) {
-      flex: 1;
-    }
-
-    :deep(.el-radio-button__inner) {
-      width: 100%;
-      padding: 8px;
-    }
-  }
-}
-
-:global(.dark) {
-  .upload-area {
-    border-color: var(--nuist-gray-600);
-
-    &:hover,
-    &.is-dragover {
-      background: rgba(64, 158, 255, 0.1);
-    }
-  }
-
-  .upload-mask {
-    background: rgba(0, 0, 0, 0.8);
-  }
-
-  .edit-preview {
-    background: var(--nuist-gray-800);
-    border-color: var(--nuist-gray-700);
-  }
-}
+@use '../styles/image-upload-dialog.scss';
 </style>

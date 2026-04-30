@@ -1,0 +1,149 @@
+.nuist-markdown-editor {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--default-box-color);
+}
+
+.note-sidebar {
+  flex-shrink: 0;
+}
+
+.editor-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.editor-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--default-bg-color);
+  color: var(--nuist-gray-400);
+
+  .placeholder-text {
+    font-size: 14px;
+  }
+}
+
+.md-floating-menu {
+  position: absolute;
+  top: 12px;
+  left: 20px;
+  z-index: 30;
+}
+
+.editor-floating-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+}
+
+.editor-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+
+.editor-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin-top: 68px;
+}
+
+.editor-area {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--nuist-border-color);
+  border-right: 1px solid var(--nuist-border-color);
+}
+
+.splitter {
+  width: 1px;
+  cursor: col-resize;
+  background: var(--nuist-border-color);
+  transition:
+    width 0.2s,
+    background 0.2s;
+  flex-shrink: 0;
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -3px;
+    width: 7px;
+    height: 100%;
+  }
+
+  &:hover,
+  &.dragging {
+    width: 5px;
+    background: var(--el-color-primary);
+  }
+}
+
+.preview-area {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--nuist-border-color);
+}
+
+.editor-main.is-read-mode {
+  .preview-area {
+    flex: none;
+    width: 100%;
+  }
+}
+
+.outline-panel {
+  flex-shrink: 0;
+}
+
+.editor-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 16px;
+  background: var(--default-box-color);
+  border-top: 1px solid var(--nuist-border-color);
+  font-size: 12px;
+  color: var(--nuist-gray-500);
+  flex-shrink: 0;
+
+  .divider {
+    margin: 0 12px;
+    color: var(--nuist-gray-300);
+  }
+
+  .save-status {
+    color: var(--nuist-gray-400);
+
+    &.saved {
+      color: var(--el-color-success);
+    }
+  }
+}
+
+:global(.dark .nuist-markdown-editor) {
+  background: var(--default-box-color);
+}
