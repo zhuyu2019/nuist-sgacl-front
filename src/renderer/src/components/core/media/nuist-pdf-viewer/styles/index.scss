@@ -98,3 +98,18 @@
     opacity: 0.6 !important;
   }
 }
+
+.dark {
+  .pdf-viewer-wrapper {
+    background-color: #1a1a1a;
+  }
+
+  .pdf-page-container canvas {
+    filter: brightness(0.92) contrast(1.05);
+    transition: filter 0.3s ease;
+  }
+
+  .textLayer {
+    mix-blend-mode: multiply;
+  }
+}

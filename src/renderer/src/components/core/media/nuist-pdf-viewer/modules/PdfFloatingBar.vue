@@ -6,6 +6,10 @@
       :icon="isReadMode ? 'ri:edit-line' : 'ri:eye-line'"
       @click="emit('toggle-read-mode')"
     />
+    <NuistIconButton
+      :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'"
+      @click="toggleTheme($event)"
+    />
     <NuistIconButton icon="ri:question-line" @click="emit('open-help')" />
     <NuistIconButton icon="ri:settings-3-line" @click="emit('open-settings')" />
   </div>
@@ -13,6 +17,8 @@
 
 <script setup lang="ts">
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
+import { useSettingStore } from '@/store/modules/setting'
+import { themeAnimation } from '@/utils/ui/animation'
 
 interface Props {
   isReadMode?: boolean
@@ -29,6 +35,13 @@ withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<Emits>()
+
+const settingStore = useSettingStore()
+const { isDark } = storeToRefs(settingStore)
+
+const toggleTheme = (e: MouseEvent) => {
+  themeAnimation(e)
+}
 </script>
 
 <style scoped lang="scss">
