@@ -445,4 +445,82 @@ declare namespace Api {
       completed: number
     }
   }
+
+  /** AI管理类型 */
+  namespace AiManage {
+    interface ProviderItem {
+      id: string
+      name: string
+      displayName?: string
+      apiBaseUrl?: string
+      defaultModel?: string
+      isActive: number
+    }
+
+    interface ApiKeyItem {
+      id: string
+      providerId: string
+      providerName?: string
+      model?: string
+      isDefault: number
+      createdAt?: string
+    }
+
+    interface ApiKeySearchParams extends Common.CommonSearchParams {
+      providerId?: string
+      model?: string
+      isDefault?: number
+    }
+
+    interface ApiKeyCreate {
+      providerId: string
+      apiKey: string
+      model?: string
+      isDefault?: number
+    }
+
+    interface ApiKeyUpdate {
+      providerId?: string
+      apiKey?: string
+      model?: string
+      isDefault?: number
+    }
+
+    interface ConversationItem {
+      id: string
+      title?: string
+      contextType?: string
+      contextId?: string
+      createdAt?: string
+      updatedAt?: string
+    }
+
+    interface MessageItem {
+      id: string
+      conversationId: string
+      role: 'user' | 'assistant'
+      content?: string
+      tokens?: number
+      createdAt?: string
+    }
+
+    interface ChatRequest {
+      conversationId?: string
+      message: string
+      selectedText?: string
+      action?: string
+    }
+
+    interface AiContext {
+      type: 'global' | 'pdf' | 'markdown'
+      id?: string
+      metadata?: {
+        title?: string
+        author?: string
+        currentPage?: number
+        totalPages?: number
+      }
+      selectedText?: string
+    }
+  }
 }

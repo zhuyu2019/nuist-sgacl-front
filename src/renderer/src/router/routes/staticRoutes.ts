@@ -37,6 +37,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: '下载管理', isHideTab: true }
   },
   {
+    path: '/ai-assistant',
+    name: 'AiAssistant',
+    component: () => import('@views/ai-assistant/index.vue'),
+    meta: { title: 'AI 助手', isHideTab: true }
+  },
+  {
     path: '/auth/login',
     name: 'Login',
     component: () => import('@views/auth/login/index.vue'),

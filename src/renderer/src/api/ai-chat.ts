@@ -1,0 +1,92 @@
+import request from '@/utils/http'
+
+// ==================== AI提供商 ====================
+
+export function fetchGetProviderList() {
+  return request.get<{ records: Api.AiManage.ProviderItem[]; total: number }>({
+    url: '/api/ai/provider/list'
+  })
+}
+
+// ==================== API Key管理 ====================
+
+export function fetchGetApiKeyList(params?: Api.AiManage.ApiKeySearchParams) {
+  return request.get<{ records: Api.AiManage.ApiKeyItem[]; total: number }>({
+    url: '/api/ai/api-key/list',
+    params
+  })
+}
+
+export function fetchCreateApiKey(params: Api.AiManage.ApiKeyCreate) {
+  return request.post({
+    url: '/api/ai/api-key',
+    params
+  })
+}
+
+export function fetchUpdateApiKey(keyId: string, params: Api.AiManage.ApiKeyUpdate) {
+  return request.put({
+    url: `/api/ai/api-key/${keyId}`,
+    params
+  })
+}
+
+export function fetchDeleteApiKey(keyId: string) {
+  return request.del({
+    url: `/api/ai/api-key/${keyId}`
+  })
+}
+
+export function fetchSetDefaultApiKey(keyId: string) {
+  return request.put({
+    url: `/api/ai/api-key/${keyId}/default`
+  })
+}
+
+// ==================== AI聊天 ====================
+
+export function fetchGetConversations(params?: {
+  contextType?: string
+  contextId?: string
+}) {
+  return request.get<{ records: Api.AiManage.ConversationItem[]; total: number }>({
+    url: '/api/ai/conversations',
+    params
+  })
+}
+
+export function fetchCreateConversation(params: {
+  contextType: string
+  contextId?: string
+  title?: string
+}) {
+  return request.post({
+    url: '/api/ai/conversation',
+    params
+  })
+}
+
+export function fetchDeleteConversation(convId: string) {
+  return request.del({
+    url: `/api/ai/conversation/${convId}`
+  })
+}
+
+export function fetchUpdateConversationTitle(convId: string, title: string) {
+  return request.put({
+    url: `/api/ai/conversation/${convId}/title`,
+    params: { title }
+  })
+}
+
+export function fetchGetMessages(convId: string) {
+  return request.get<{ records: Api.AiManage.MessageItem[]; total: number }>({
+    url: `/api/ai/conversation/${convId}/messages`
+  })
+}
+
+export function fetchDeleteMessage(messageId: string) {
+  return request.del({
+    url: `/api/ai/message/${messageId}`
+  })
+}

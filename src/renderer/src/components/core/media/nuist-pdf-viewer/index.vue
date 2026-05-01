@@ -21,6 +21,7 @@
           @toggle-read-mode="toggleReadMode"
           @open-help="handleFloatingBarHelp"
           @open-settings="handleFloatingBarSettings"
+          @toggle-ai-assistant="$emit('toggle-ai-assistant')"
         />
         <Toolbar
           v-if="!isReadMode"
@@ -93,6 +94,7 @@ const emit = defineEmits<{
   (e: 'page-change', page: number): void
   (e: 'menu-command', cmd: string): void
   (e: 'history-select', url: string): void
+  (e: 'toggle-ai-assistant'): void
 }>()
 
 const defaultToolbarConfig: ToolbarConfig = {

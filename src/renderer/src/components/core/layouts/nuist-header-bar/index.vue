@@ -122,6 +122,13 @@
           <div class="breathing-dot absolute top-2 right-2 size-1.5 !bg-success rounded-full"></div>
         </NuistIconButton>
 
+        <!-- AI助手按钮 -->
+        <NuistIconButton
+          icon="ri:robot-line"
+          class="ai-button"
+          @click="openAiAssistant"
+        />
+
         <!-- 下载管理按钮 -->
         <NuistIconButton icon="ri:download-line" class="download-btn" @click="openDownloadWindow" />
 
@@ -245,11 +252,20 @@ const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
 onMounted(() => {
   initLanguage()
   document.addEventListener('click', bodyCloseNotice)
+  document.addEventListener('keydown', handleKeydown)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', bodyCloseNotice)
+  document.removeEventListener('keydown', handleKeydown)
 })
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) {
+    e.preventDefault()
+    openAiAssistant()
+  }
+}
 
 /**
  * 切换菜单显示/隐藏状态
@@ -352,6 +368,10 @@ const visibleNotice = (): void => {
  */
 const openChat = (): void => {
   mittBus.emit('openChat')
+}
+
+const openAiAssistant = (): void => {
+  window.api?.openAiAssistant()
 }
 
 /**

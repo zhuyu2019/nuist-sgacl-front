@@ -1,11 +1,12 @@
 <template>
   <ElDialog
-    v-model="visible"
+    :model-value="visible"
     title="阅读器设置"
     width="480px"
     align-center
     :close-on-click-modal="true"
     top="10vh"
+    @update:model-value="$emit('update:visible', $event)"
   >
     <ElForm label-width="90px" label-position="right" size="default">
       <ElFormItem label="默认缩放">
@@ -39,22 +40,13 @@
 <script setup lang="ts">
 import { useWindowSettingsStore, type PdfCursorMode } from '@/store/modules/windowSettings'
 
-interface Props {
+defineProps<{
   visible?: boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  visible: false
-})
-
-const emit = defineEmits<{
-  (e: 'update:visible', val: boolean): void
 }>()
 
-const visible = computed({
-  get: () => props.visible,
-  set: (val) => emit('update:visible', val)
-})
+defineEmits<{
+  (e: 'update:visible', val: boolean): void
+}>()
 
 const windowSettings = useWindowSettingsStore()
 

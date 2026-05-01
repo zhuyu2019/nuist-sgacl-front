@@ -15,6 +15,7 @@ const api = {
     ipcRenderer.invoke('update-max-instances', type, count),
   openDownloadWindow: (url?: string, name?: string) =>
     ipcRenderer.send('open-download-window', url, name),
+  openAiAssistant: () => ipcRenderer.send('open-ai-assistant'),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
   getPendingDownloadName: () => ipcRenderer.invoke('get-pending-download-name'),
   getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),

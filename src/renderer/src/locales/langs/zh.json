@@ -313,8 +313,11 @@
       "notebook": "笔记库"
     },
     "help": {
-      "title": "帮助中心",
-      "oldVersion": "v2.6.1 版本"
+      "title": "帮助"
+    },
+    "ai": {
+      "title": "AI 管理",
+      "apiKey": "API Key 管理"
     }
   },
   "table": {

@@ -315,6 +315,10 @@
     "help": {
       "title": "Help Center",
       "oldVersion": "v2.6.1 Version"
+    },
+    "ai": {
+      "title": "AI Management",
+      "apiKey": "API Key Management"
     }
   },
   "table": {

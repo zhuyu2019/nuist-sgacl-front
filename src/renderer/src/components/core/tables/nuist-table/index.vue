@@ -35,7 +35,7 @@
             />
           </template>
           <template v-else-if="col.formatter" #default="{ row }">
-            <component :is="col.formatter(row)" />
+            <component :is="getFormatterResult(col.formatter(row))" />
           </template>
         </ElTableColumn>
       </template>
@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, watchEffect, getCurrentInstance, useAttrs } from 'vue'
+import { ref, computed, nextTick, watchEffect, getCurrentInstance, useAttrs, h, isVNode } from 'vue'
 import type { ElTable, TableProps } from 'element-plus'
 import { storeToRefs } from 'pinia'
 import { ColumnOption } from '@/types'
@@ -231,13 +231,21 @@ const shouldRenderSlotScope = (slotScope: { $index?: number }) => {
   return slotScope.$index === undefined || slotScope.$index >= 0
 }
 
+const getFormatterResult = (result: any) => {
+  if (result === null || result === undefined) return null
+  if (isVNode(result)) return result
+  if (typeof result === 'string' || typeof result === 'number') {
+    return h('span', String(result))
+  }
+  return result
+}
+
 const cleanColumnProps = (col: ColumnOption) => {
   const columnProps = { ...col }
   delete columnProps.useHeaderSlot
   delete columnProps.headerSlotName
   delete columnProps.useSlot
   delete columnProps.slotName
-  delete columnProps.formatter
   return columnProps
 }
 

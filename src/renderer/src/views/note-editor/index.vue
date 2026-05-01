@@ -24,18 +24,33 @@
         />
       </div>
     </div>
-    <NuistMarkdownEditor
-      ref="editorRef"
-      :notebook-id="notebookId"
-      :sync-scroll="windowSettings.editorSyncScroll"
-      class="flex-1"
-      @note-change="handleNoteChange"
-      @menu-command="handleMenuCommand"
-    >
-      <template #floating-menu>
-        <NoteFloatingMenu :current-notebook-id="notebookId" @command="handleMenuCommand" />
-      </template>
-    </NuistMarkdownEditor>
+    <div class="note-editor-body">
+      <NuistMarkdownEditor
+        ref="editorRef"
+        :notebook-id="notebookId"
+        :sync-scroll="windowSettings.editorSyncScroll"
+        class="editor-wrapper"
+        @note-change="handleNoteChange"
+        @menu-command="handleMenuCommand"
+        @toggle-ai-assistant="showAiPanel = !showAiPanel"
+      >
+        <template #floating-menu>
+          <NoteFloatingMenu :current-notebook-id="notebookId" @command="handleMenuCommand" />
+        </template>
+      </NuistMarkdownEditor>
+
+      <Transition name="slide-fade">
+        <NuistAiAssistant
+          v-if="showAiPanel && notebookId && currentNoteId"
+          class="ai-panel"
+          context-type="markdown"
+          :context-id="currentNoteId"
+          :context-title="currentNoteTitle"
+          @close="showAiPanel = false"
+          @insert-text="handleAiInsert"
+        />
+      </Transition>
+    </div>
     <EditorSettingsDialog v-model:visible="showSettingsDialog" />
   </div>
 </template>
@@ -44,6 +59,7 @@
 import NuistLogo from '@/components/core/base/nuist-logo/index.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistMarkdownEditor from '@/components/core/editor/nuist-markdown-editor/index.vue'
+import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
 import NoteFloatingMenu from './modules/note-floating-menu.vue'
 import EditorSettingsDialog from './modules/EditorSettingsDialog.vue'
 import {
@@ -65,7 +81,10 @@ const notebookId = computed(() => (route.query.notebookId as string) || '')
 
 const isMaximized = ref(false)
 const showSettingsDialog = ref(false)
+const showAiPanel = ref(false)
 const notebookName = ref('')
+const currentNoteId = ref('')
+const currentNoteTitle = ref('')
 
 const currentNoteInfo = ref({
   id: '',
@@ -77,6 +96,7 @@ const currentNoteInfo = ref({
 
 const historyStore = useNotebookHistoryStore()
 const windowSettings = useWindowSettingsStore()
+const editorRef = ref<InstanceType<typeof NuistMarkdownEditor>>()
 
 let studyTimer: ReturnType<typeof useStudyTimer> | null = null
 
@@ -104,6 +124,12 @@ const handleNoteChange = (info: {
   }
   
   currentNoteInfo.value = info
+  currentNoteId.value = info.id
+  currentNoteTitle.value = info.title
+}
+
+const handleAiInsert = (text: string) => {
+  editorRef.value?.insertText(text)
 }
 
 const handleMinimize = () => window.api?.minimizeWindow()
@@ -189,6 +215,8 @@ watch(
   notebookId,
   () => {
     currentNoteInfo.value = { id: '', title: '', wordCount: 0, lastEditedAt: '-', isSaved: true }
+    currentNoteId.value = ''
+    currentNoteTitle.value = ''
     if (notebookId.value) {
       loadNotebookInfo()
     }
@@ -253,6 +281,59 @@ onUnmounted(() => {
     align-items: center;
     gap: 8px;
     -webkit-app-region: no-drag;
+  }
+}
+
+.note-editor-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  border-left: 1px solid var(--el-border-color-light);
+  background: var(--el-bg-color);
+  z-index: 100;
+  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
+}
+
+.slide-fade-enter-active {
+  animation: slideIn 0.2s ease-out;
+}
+
+.slide-fade-leave-active {
+  animation: slideOut 0.15s ease-in;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
   }
 }
 

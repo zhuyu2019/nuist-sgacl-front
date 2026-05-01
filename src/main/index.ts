@@ -270,6 +270,10 @@ function registerWindowIpc(): void {
     }
   )
 
+  ipcMain.on('open-ai-assistant', () => {
+    windowManager.create('aiAssistant')
+  })
+
   ipcMain.on('open-download-window', (_event, url?: string, name?: string) => {
     pendingDownloadUrl = url || null
     pendingDownloadName = name || null

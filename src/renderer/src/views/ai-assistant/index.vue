@@ -1,0 +1,137 @@
+<template>
+  <div class="ai-assistant-page">
+    <div class="ai-assistant-header">
+      <div class="header-left">
+        <NuistLogo :size="32" />
+        <span class="app-name">NUIST SGACL</span>
+      </div>
+      <span class="title">AI 助手</span>
+      <div class="header-right">
+        <NuistIconButton
+          icon="ri-subtract-line"
+          class="window-control-btn"
+          @click="handleMinimize"
+        />
+        <NuistIconButton
+          :icon="isMaximized ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
+          class="window-control-btn"
+          @click="handleMaximize"
+        />
+        <NuistIconButton
+          icon="ri-close-line"
+          class="window-control-btn close-btn"
+          @click="handleClose"
+        />
+      </div>
+    </div>
+    <div class="ai-assistant-body">
+      <NuistAiChat />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import NuistAiChat from '@/components/core/ai/nuist-ai-chat/index.vue'
+
+defineOptions({ name: 'AiAssistantPage' })
+
+const isMaximized = ref(false)
+
+const handleMinimize = () => {
+  window.api?.minimizeWindow()
+}
+
+const handleMaximize = () => {
+  window.api?.maximizeWindow()
+  isMaximized.value = !isMaximized.value
+}
+
+const handleClose = () => {
+  window.api?.closeWindow()
+}
+</script>
+
+<style scoped lang="scss">
+.ai-assistant-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--default-bg-color);
+}
+
+.ai-assistant-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 52px;
+  background: var(--default-box-color);
+  border-bottom: 1px solid var(--nuist-gray-300);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+}
+
+.title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 500px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--nuist-gray-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.header-left {
+  position: absolute;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  z-index: 1;
+}
+
+.app-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nuist-gray-900);
+  white-space: nowrap;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.ai-assistant-body {
+  flex: 1;
+  overflow: hidden;
+}
+
+.window-control-btn {
+  margin-left: 2px;
+
+  &:hover :deep(.nuist-svg-icon) {
+    color: var(--el-color-primary);
+  }
+}
+
+.close-btn {
+  margin-right: 20px;
+
+  &:hover {
+    background-color: var(--el-color-danger) !important;
+
+    :deep(.nuist-svg-icon) {
+      color: #fff !important;
+    }
+  }
+}
+</style>

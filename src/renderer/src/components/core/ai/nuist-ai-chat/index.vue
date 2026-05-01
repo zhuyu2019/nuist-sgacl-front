@@ -1,0 +1,241 @@
+<template>
+  <div class="nuist-ai-chat">
+    <ChatSidebar
+      :conversations="conversations"
+      :active-id="currentConvId"
+      @new="handleNewConversation"
+      @select="handleSelectConversation"
+      @delete="handleDeleteConversation"
+      @rename="handleRenameConversation"
+    />
+
+    <div class="nuist-ai-chat-main">
+      <ChatWelcome
+        v-if="!currentConvId && messages.length === 0 && !streamingContent"
+        @select="handleSend"
+      />
+
+      <ChatMessages
+        v-else
+        :messages="messages"
+        :streaming-content="streamingContent"
+        :is-generating="isGenerating"
+        :loading="messagesLoading"
+        @regenerate="handleRegenerate"
+        @delete="handleDeleteMessage"
+      />
+
+      <ChatInput
+        :disabled="isGenerating"
+        :show-stop="isGenerating"
+        @send="handleSend"
+        @stop="stopGeneration"
+      >
+        <template v-if="attachments.length > 0" #prepend>
+          <div class="attachments-preview">
+            <div
+              v-for="(file, index) in attachments"
+              :key="index"
+              class="attachment-item"
+            >
+              <ElImage
+                v-if="file.type.startsWith('image/')"
+                :src="file.url"
+                fit="cover"
+                class="attachment-image"
+              />
+              <div v-else class="attachment-file">
+                <ElIcon :size="24"><Document /></ElIcon>
+                <span class="file-name">{{ file.name }}</span>
+              </div>
+              <ElIcon class="remove-btn" @click="removeAttachment(index)">
+                <Close />
+              </ElIcon>
+            </div>
+          </div>
+        </template>
+
+        <template #append>
+          <AiActionButton
+            icon="ri:brain-line"
+            :text="deepThinking ? '深度思考中' : '深度思考'"
+            type="primary"
+            :size="28"
+            :icon-size="14"
+            shape="rounded"
+            :radius="10"
+            :active="deepThinking"
+            @click="deepThinking = !deepThinking"
+          />
+          <AiActionButton
+            icon="ri:attachment-line"
+            :size="28"
+            :icon-size="14"
+            shape="rounded"
+            :radius="10"
+          />
+        </template>
+      </ChatInput>
+    </div>
+
+    <RenameDialog
+      v-model:visible="renameDialogVisible"
+      :title="renamingConv?.title"
+      @confirm="handleConfirmRename"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Document, Close } from '@element-plus/icons-vue'
+import ChatSidebar from './modules/chat-sidebar.vue'
+import ChatWelcome from './modules/chat-welcome.vue'
+import ChatMessages from './modules/chat-messages.vue'
+import ChatInput from './modules/chat-input.vue'
+import RenameDialog from './modules/rename-dialog.vue'
+import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import { useChat } from './hooks/useChat'
+import './styles/index.scss'
+
+defineOptions({ name: 'NuistAiChat' })
+
+interface AttachmentFile {
+  name: string
+  type: string
+  url: string
+}
+
+const {
+  conversations,
+  currentConvId,
+  messages,
+  streamingContent,
+  isGenerating,
+  messagesLoading,
+  loadConversations,
+  selectConversation,
+  createConversation,
+  deleteConversation,
+  renameConversation,
+  sendMessage,
+  stopGeneration,
+  regenerateMessage,
+  deleteMessage
+} = useChat()
+
+const attachments = ref<AttachmentFile[]>([])
+const deepThinking = ref(false)
+const renameDialogVisible = ref(false)
+const renamingConv = ref<any>(null)
+
+const handleNewConversation = async () => {
+  await createConversation()
+}
+
+const handleSelectConversation = async (convId: string) => {
+  await selectConversation(convId)
+}
+
+const handleDeleteConversation = async (convId: string) => {
+  await deleteConversation(convId)
+}
+
+const handleRenameConversation = (convId: string) => {
+  renamingConv.value = conversations.value.find(c => c.id === convId)
+  renameDialogVisible.value = true
+}
+
+const handleConfirmRename = async (title: string) => {
+  if (renamingConv.value) {
+    await renameConversation(renamingConv.value.id, title)
+    renamingConv.value = null
+  }
+}
+
+const handleSend = async (text: string) => {
+  await sendMessage(text)
+}
+
+const handleRegenerate = async (msg: any) => {
+  await regenerateMessage(msg)
+}
+
+const handleDeleteMessage = async (msg: any) => {
+  await deleteMessage(msg)
+}
+
+const removeAttachment = (index: number) => {
+  attachments.value.splice(index, 1)
+}
+
+onMounted(() => {
+  loadConversations()
+})
+
+onErrorCaptured((err) => {
+  console.error('[NuistAiChat] 渲染错误:', err)
+  return false
+})
+</script>
+
+<style scoped lang="scss">
+.attachments-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .attachment-item {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--el-border-color-lighter);
+
+    .attachment-image {
+      width: 100%;
+      height: 100%;
+    }
+
+    .attachment-file {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      background: var(--el-fill-color-light);
+      color: var(--el-text-color-secondary);
+
+      .file-name {
+        font-size: 10px;
+        max-width: 48px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-top: 2px;
+      }
+    }
+
+    .remove-btn {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 50%;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+
+      &:hover {
+        background: rgba(0, 0, 0, 0.7);
+      }
+    }
+  }
+}
+</style>

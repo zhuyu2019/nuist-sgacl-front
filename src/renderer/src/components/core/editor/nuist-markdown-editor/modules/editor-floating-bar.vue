@@ -13,6 +13,7 @@
       :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'"
       @click="toggleTheme($event)"
     />
+    <NuistIconButton icon="ri:ai-generate" @click="emit('toggle-ai-assistant')" />
     <NuistIconButton icon="ri:question-line" @click="emit('open-help')" />
     <NuistIconButton icon="ri:settings-3-line" @click="emit('open-settings')" />
   </div>
@@ -32,6 +33,7 @@ interface Emits {
   (e: 'toggle-mode'): void
   (e: 'open-help'): void
   (e: 'open-settings'): void
+  (e: 'toggle-ai-assistant'): void
 }
 
 withDefaults(defineProps<Props>(), {

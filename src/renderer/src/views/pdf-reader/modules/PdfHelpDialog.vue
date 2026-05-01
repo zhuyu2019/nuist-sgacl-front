@@ -1,11 +1,12 @@
 <template>
   <ElDialog
-    v-model="visible"
+    :model-value="visible"
     title="快捷键帮助"
     width="480px"
     align-center
     :close-on-click-modal="true"
     top="10vh"
+    @update:model-value="$emit('update:visible', $event)"
   >
     <div class="shortcut-list">
       <div v-for="(item, i) in shortcuts" :key="i" class="shortcut-item">
@@ -32,22 +33,13 @@ const shortcuts: ShortcutItem[] = [
   { keys: ['Ctrl', 'Alt', '0'], desc: '重置缩放' }
 ]
 
-interface Props {
+defineProps<{
   visible?: boolean
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  visible: false
-})
-
-const emit = defineEmits<{
-  (e: 'update:visible', val: boolean): void
 }>()
 
-const visible = computed({
-  get: () => props.visible,
-  set: (val) => emit('update:visible', val)
-})
+defineEmits<{
+  (e: 'update:visible', val: boolean): void
+}>()
 </script>
 
 <style scoped lang="scss">

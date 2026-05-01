@@ -1,0 +1,157 @@
+import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteMessage } from '@/api/ai-chat'
+import { useStreamResponse } from '@/hooks/useStreamResponse'
+
+export function useAssistant(contextType: string, contextId?: string) {
+  const conversations = ref<any[]>([])
+  const currentConvId = ref<string>('')
+  const messages = ref<any[]>([])
+  const loading = ref(false)
+  const streamingContent = ref('')
+
+  const { sendMessage: streamSend, stopGeneration, isGenerating } = useStreamResponse()
+
+  const loadConversations = async () => {
+    try {
+      const res = await fetchGetConversations({
+        contextType,
+        contextId
+      })
+      conversations.value = res.records || []
+    } catch (error) {
+      console.error('获取会话列表失败:', error)
+    }
+  }
+
+  const selectConversation = async (convId: string) => {
+    currentConvId.value = convId
+    messages.value = []
+    try {
+      const res = await fetchGetMessages(convId)
+      messages.value = res.records || []
+    } catch (error) {
+      console.error('获取消息失败:', error)
+    }
+  }
+
+  const createConversation = async () => {
+    try {
+      const res = await fetchCreateConversation({
+        contextType,
+        contextId
+      })
+      const conv = res as any
+      currentConvId.value = conv.id
+      messages.value = []
+      await loadConversations()
+      return conv
+    } catch (error) {
+      console.error('创建会话失败:', error)
+      return null
+    }
+  }
+
+  const sendMessage = async (
+    text: string,
+    selectedText?: string,
+    action?: string,
+    onChunk?: (chunk: string) => void
+  ) => {
+    let convId = currentConvId.value
+    if (!convId) {
+      const conv = await createConversation()
+      if (!conv) return
+      convId = conv.id
+    }
+
+    const userMsg: any = {
+      id: Date.now().toString(),
+      conversationId: convId,
+      role: 'user',
+      content: text,
+      createdAt: new Date().toISOString()
+    }
+    messages.value = [...messages.value, userMsg]
+
+    loading.value = true
+    streamingContent.value = ''
+
+    await streamSend(
+      {
+        conversationId: convId,
+        message: text,
+        selectedText,
+        action
+      },
+      (chunk) => {
+        streamingContent.value += chunk
+        onChunk?.(chunk)
+      },
+      (data) => {
+        const aiMsg: any = {
+          id: data.messageId || Date.now().toString(),
+          conversationId: data.conversationId,
+          role: 'assistant',
+          content: streamingContent.value,
+          createdAt: new Date().toISOString()
+        }
+        messages.value = [...messages.value, aiMsg]
+        streamingContent.value = ''
+        loading.value = false
+      },
+      (error) => {
+        console.error('AI响应错误:', error)
+        loading.value = false
+        streamingContent.value = ''
+        messages.value = [...messages.value, {
+          id: 'error-' + Date.now(),
+          conversationId: convId,
+          role: 'assistant' as const,
+          content: '错误: ' + error,
+          createdAt: new Date().toISOString()
+        }]
+      }
+    )
+  }
+
+  const regenerateMessage = async (msg: any) => {
+    const msgIndex = messages.value.findIndex(m => m.id === msg.id)
+    if (msgIndex === -1) return
+
+    let userMsgIndex = msgIndex - 1
+    while (userMsgIndex >= 0 && messages.value[userMsgIndex].role !== 'user') {
+      userMsgIndex--
+    }
+    if (userMsgIndex < 0) return
+
+    const userMsgContent = messages.value[userMsgIndex].content
+
+    messages.value = messages.value.slice(0, userMsgIndex)
+
+    await sendMessage(userMsgContent)
+  }
+
+  const deleteMessage = async (msg: any) => {
+    try {
+      await fetchDeleteMessage(msg.id)
+      messages.value = messages.value.filter(m => m.id !== msg.id)
+    } catch (error) {
+      console.error('删除消息失败:', error)
+    }
+  }
+
+  return {
+    conversations,
+    currentConvId,
+    messages,
+    streamingContent,
+    loading,
+    isGenerating,
+    loadConversations,
+    selectConversation,
+    createConversation,
+    sendMessage,
+    stopGeneration,
+    regenerateMessage,
+    deleteMessage
+  }
+}

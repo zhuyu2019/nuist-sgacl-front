@@ -15,11 +15,12 @@
 defineOptions({ name: 'NuistButtonTable' })
 
 interface Props {
-  type?: 'add' | 'edit' | 'delete' | 'more' | 'view'
+  type?: 'add' | 'edit' | 'delete' | 'more' | 'view' | 'setDefault'
   icon?: string
   iconClass?: string
   iconColor?: string
   buttonBgColor?: string
+  title?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {})
@@ -33,7 +34,8 @@ const defaultButtons = {
   edit: { icon: 'ri:pencil-line', class: 'bg-secondary/12 text-secondary' },
   delete: { icon: 'ri:delete-bin-5-line', class: 'bg-error/12 text-error' },
   view: { icon: 'ri:eye-line', class: 'bg-info/12 text-info' },
-  more: { icon: 'ri:more-2-fill', class: '' }
+  more: { icon: 'ri:more-2-fill', class: '' },
+  setDefault: { icon: 'ri:star-line', class: 'bg-warning/12 text-warning' }
 } as const
 
 const iconContent = computed(() => {

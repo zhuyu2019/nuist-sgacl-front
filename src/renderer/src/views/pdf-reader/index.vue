@@ -32,15 +32,28 @@
         :show-toolbar="true"
         :show-sidebar="false"
         :paper-title="docTitle"
+        class="pdf-viewer-wrapper"
         @loaded="handleLoaded"
         @ready="handleReady"
         @error="handleError"
         @menu-command="handleMenuCommand"
         @history-select="handleHistorySelect"
+        @toggle-ai-assistant="showAiPanel = !showAiPanel"
       />
       <div v-else class="pdf-empty">
         <ElEmpty :description="emptyText" />
       </div>
+
+      <Transition name="slide-fade">
+        <NuistAiAssistant
+          v-if="showAiPanel && paperId"
+          class="pdf-ai-panel"
+          context-type="pdf"
+          :context-id="paperId"
+          :context-title="docTitle"
+          @close="showAiPanel = false"
+        />
+      </Transition>
     </div>
     <PdfHelpDialog v-model:visible="showHelpDialog" />
     <PdfSettingsDialog v-model:visible="showSettingsDialog" />
@@ -49,6 +62,7 @@
 
 <script setup lang="ts">
 import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
+import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
 import PdfHelpDialog from './modules/PdfHelpDialog.vue'
 import PdfSettingsDialog from './modules/PdfSettingsDialog.vue'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
@@ -111,6 +125,7 @@ const handleError = (err: Error) => {
 
 const showHelpDialog = ref(false)
 const showSettingsDialog = ref(false)
+const showAiPanel = ref(false)
 
 const handleMenuCommand = (command: string) => {
   switch (command) {
@@ -216,7 +231,13 @@ onUnmounted(() => {
 .pdf-reader-body {
   flex: 1;
   overflow: hidden;
+  display: flex;
   position: relative;
+}
+
+.pdf-viewer-wrapper {
+  flex: 1;
+  min-width: 0;
 }
 
 .pdf-empty {
@@ -225,6 +246,47 @@ onUnmounted(() => {
   justify-content: center;
   height: 100%;
   background: var(--default-bg-color);
+}
+
+.pdf-ai-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  border-left: 1px solid var(--el-border-color-light);
+  background: var(--el-bg-color);
+  z-index: 100;
+  box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
+}
+
+.slide-fade-enter-active {
+  animation: slideIn 0.2s ease-out;
+}
+
+.slide-fade-leave-active {
+  animation: slideOut 0.15s ease-in;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
 }
 
 .window-control-btn {

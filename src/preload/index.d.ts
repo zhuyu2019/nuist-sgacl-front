@@ -26,7 +26,8 @@ interface Api {
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string) => void
   updateMaxInstances: (type: string, count: number) => void
-  openDownloadWindow: (url?: string, name?: string) => void
+    openDownloadWindow: (url?: string, name?: string) => void
+    openAiAssistant: () => void
   getPendingDownloadUrl: () => Promise<string | null>
   getPendingDownloadName: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>

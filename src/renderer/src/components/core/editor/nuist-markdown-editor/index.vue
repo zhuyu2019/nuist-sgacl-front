@@ -49,6 +49,7 @@
           @toggle-mode="toggleMode"
           @open-help="handleOpenHelp"
           @open-settings="handleOpenSettings"
+          @toggle-ai-assistant="$emit('toggle-ai-assistant')"
         />
         <EditorToolbar v-if="!isReadMode" class="editor-toolbar" @command="handleToolbarCommand" />
         <div class="editor-main" :class="{ 'is-read-mode': isReadMode }">
@@ -71,16 +72,16 @@
             @mousedown="startResize"
             :class="{ dragging: isDragging }"
           ></div>
-      <div class="preview-area">
-        <PreviewArea
-          ref="previewRef"
-          :content="content"
-          :is-read-mode="isReadMode"
-          @edit-image="handleEditImage"
-          @delete-image="handleDeleteImage"
-          @scroll="handlePreviewScroll"
-        />
-      </div>
+          <div class="preview-area">
+            <PreviewArea
+              ref="previewRef"
+              :content="content"
+              :is-read-mode="isReadMode"
+              @edit-image="handleEditImage"
+              @delete-image="handleDeleteImage"
+              @scroll="handlePreviewScroll"
+            />
+          </div>
           <OutlinePanel
             v-if="showOutline"
             ref="outlinePanelRef"
@@ -119,7 +120,7 @@
 import { Document } from '@element-plus/icons-vue'
 import EditorArea from './modules/editor-area.vue'
 import EditorToolbar from './modules/editor-toolbar.vue'
-import PreviewArea from './modules/preview-area.vue'
+import PreviewArea from './modules/preview-area-markstream.vue'
 import EditorFloatingBar from './modules/editor-floating-bar.vue'
 import ImageUploadDialog from './modules/image-upload-dialog.vue'
 import EditorHelpDialog from './modules/editor-help-dialog.vue'
@@ -152,6 +153,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
   (e: 'save'): void
   (e: 'menu-command', cmd: string): void
+  (e: 'toggle-ai-assistant'): void
   (e: 'note-change', info: {
     id: string
     title: string
@@ -247,6 +249,10 @@ const handleOutlineNavigate = (heading: { level: number; text: string; line: num
   editorRef.value?.scrollToLine(heading.line)
 }
 
+const insertText = (text: string) => {
+  editorRef.value?.insertText(text)
+}
+
 const focus = () => {
   editorRef.value?.focus()
 }
@@ -278,7 +284,7 @@ onMounted(() => {
   })
 })
 
-defineExpose({ focus })
+defineExpose({ focus, insertText, currentNoteId, currentNoteTitle })
 </script>
 
 <style scoped lang="scss">
