@@ -8,6 +8,26 @@ export function fetchGetProviderList() {
   })
 }
 
+export function fetchCreateProvider(params: Api.AiManage.ProviderCreate) {
+  return request.post({
+    url: '/api/ai/provider',
+    params
+  })
+}
+
+export function fetchUpdateProvider(providerId: string, params: Api.AiManage.ProviderUpdate) {
+  return request.put({
+    url: `/api/ai/provider/${providerId}`,
+    params
+  })
+}
+
+export function fetchDeleteProvider(providerId: string) {
+  return request.del({
+    url: `/api/ai/provider/${providerId}`
+  })
+}
+
 // ==================== API Key管理 ====================
 
 export function fetchGetApiKeyList(params?: Api.AiManage.ApiKeySearchParams) {

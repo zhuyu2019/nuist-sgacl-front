@@ -453,8 +453,21 @@ declare namespace Api {
       name: string
       displayName?: string
       apiBaseUrl?: string
-      defaultModel?: string
       isActive: number
+    }
+
+    interface ProviderCreate {
+      name: string
+      displayName?: string
+      apiBaseUrl?: string
+      isActive?: number
+    }
+
+    interface ProviderUpdate {
+      name?: string
+      displayName?: string
+      apiBaseUrl?: string
+      isActive?: number
     }
 
     interface ApiKeyItem {
@@ -462,6 +475,11 @@ declare namespace Api {
       providerId: string
       providerName?: string
       model?: string
+      supportImage: number
+      supportVideo: number
+      supportDocument: number
+      enableThinking: number
+      contextLength: number
       isDefault: number
       createdAt?: string
     }
@@ -476,6 +494,11 @@ declare namespace Api {
       providerId: string
       apiKey: string
       model?: string
+      supportImage?: number
+      supportVideo?: number
+      supportDocument?: number
+      enableThinking?: number
+      contextLength?: number
       isDefault?: number
     }
 
@@ -483,6 +506,11 @@ declare namespace Api {
       providerId?: string
       apiKey?: string
       model?: string
+      supportImage?: number
+      supportVideo?: number
+      supportDocument?: number
+      enableThinking?: number
+      contextLength?: number
       isDefault?: number
     }
 

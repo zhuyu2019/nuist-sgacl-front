@@ -1,177 +1,294 @@
 <template>
   <div class="api-key-page nuist-full-height">
-    <ApiKeySearch v-model="searchForm" @search="handleSearch" @reset="resetSearchParams" />
+    <ElRow :gutter="12" class="flex-1 min-h-0">
+      <ElCol :span="8" class="h-full">
+        <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
+          <NuistTableHeader
+            :loading="providerLoading"
+            v-model:columns="providerColumnChecks"
+            layout="refresh,size,columns,settings"
+            @refresh="loadProviders"
+          >
+            <template #left>
+              <ElButton @click="showProviderDialog('add')" v-ripple>新增供应商</ElButton>
+            </template>
+          </NuistTableHeader>
 
-    <ElCard class="nuist-table-card">
-      <NuistTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
-        <template #left>
-          <ElSpace wrap>
-            <ElButton type="primary" v-ripple @click="showDialog('add')">新增 API Key</ElButton>
-          </ElSpace>
-        </template>
-      </NuistTableHeader>
+          <NuistTable
+            row-key="id"
+            :loading="providerLoading"
+            :columns="providerColumns"
+            :data="providerList"
+            :stripe="false"
+            highlight-current-row
+            @current-change="handleProviderSelect"
+          />
+        </ElCard>
+      </ElCol>
 
-      <NuistTable
-        :loading="loading"
-        :data="data"
-        :columns="columns"
-        :pagination="pagination"
-        @pagination:size-change="handleSizeChange"
-        @pagination:current-change="handleCurrentChange"
-      />
+      <ElCol :span="16" class="h-full">
+        <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
+          <NuistTableHeader
+            v-model:columns="keyColumnChecks"
+            :loading="keyLoading"
+            layout="refresh,size,columns"
+            @refresh="loadApiKeys"
+          >
+            <template #left>
+              <ElButton type="primary" :disabled="!currentProviderId" v-ripple @click="showKeyDialog('add')">
+                新增 API Key
+              </ElButton>
+            </template>
+          </NuistTableHeader>
 
-      <ApiKeyDialog
-        v-model:visible="dialogVisible"
-        :type="dialogType"
-        :row-data="currentRow as ApiKeyItem"
-        @success="handleSuccess"
-      />
-    </ElCard>
+          <ElEmpty v-if="!currentProviderId" description="请先选择左侧 AI 供应商" />
+          <NuistTable
+            v-else
+            row-key="id"
+            :loading="keyLoading"
+            :columns="keyColumns"
+            :data="keyList"
+            :stripe="false"
+          />
+        </ElCard>
+      </ElCol>
+    </ElRow>
+
+    <ProviderDialog
+      v-model:visible="providerDialogVisible"
+      :type="providerDialogType"
+      :row-data="currentProviderRow"
+      @success="handleProviderSuccess"
+    />
+
+    <ApiKeyDialog
+      v-model:visible="keyDialogVisible"
+      :type="keyDialogType"
+      :row-data="currentKeyRow as ApiKeyItem"
+      :provider-id="currentProviderId"
+      @success="handleKeySuccess"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useTable } from '@/hooks/core/useTable'
+import { useTableColumns } from '@/hooks/core/useTableColumns'
 import {
+  fetchGetProviderList,
+  fetchDeleteProvider,
   fetchGetApiKeyList,
   fetchDeleteApiKey,
   fetchSetDefaultApiKey
 } from '@/api/ai-chat'
 import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
 import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
-import ApiKeySearch from './modules/api-key-search.vue'
+import ProviderDialog from './modules/provider-dialog.vue'
 import ApiKeyDialog from './modules/api-key-dialog.vue'
-import { DialogType } from '@/types'
 import type { VNode } from 'vue'
 
 defineOptions({ name: 'AiApiKey' })
 
+type ProviderItem = Api.AiManage.ProviderItem
 type ApiKeyItem = Api.AiManage.ApiKeyItem
 
-const dialogType = ref<DialogType>('add')
-const dialogVisible = ref(false)
-const currentRow = ref<Partial<ApiKeyItem>>({})
+const providerLoading = ref(false)
+const providerList = ref<ProviderItem[]>([])
+const currentProviderId = ref<string>('')
+const currentProviderName = ref<string>('')
 
-const searchForm = ref<Api.AiManage.ApiKeySearchParams>({
-  current: 1,
-  size: 20,
-  providerId: undefined,
-  model: undefined,
-  isDefault: undefined
-})
+const keyLoading = ref(false)
+const keyList = ref<ApiKeyItem[]>([])
 
-const {
-  columns,
-  columnChecks,
-  data,
-  loading,
-  pagination,
-  getData,
-  replaceSearchParams,
-  resetSearchParams,
-  handleSizeChange,
-  handleCurrentChange,
-  refreshData
-} = useTable({
-  core: {
-    apiFn: fetchGetApiKeyList,
-    apiParams: searchForm.value,
-    columnsFactory: () => [
-      { type: 'index', width: 60, label: '序号', align: 'center' },
-      {
-        prop: 'providerName',
-        label: 'AI提供商',
-        minWidth: 120,
-        align: 'center'
-      },
-      {
-        prop: 'model',
-        label: '模型',
-        minWidth: 140,
-        align: 'center',
-        formatter: (row: ApiKeyItem) => row.model || '-'
-      },
-      {
-        prop: 'isDefault',
-        label: '状态',
-        width: 100,
-        align: 'center',
-        formatter: (row: ApiKeyItem) => {
-          return row.isDefault === 1
-            ? h(ElTag, { type: 'success' }, () => '默认')
-            : h(ElTag, { type: 'info' }, () => '备用')
-        }
-      },
-      {
-        prop: 'createdAt',
-        label: '创建时间',
-        minWidth: 160,
-        align: 'center',
-        formatter: (row: ApiKeyItem) => row.createdAt || '-'
-      },
-      {
-        prop: 'operation',
-        label: '操作',
-        width: 180,
-        align: 'center',
-        fixed: 'right',
-        formatter: (row: ApiKeyItem) => {
-          const buttons: VNode[] = []
-          
-          if (row.isDefault !== 1) {
-            buttons.push(
-              h(NuistButtonTable, {
-                type: 'edit',
-                title: '编辑',
-                onClick: () => showDialog('edit', row)
-              })
-            )
-            buttons.push(
-              h(NuistButtonTable, {
-                type: 'setDefault',
-                title: '设为默认',
-                onClick: () => handleSetDefault(row)
-              })
-            )
-          }
-          
-          buttons.push(
-            h(NuistButtonTable, {
-              type: 'delete',
-              onClick: () => handleDelete(row)
-            })
-          )
-          
-          return h('div', { class: 'flex justify-center gap-1' }, buttons)
-        }
-      }
-    ]
-  }
-})
-
-const handleSearch = (params: Api.AiManage.ApiKeySearchParams) => {
-  replaceSearchParams(params)
-  getData()
-}
-
-const showDialog = (type: DialogType, row?: ApiKeyItem) => {
-  dialogType.value = type
-  currentRow.value = row || {}
-  dialogVisible.value = true
-}
-
-const handleSuccess = () => {
-  dialogVisible.value = false
-  currentRow.value = {}
-  getData()
-}
-
-const handleDelete = async (row: ApiKeyItem) => {
+const loadProviders = async () => {
+  providerLoading.value = true
   try {
-    await ElMessageBox.confirm('确定删除该API Key吗？', '提示', { type: 'warning' })
+    const res = await fetchGetProviderList()
+    providerList.value = res.records || []
+  } catch (error) {
+    console.error('获取供应商列表失败:', error)
+  } finally {
+    providerLoading.value = false
+  }
+}
+
+const loadApiKeys = async () => {
+  if (!currentProviderId.value) return
+  keyLoading.value = true
+  try {
+    const res = await fetchGetApiKeyList({
+      current: 1,
+      size: 100,
+      providerId: currentProviderId.value
+    })
+    keyList.value = res.records || []
+  } catch (error) {
+    console.error('获取API Key列表失败:', error)
+  } finally {
+    keyLoading.value = false
+  }
+}
+
+const handleProviderSelect = (row: ProviderItem) => {
+  if (row) {
+    currentProviderId.value = row.id
+    currentProviderName.value = row.displayName || row.name
+    loadApiKeys()
+  }
+}
+
+const { columns: providerColumns, columnChecks: providerColumnChecks } = useTableColumns(() => [
+  {
+    prop: 'displayName',
+    label: '供应商名称',
+    minWidth: 120,
+    align: 'center',
+    formatter: (row: ProviderItem) => row.displayName || row.name
+  },
+  {
+    prop: 'isActive',
+    label: '状态',
+    width: 80,
+    align: 'center',
+    formatter: (row: ProviderItem) => {
+      return row.isActive === 1
+        ? h(ElTag, { type: 'success' }, () => '启用')
+        : h(ElTag, { type: 'info' }, () => '禁用')
+    }
+  },
+  {
+    prop: 'operation',
+    label: '操作',
+    width: 100,
+    align: 'center',
+    fixed: 'right',
+    formatter: (row: ProviderItem) => {
+      return h('div', { class: 'flex justify-center gap-1' }, [
+        h(NuistButtonTable, {
+          type: 'edit',
+          onClick: () => showProviderDialog('edit', row)
+        }),
+        h(NuistButtonTable, {
+          type: 'delete',
+          onClick: () => handleDeleteProvider(row)
+        })
+      ])
+    }
+  }
+])
+
+const { columns: keyColumns, columnChecks: keyColumnChecks } = useTableColumns(() => [
+  {
+    prop: 'model',
+    label: '模型',
+    minWidth: 160,
+    align: 'center',
+    formatter: (row: ApiKeyItem) => row.model || '-'
+  },
+  {
+    prop: 'isDefault',
+    label: '状态',
+    width: 100,
+    align: 'center',
+    formatter: (row: ApiKeyItem) => {
+      return row.isDefault === 1
+        ? h(ElTag, { type: 'success' }, () => '默认')
+        : h(ElTag, { type: 'info' }, () => '备用')
+    }
+  },
+  {
+    prop: 'createdAt',
+    label: '创建时间',
+    minWidth: 160,
+    align: 'center',
+    formatter: (row: ApiKeyItem) => row.createdAt || '-'
+  },
+  {
+    prop: 'operation',
+    label: '操作',
+    width: 180,
+    align: 'center',
+    fixed: 'right',
+    formatter: (row: ApiKeyItem) => {
+      const buttons: VNode[] = []
+
+      if (row.isDefault !== 1) {
+        buttons.push(
+          h(NuistButtonTable, {
+            type: 'edit',
+            title: '编辑',
+            onClick: () => showKeyDialog('edit', row)
+          })
+        )
+        buttons.push(
+          h(NuistButtonTable, {
+            type: 'setDefault',
+            title: '设为默认',
+            onClick: () => handleSetDefault(row)
+          })
+        )
+      }
+
+      buttons.push(
+        h(NuistButtonTable, {
+          type: 'delete',
+          onClick: () => handleDeleteKey(row)
+        })
+      )
+
+      return h('div', { class: 'flex justify-center gap-1' }, buttons)
+    }
+  }
+])
+
+const providerDialogVisible = ref(false)
+const providerDialogType = ref<'add' | 'edit'>('add')
+const currentProviderRow = ref<ProviderItem>()
+
+const showProviderDialog = (type: 'add' | 'edit', row?: ProviderItem) => {
+  providerDialogType.value = type
+  currentProviderRow.value = row
+  providerDialogVisible.value = true
+}
+
+const handleProviderSuccess = () => {
+  loadProviders()
+}
+
+const handleDeleteProvider = async (row: ProviderItem) => {
+  try {
+    await ElMessageBox.confirm(`确定删除供应商 "${row.displayName || row.name}" 吗？`, '提示', { type: 'warning' })
+    await fetchDeleteProvider(row.id)
+    ElMessage.success('删除成功')
+    if (currentProviderId.value === row.id) {
+      currentProviderId.value = ''
+      keyList.value = []
+    }
+    loadProviders()
+  } catch (error: any) {
+    if (error !== 'cancel') console.error('删除失败:', error)
+  }
+}
+
+const keyDialogVisible = ref(false)
+const keyDialogType = ref<'add' | 'edit'>('add')
+const currentKeyRow = ref<Partial<ApiKeyItem>>({})
+
+const showKeyDialog = (type: 'add' | 'edit', row?: ApiKeyItem) => {
+  keyDialogType.value = type
+  currentKeyRow.value = row || {}
+  keyDialogVisible.value = true
+}
+
+const handleKeySuccess = () => {
+  loadApiKeys()
+}
+
+const handleDeleteKey = async (row: ApiKeyItem) => {
+  try {
+    await ElMessageBox.confirm('确定删除该 API Key 吗？', '提示', { type: 'warning' })
     await fetchDeleteApiKey(row.id)
     ElMessage.success('删除成功')
-    getData()
+    loadApiKeys()
   } catch (error: any) {
     if (error !== 'cancel') console.error('删除失败:', error)
   }
@@ -181,9 +298,31 @@ const handleSetDefault = async (row: ApiKeyItem) => {
   try {
     await fetchSetDefaultApiKey(row.id)
     ElMessage.success('已设为默认')
-    getData()
+    loadApiKeys()
   } catch (error) {
     console.error('设置默认失败:', error)
   }
 }
+
+onMounted(() => {
+  loadProviders()
+})
 </script>
+
+<style scoped lang="scss">
+.api-key-page {
+  display: flex;
+  flex-direction: column;
+
+  :deep(.el-row) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  :deep(.el-card__body) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+}
+</style>

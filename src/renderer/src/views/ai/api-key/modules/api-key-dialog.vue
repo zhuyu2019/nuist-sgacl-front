@@ -2,12 +2,17 @@
   <ElDialog
     v-model="dialogVisible"
     :title="type === 'add' ? '新增 API Key' : '编辑 API Key'"
-    width="520px"
+    width="600px"
     @opened="handleOpened"
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
       <ElFormItem label="AI提供商" prop="providerId">
-        <ElSelect v-model="form.providerId" placeholder="请选择AI提供商" style="width: 100%">
+        <ElSelect
+          v-model="form.providerId"
+          placeholder="请选择AI提供商"
+          style="width: 100%"
+          :disabled="type === 'add' && !!providerId"
+        >
           <ElOption
             v-for="item in providerList"
             :key="item.id"
@@ -27,7 +32,28 @@
       </ElFormItem>
 
       <ElFormItem label="模型" prop="model">
-        <ElInput v-model="form.model" placeholder="留空使用提供商默认模型" />
+        <ElInput v-model="form.model" placeholder="请输入模型名称" />
+      </ElFormItem>
+
+      <ElFormItem label="能力支持">
+        <ElSpace wrap>
+          <ElCheckbox v-model="form.supportImage">图片理解</ElCheckbox>
+          <ElCheckbox v-model="form.supportVideo">视频理解</ElCheckbox>
+          <ElCheckbox v-model="form.supportDocument">文档理解</ElCheckbox>
+          <ElCheckbox v-model="form.enableThinking">开启思考</ElCheckbox>
+        </ElSpace>
+      </ElFormItem>
+
+      <ElFormItem label="上下文长度" prop="contextLength">
+        <ElInputNumber
+          v-model="form.contextLength"
+          :min="1024"
+          :max="128000"
+          :step="1024"
+          placeholder="上下文长度"
+          style="width: 200px"
+        />
+        <span class="ml-2 text-gray-400">tokens</span>
       </ElFormItem>
 
       <ElFormItem label="设为默认">
@@ -52,6 +78,7 @@ const props = defineProps<{
   visible: boolean
   type: 'add' | 'edit'
   rowData?: Api.AiManage.ApiKeyItem
+  providerId?: string
 }>()
 
 const emit = defineEmits<{
@@ -72,6 +99,11 @@ const form = reactive({
   providerId: undefined as string | undefined,
   apiKey: '',
   model: '',
+  supportImage: false,
+  supportVideo: false,
+  supportDocument: false,
+  enableThinking: false,
+  contextLength: 4096,
   isDefault: false
 })
 
@@ -91,7 +123,14 @@ const handleOpened = async () => {
   if (props.type === 'edit' && props.rowData) {
     form.providerId = props.rowData.providerId
     form.model = props.rowData.model || ''
+    form.supportImage = props.rowData.supportImage === 1
+    form.supportVideo = props.rowData.supportVideo === 1
+    form.supportDocument = props.rowData.supportDocument === 1
+    form.enableThinking = props.rowData.enableThinking === 1
+    form.contextLength = props.rowData.contextLength || 4096
     form.isDefault = props.rowData.isDefault === 1
+  } else if (props.type === 'add' && props.providerId) {
+    form.providerId = props.providerId
   }
 
   nextTick(() => {
@@ -106,6 +145,11 @@ watch(
       form.providerId = undefined
       form.apiKey = ''
       form.model = ''
+      form.supportImage = false
+      form.supportVideo = false
+      form.supportDocument = false
+      form.enableThinking = false
+      form.contextLength = 4096
       form.isDefault = false
     }
   }
@@ -118,14 +162,19 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     const params = {
-      providerId: Number(form.providerId!),
+      providerId: form.providerId!,
       apiKey: form.apiKey,
       model: form.model || undefined,
+      supportImage: form.supportImage ? 1 : 0,
+      supportVideo: form.supportVideo ? 1 : 0,
+      supportDocument: form.supportDocument ? 1 : 0,
+      enableThinking: form.enableThinking ? 1 : 0,
+      contextLength: form.contextLength,
       isDefault: form.isDefault ? 1 : 0
-    } as Api.AiManage.ApiKeyCreate
+    }
 
     if (props.type === 'add') {
-      await fetchCreateApiKey(params)
+      await fetchCreateApiKey(params as Api.AiManage.ApiKeyCreate)
       ElMessage.success('创建成功')
     } else if (props.rowData) {
       await fetchUpdateApiKey(props.rowData.id, params)
