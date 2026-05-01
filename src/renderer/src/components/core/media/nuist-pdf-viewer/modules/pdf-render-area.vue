@@ -68,6 +68,10 @@ defineExpose({
 }
 
 .custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.3s ease;
+
   &::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -78,11 +82,20 @@ defineExpose({
   }
 
   &::-webkit-scrollbar-thumb {
-    background: var(--nuist-gray-400);
+    background: transparent;
     border-radius: 4px;
+    transition: background 0.3s ease;
+  }
 
-    &:hover {
-      background: var(--nuist-gray-500);
+  &:hover {
+    scrollbar-color: var(--nuist-gray-400) transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--nuist-gray-400);
+
+      &:hover {
+        background: var(--nuist-gray-500);
+      }
     }
   }
 }

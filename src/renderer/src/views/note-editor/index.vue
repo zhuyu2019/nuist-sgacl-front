@@ -54,6 +54,7 @@ import {
 } from '@/api/note-manage'
 import { useNotebookHistoryStore } from '@/store/modules/notebookHistory'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
+import { useStudyTimer } from '@/hooks/useStudyTimer'
 
 defineOptions({ name: 'NoteEditor' })
 
@@ -77,6 +78,8 @@ const currentNoteInfo = ref({
 const historyStore = useNotebookHistoryStore()
 const windowSettings = useWindowSettingsStore()
 
+let studyTimer: ReturnType<typeof useStudyTimer> | null = null
+
 const headerTitle = computed(() => {
   if (!notebookName.value) return ''
   if (!currentNoteInfo.value.title) return notebookName.value
@@ -90,11 +93,24 @@ const handleNoteChange = (info: {
   lastEditedAt: string
   isSaved: boolean
 }) => {
+  if (currentNoteInfo.value.id && currentNoteInfo.value.id !== info.id) {
+    studyTimer?.endSession()
+    studyTimer = null
+  }
+  
+  if (info.id && info.id !== currentNoteInfo.value.id) {
+    studyTimer = useStudyTimer('note', info.id)
+    studyTimer.startSession()
+  }
+  
   currentNoteInfo.value = info
 }
 
 const handleMinimize = () => window.api?.minimizeWindow()
-const handleClose = () => window.api?.closeWindow()
+const handleClose = () => {
+  studyTimer?.endSession()
+  window.api?.closeWindow()
+}
 
 const handleMaximize = () => {
   window.api?.maximizeWindow()
@@ -179,6 +195,10 @@ watch(
   },
   { immediate: true }
 )
+
+onUnmounted(() => {
+  studyTimer?.endSession()
+})
 </script>
 
 <style scoped lang="scss">

@@ -23,7 +23,7 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
-  openPdfReader: (pdfUrl: string, title?: string) => void
+  openPdfReader: (pdfUrl: string, title?: string, paperId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string) => void
   updateMaxInstances: (type: string, count: number) => void
   openDownloadWindow: (url?: string, name?: string) => void

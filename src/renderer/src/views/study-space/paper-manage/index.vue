@@ -128,6 +128,24 @@ const {
         align: 'center'
       },
       {
+        prop: 'tags',
+        label: '标签',
+        minWidth: 150,
+        align: 'center',
+        formatter: (row: PaperListItem) =>
+          h(
+            'div',
+            { class: 'flex flex-wrap gap-1 justify-center' },
+            (row.tags || []).map((tag) =>
+              h(ElTag, {
+                color: tag.color,
+                effect: 'dark',
+                size: 'small'
+              }, () => tag.name)
+            )
+          )
+      },
+      {
         prop: 'createTime',
         label: '创建时间',
         width: 170,
@@ -146,8 +164,9 @@ const {
               row.pdfUrl &&
                 h(NuistButtonTable, {
                   type: 'view',
+                  tooltip: '打开',
                   onClick: () =>
-                    window.api?.openPdfReader(row.pdfUrl || '', row.title || row.pdfName)
+                    window.api?.openPdfReader(row.pdfUrl || '', row.title || row.pdfName, String(row.id))
                 }),
               row.pdfUrl &&
                 h(NuistButtonTable, {

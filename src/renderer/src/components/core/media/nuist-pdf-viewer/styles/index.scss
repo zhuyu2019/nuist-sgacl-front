@@ -102,6 +102,18 @@
 .dark {
   .pdf-viewer-wrapper {
     background-color: #1a1a1a;
+
+    &:hover {
+      scrollbar-color: var(--nuist-gray-500) transparent;
+
+      &::-webkit-scrollbar-thumb {
+        background: var(--nuist-gray-500);
+
+        &:hover {
+          background: var(--nuist-gray-600);
+        }
+      }
+    }
   }
 
   .pdf-page-container canvas {

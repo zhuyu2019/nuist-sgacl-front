@@ -7,8 +7,8 @@ const api = {
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
-  openPdfReader: (pdfUrl: string, title?: string) =>
-    ipcRenderer.send('open-pdf-reader', pdfUrl, title),
+  openPdfReader: (pdfUrl: string, title?: string, paperId?: string) =>
+    ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId),
   openNoteEditor: (notebookId: string, noteId?: string) =>
     ipcRenderer.send('open-note-editor', { notebookId, noteId }),
   updateMaxInstances: (type: string, count: number) =>

@@ -225,7 +225,8 @@
       "title": "Dashboard",
       "console": "Console",
       "analysis": "Analysis",
-      "ecommerce": "Ecommerce"
+      "ecommerce": "Ecommerce",
+      "studystats": "Study Stats"
     },
     "widgets": {
       "title": "Components",

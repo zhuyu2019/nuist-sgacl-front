@@ -34,6 +34,9 @@
               }"
             />
           </template>
+          <template v-else-if="col.formatter" #default="{ row }">
+            <component :is="col.formatter(row)" />
+          </template>
         </ElTableColumn>
       </template>
 
@@ -234,6 +237,7 @@ const cleanColumnProps = (col: ColumnOption) => {
   delete columnProps.headerSlotName
   delete columnProps.useSlot
   delete columnProps.slotName
+  delete columnProps.formatter
   return columnProps
 }
 

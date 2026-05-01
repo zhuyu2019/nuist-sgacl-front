@@ -252,10 +252,11 @@ function registerWindowIpc(): void {
     return true
   })
 
-  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string) => {
+  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string, paperId?: string) => {
     enforceMaxInstances('pdfReader')
     const params: Record<string, string> = { url: pdfUrl }
     if (title) params.title = title
+    if (paperId) params.paperId = paperId
     windowManager.create('pdfReader', params)
   })
 

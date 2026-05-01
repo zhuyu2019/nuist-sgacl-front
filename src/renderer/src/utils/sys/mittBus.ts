@@ -55,6 +55,8 @@ type Events = {
   openChat: void
   // 打开锁屏事件 - 无参数
   openLockScreen: void
+  // 待办更新事件 - 无参数
+  todoUpdated: void
 }
 
 // 创建类型安全的事件总线实例

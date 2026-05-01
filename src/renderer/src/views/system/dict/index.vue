@@ -4,10 +4,10 @@
     <!-- 查询区域 -->
     <DictSearch v-model="searchForm" @search="handleSearch" @reset="resetSearch" />
 
-    <ElRow :gutter="12" class="flex-1" style="height: calc(100% - 60px)">
+    <ElRow :gutter="12" class="flex-1 min-h-0 mt-3">
       <!-- 左侧：字典类型 -->
       <ElCol :span="10" class="h-full">
-        <ElCard class="nuist-table-card h-full flex flex-col">
+        <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
           <NuistTableHeader
             :loading="typeLoading"
             layout="refresh,size,fullscreen,columns,settings"
@@ -34,7 +34,7 @@
 
       <!-- 右侧：字典数据 -->
       <ElCol :span="14" class="h-full">
-        <ElCard class="nuist-table-card h-full flex flex-col">
+        <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
           <NuistTableHeader :loading="dataLoading" layout="refresh" @refresh="loadDictData">
             <template #left>
               <ElSpace wrap>
@@ -45,7 +45,7 @@
             </template>
           </NuistTableHeader>
 
-          <div v-if="!currentTypeId" class="flex-cc h-60 text-g-500">请先选择左侧字典类型</div>
+          <ElEmpty v-if="!currentTypeId" description="请先选择左侧字典类型" />
           <NuistTable
             v-else
             row-key="id"
@@ -347,14 +347,20 @@ const deleteData = async (row: DictDataItem) => {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .dict-page {
   display: flex;
   flex-direction: column;
-}
-.dict-page :deep(.el-card__body) {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+
+  :deep(.el-row) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  :deep(.el-card__body) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
 }
 </style>

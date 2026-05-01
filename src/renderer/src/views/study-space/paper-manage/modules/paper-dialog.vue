@@ -73,6 +73,11 @@
       <ElFormItem label="关键词">
         <ElInput v-model="formData.keywords" placeholder="请输入关键词，多个用逗号分隔" />
       </ElFormItem>
+
+      <!-- 标签 -->
+      <ElFormItem label="标签">
+        <NuistTagSelector v-model="formData.tagIds" />
+      </ElFormItem>
     </ElForm>
 
     <template #footer>
@@ -92,6 +97,8 @@ import {
   fetchCreatePaper,
   fetchUpdatePaper
 } from '@/api/paper-manage'
+import { fetchGetPaperTags, fetchAddPaperTags } from '@/api/tag-manage'
+import NuistTagSelector from '@/components/core/forms/nuist-tag-selector/index.vue'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
 
 interface Props {
@@ -130,7 +137,8 @@ const formData = reactive({
   publishYear: undefined as number | undefined,
   pdfUrl: '',
   pdfName: '',
-  keywords: ''
+  keywords: '',
+  tagIds: [] as string[]
 })
 
 const titlePlaceholder = computed(() => {
@@ -142,7 +150,7 @@ const rules: FormRules = {
   pdfUrl: [{ required: true, message: '请上传PDF文件', trigger: 'change' }]
 }
 
-const initFormData = () => {
+const initFormData = async () => {
   const isEdit = dialogType.value === 'edit' && props.paperData
   const row = props.paperData
 
@@ -154,7 +162,8 @@ const initFormData = () => {
     publishYear: isEdit && row ? row.publishYear : undefined,
     pdfUrl: isEdit && row ? row.pdfUrl || '' : '',
     pdfName: isEdit && row ? row.pdfName || '' : '',
-    keywords: isEdit && row ? row.keywords || '' : ''
+    keywords: isEdit && row ? row.keywords || '' : '',
+    tagIds: [] as string[]
   })
 
   fileList.value = []
@@ -170,6 +179,15 @@ const initFormData = () => {
         status: 'success'
       } as UploadFile
     ]
+  }
+
+  if (isEdit && row?.id) {
+    try {
+      const tags = await fetchGetPaperTags(row.id)
+      formData.tagIds = tags.map((t) => t.id)
+    } catch (error) {
+      console.error('加载论文标签失败:', error)
+    }
   }
 }
 
@@ -270,17 +288,24 @@ const handleSubmit = async () => {
       keywords: formData.keywords
     }
 
+    let paperId: string | undefined
+
     if (dialogType.value === 'add') {
-      await fetchCreatePaper(params)
+      const res = await fetchCreatePaper(params)
+      paperId = res?.id || props.paperData?.id
       ElMessage.success('新增成功')
     } else {
-      const paperId = props.paperData?.id
+      paperId = props.paperData?.id
       if (!paperId) {
         ElMessage.error('论文ID不存在')
         return
       }
       await fetchUpdatePaper(paperId, params)
       ElMessage.success('更新成功')
+    }
+
+    if (paperId && formData.tagIds.length > 0) {
+      await fetchAddPaperTags(paperId, formData.tagIds)
     }
 
     isSubmitted.value = true

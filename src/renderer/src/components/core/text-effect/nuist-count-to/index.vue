@@ -22,6 +22,7 @@ interface CountToProps {
   suffix?: string
   easing?: keyof typeof TransitionPresets
   disabled?: boolean
+  formatter?: (value: number) => string
 }
 
 interface CountToEmits {
@@ -61,7 +62,8 @@ const props = withDefaults(defineProps<CountToProps>(), {
   prefix: '',
   suffix: '',
   easing: DEFAULT_EASING,
-  disabled: false
+  disabled: false,
+  formatter: undefined
 })
 
 const emit = defineEmits<CountToEmits>()
@@ -141,6 +143,10 @@ const formattedValue = computed(() => {
 
   if (!Number.isFinite(value)) {
     return `${props.prefix}0${props.suffix}`
+  }
+
+  if (props.formatter) {
+    return props.formatter(value)
   }
 
   const formattedNumber = formatNumber(value, safeDecimals.value, props.decimal, props.separator)

@@ -52,12 +52,16 @@ import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
 import PdfHelpDialog from './modules/PdfHelpDialog.vue'
 import PdfSettingsDialog from './modules/PdfSettingsDialog.vue'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
+import { useStudyTimer } from '@/hooks/useStudyTimer'
 
 defineOptions({ name: 'PdfReader' })
 
 const windowSettings = useWindowSettingsStore()
 
 const route = useRoute()
+
+const paperId = ref<string | null>(null)
+let studyTimer: ReturnType<typeof useStudyTimer> | null = null
 
 const relativeUrl = computed(() => {
   const url = route.query.url as string
@@ -82,6 +86,12 @@ onMounted(() => {
   if (title) {
     docTitle.value = decodeURIComponent(title)
   }
+  
+  const id = route.query.paperId as string
+  if (id) {
+    paperId.value = id
+    studyTimer = useStudyTimer('paper', id)
+  }
 })
 
 const handleLoaded = (info: { totalPages: number; title?: string; author?: string }) => {
@@ -90,6 +100,7 @@ const handleLoaded = (info: { totalPages: number; title?: string; author?: strin
 
 const handleReady = () => {
   loading.value = false
+  studyTimer?.startSession()
 }
 
 const handleError = (err: Error) => {
@@ -135,8 +146,13 @@ const handleMaximize = () => {
 }
 
 const handleClose = () => {
+  studyTimer?.endSession()
   window.api?.closeWindow()
 }
+
+onUnmounted(() => {
+  studyTimer?.endSession()
+})
 </script>
 
 <style lang="scss" scoped>

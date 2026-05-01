@@ -230,6 +230,7 @@ declare namespace Api {
       keywords?: string
       createTime?: string
       updateTime?: string
+      tags?: Api.TagManage.TagListItem[]
     }
 
     /** 论文搜索参数 */
@@ -317,6 +318,7 @@ declare namespace Api {
       lastEditedAt?: string
       createTime?: string
       updateTime?: string
+      tags?: Api.TagManage.TagListItem[]
     }
 
     /** 笔记搜索参数 */
@@ -332,6 +334,115 @@ declare namespace Api {
     interface NoteUpdateParams {
       title?: string
       content?: string
+    }
+  }
+
+  /** 标签管理类型 */
+  namespace TagManage {
+    /** 标签列表项 */
+    interface TagListItem {
+      id: string
+      name: string
+      color: string
+      sortOrder: number
+    }
+
+    /** 标签列表响应 */
+    type TagListResponse = {
+      records: TagListItem[]
+      total: number
+    }
+
+    /** 标签创建参数 */
+    interface TagCreateParams {
+      name: string
+      color?: string
+    }
+
+    /** 标签更新参数 */
+    interface TagUpdateParams {
+      name?: string
+      color?: string
+      sortOrder?: number
+    }
+  }
+
+  /** 学习时长管理类型 */
+  namespace StudyManage {
+    /** 开始学习参数 */
+    interface StudyStartParams {
+      resourceType: string
+      resourceId: string
+    }
+
+    /** 心跳更新参数 */
+    interface StudyHeartbeatParams {
+      resourceType: string
+      resourceId: string
+      duration: number
+    }
+
+    /** 结束学习参数 */
+    interface StudyEndParams {
+      resourceType: string
+      resourceId: string
+      duration: number
+    }
+
+    /** 学习记录项 */
+    interface StudyRecordItem {
+      id: string
+      resourceType: string
+      resourceId: string
+      startTime: string
+      endTime?: string
+      duration: number
+    }
+
+    /** 每日统计项 */
+    interface StudyDailyItem {
+      statDate: string
+      paperDuration: number
+      noteDuration: number
+      totalDuration: number
+      paperCount: number
+      noteCount: number
+    }
+
+    /** 学习汇总 */
+    interface StudySummary {
+      totalDuration: number
+      paperDuration: number
+      noteDuration: number
+      totalDays: number
+      avgDailyDuration: number
+    }
+
+    /** 学习记录搜索参数 */
+    interface StudySearchParams {
+      startDate?: string
+      endDate?: string
+      current: number
+      size: number
+    }
+
+    /** 学习记录列表响应 */
+    type StudyRecordList = Api.Common.PaginatedResponse<StudyRecordItem>
+  }
+
+  namespace TodoManage {
+    interface TodoItem {
+      id: string
+      content: string
+      date: string
+      completed: number
+      createTime?: string
+    }
+
+    interface TodoMonthItem {
+      date: string
+      count: number
+      completed: number
     }
   }
 }
