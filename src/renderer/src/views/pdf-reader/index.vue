@@ -32,7 +32,8 @@
         :show-toolbar="true"
         :show-sidebar="false"
         :paper-title="docTitle"
-        class="pdf-viewer-wrapper"
+        class="pdf-viewer-area"
+        :style="{ width: showAiPanel ? (100 - aiPanelWidth) + '%' : '100%' }"
         @loaded="handleLoaded"
         @ready="handleReady"
         @error="handleError"
@@ -44,16 +45,16 @@
         <ElEmpty :description="emptyText" />
       </div>
 
-      <Transition name="slide-fade">
-        <NuistAiAssistant
-          v-if="showAiPanel && paperId"
-          class="pdf-ai-panel"
-          context-type="pdf"
-          :context-id="paperId"
-          :context-title="docTitle"
-          @close="showAiPanel = false"
-        />
-      </Transition>
+      <NuistAiAssistant
+        v-if="showAiPanel && paperId"
+        class="pdf-ai-panel"
+        :style="{ width: aiPanelWidth + '%' }"
+        context-type="pdf"
+        :context-id="paperId"
+        :context-title="docTitle"
+        @close="showAiPanel = false"
+        @resize="handleAiPanelResize"
+      />
     </div>
     <PdfHelpDialog v-model:visible="showHelpDialog" />
     <PdfSettingsDialog v-model:visible="showSettingsDialog" />
@@ -126,6 +127,11 @@ const handleError = (err: Error) => {
 const showHelpDialog = ref(false)
 const showSettingsDialog = ref(false)
 const showAiPanel = ref(false)
+const aiPanelWidth = ref(50)
+
+const handleAiPanelResize = (delta: number) => {
+  aiPanelWidth.value = Math.max(20, Math.min(50, aiPanelWidth.value + delta))
+}
 
 const handleMenuCommand = (command: string) => {
   switch (command) {
@@ -231,13 +237,14 @@ onUnmounted(() => {
 .pdf-reader-body {
   flex: 1;
   overflow: hidden;
-  display: flex;
   position: relative;
 }
 
-.pdf-viewer-wrapper {
-  flex: 1;
-  min-width: 0;
+.pdf-viewer-area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
 }
 
 .pdf-empty {
@@ -257,36 +264,6 @@ onUnmounted(() => {
   background: var(--el-bg-color);
   z-index: 100;
   box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
-}
-
-.slide-fade-enter-active {
-  animation: slideIn 0.2s ease-out;
-}
-
-.slide-fade-leave-active {
-  animation: slideOut 0.15s ease-in;
-}
-
-@keyframes slideIn {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideOut {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0;
-  }
 }
 
 .window-control-btn {

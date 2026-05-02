@@ -41,6 +41,16 @@
   }
 }
 
+.resize-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9998;
+  cursor: col-resize;
+}
+
 .resize-ghost-area {
   position: fixed;
   background: rgba(64, 158, 255, 0.08);

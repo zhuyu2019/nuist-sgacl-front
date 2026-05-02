@@ -1,5 +1,5 @@
-<template>
-  <div ref="containerRef" class="nuist-ai-assistant" :style="{ width: panelWidth + 'px' }">
+﻿<template>
+  <div ref="containerRef" class="nuist-ai-assistant" @mousedown.stop>
     <div
       class="resize-handle"
       :class="{ hovering: isHovering }"
@@ -9,6 +9,7 @@
     />
 
     <Teleport to="body">
+      <div v-if="isDragging" class="resize-overlay" />
       <div
         v-if="isDragging"
         class="resize-ghost-area"
@@ -20,24 +21,22 @@
         }"
       />
     </Teleport>
-    
+
     <AssistantHeader
       :conversations="conversations"
       :current-conv-id="currentConvId"
       :selected-text="selectedText"
-      @select-conversation="handleSelectConversation"
+      @update:current-conv-id="handleSelectConversation"
+      @delete-conversation="handleDeleteConversation"
+      @rename-conversation="handleRenameConversation"
       @new-conversation="handleNewConversation"
       @close="$emit('close')"
-    />
-
-    <QuickActions
-      :actions="quickActions"
-      @action="handleQuickAction"
     />
 
     <AssistantMessages
       :messages="messages"
       :streaming-content="streamingContent"
+      :is-waiting="isWaiting"
       @regenerate="handleRegenerate"
       @delete="handleDeleteMessage"
     />
@@ -48,7 +47,14 @@
       :show-stop="isGenerating"
       @send="handleSend"
       @stop="stopGeneration"
-    />
+    >
+      <template #prepend>
+        <QuickActions
+          :actions="quickActions"
+          @action="handleQuickAction"
+        />
+      </template>
+    </AssistantInput>
   </div>
 </template>
 
@@ -77,12 +83,12 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   close: []
   'insert-text': [text: string]
+  resize: [delta: number]
 }>()
 
 const inputRef = ref()
 const containerRef = ref<HTMLElement | null>(null)
 
-const panelWidth = ref(props.defaultWidth)
 const ghostLeft = ref(0)
 const ghostTop = ref(0)
 const ghostWidth = ref(0)
@@ -90,37 +96,40 @@ const ghostHeight = ref(0)
 const isDragging = ref(false)
 const isHovering = ref(false)
 
-const MIN_WIDTH = 280
-const MAX_WIDTH = 600
-
 const startResize = (e: MouseEvent) => {
   e.preventDefault()
+  e.stopPropagation()
   isDragging.value = true
-  
-  const startX = e.clientX
-  const startWidth = panelWidth.value
-  const rect = containerRef.value?.getBoundingClientRect()
-  
-  if (rect) {
-    ghostLeft.value = rect.left
-    ghostTop.value = rect.top
-    ghostWidth.value = startWidth
-    ghostHeight.value = rect.height
-  }
 
-  let lastClientX = startX
+  const startX = e.clientX
+  const containerRect = containerRef.value?.getBoundingClientRect()
+
+  if (containerRect) {
+    ghostTop.value = containerRect.top
+    ghostHeight.value = containerRect.height
+    ghostLeft.value = containerRect.left
+    ghostWidth.value = containerRect.width
+  }
 
   const onResize = (e: MouseEvent) => {
-    lastClientX = e.clientX
-    const delta = startX - lastClientX
-    const newWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + delta))
+    if (!containerRect) return
+
+    const deltaX = startX - e.clientX
+    const windowWidth = window.innerWidth
+    const maxWidth = windowWidth * 0.5
+    const minWidth = windowWidth * 0.2
+    const newWidth = Math.min(maxWidth, Math.max(minWidth, containerRect.width + deltaX))
     ghostWidth.value = newWidth
-    ghostLeft.value = (rect?.right || 0) - newWidth
+    ghostLeft.value = containerRect.right - newWidth
   }
 
-  const stopResize = () => {
-    const delta = startX - lastClientX
-    panelWidth.value = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, startWidth + delta))
+  const stopResize = (e: MouseEvent) => {
+    if (containerRect) {
+      const deltaX = startX - e.clientX
+      const windowWidth = window.innerWidth
+      const deltaPercent = (deltaX / windowWidth) * 100
+      emit('resize', deltaPercent)
+    }
     isDragging.value = false
     document.removeEventListener('mousemove', onResize)
     document.removeEventListener('mouseup', stopResize)
@@ -140,13 +149,16 @@ const {
   messages,
   streamingContent,
   isGenerating,
+  isWaiting,
   loadConversations,
   selectConversation,
   createConversation,
   sendMessage,
   stopGeneration,
   regenerateMessage,
-  deleteMessage
+  deleteMessage,
+  deleteConversation,
+  renameConversation
 } = useAssistant(props.contextType, props.contextId)
 
 const ACTION_PROMPTS: Record<string, string> = {
@@ -181,6 +193,14 @@ const handleSelectConversation = async (convId: string) => {
   await selectConversation(convId)
 }
 
+const handleDeleteConversation = async (convId: string) => {
+  await deleteConversation(convId)
+}
+
+const handleRenameConversation = async (convId: string, title: string) => {
+  await renameConversation(convId, title)
+}
+
 const handleNewConversation = async () => {
   await createConversation()
 }
@@ -189,3 +209,5 @@ onMounted(() => {
   loadConversations()
 })
 </script>
+
+

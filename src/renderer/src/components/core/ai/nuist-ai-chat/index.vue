@@ -31,8 +31,13 @@
         @send="handleSend"
         @stop="stopGeneration"
       >
-        <template v-if="attachments.length > 0" #prepend>
-          <div class="attachments-preview">
+        <template #prepend>
+          <QuickActions
+            :actions="quickActions"
+            @action="handleQuickAction"
+          />
+          <template v-if="attachments.length > 0">
+            <div class="attachments-preview">
             <div
               v-for="(file, index) in attachments"
               :key="index"
@@ -53,6 +58,7 @@
               </ElIcon>
             </div>
           </div>
+        </template>
         </template>
 
         <template #append>
@@ -94,6 +100,7 @@ import ChatMessages from './modules/chat-messages.vue'
 import ChatInput from './modules/chat-input.vue'
 import RenameDialog from './modules/rename-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import QuickActions from '@/components/core/ai/nuist-ai-assistant/modules/quick-actions.vue'
 import { useChat } from './hooks/useChat'
 import './styles/index.scss'
 
@@ -127,6 +134,25 @@ const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(false)
 const renameDialogVisible = ref(false)
 const renamingConv = ref<any>(null)
+const selectedText = ref('')
+
+const quickActions = computed(() => [
+  { key: 'explain', label: '解释', icon: 'ri:lightbulb-line', type: 'primary' as const },
+  { key: 'translate', label: '翻译', icon: 'ri:translate-2', type: 'success' as const },
+  { key: 'summarize', label: '总结', icon: 'ri:file-list-3-line', type: 'warning' as const },
+  { key: 'keywords', label: '关键词', icon: 'ri:key-2-line', type: 'info' as const }
+])
+
+const handleQuickAction = (key: string) => {
+  const prompts: Record<string, string> = {
+    explain: '请解释以下内容：\n\n',
+    translate: '请翻译为中文：\n\n',
+    summarize: '请总结以下内容：\n\n',
+    keywords: '请提取以下内容的关键词：\n\n'
+  }
+  const prompt = prompts[key] || ''
+  handleSend(prompt + (selectedText.value || ''))
+}
 
 const handleNewConversation = async () => {
   await createConversation()

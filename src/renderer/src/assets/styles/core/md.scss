@@ -833,8 +833,8 @@ $font-color: #24292e;
 }
 
 .markdown-body table {
-  display: block;
-  width: 100%;
+  display: inline-block;
+  max-width: 100%;
   overflow: auto;
 }
 
@@ -850,7 +850,7 @@ $font-color: #24292e;
 
 .markdown-body table tr {
   background-color: #fff;
-  border-top: 1px solid #c6cbd1;
+  border: none;
 }
 
 .markdown-body table tr:nth-child(2n) {

@@ -1,77 +1,79 @@
 <template>
-  <div class="assistant-messages markstream-vue" ref="messageContainer">
-    <template v-if="messages.length === 0 && !streamingContent">
-      <div class="empty-state">
-        <NuistSvgIcon icon="ri:robot-line" :size="40" />
-        <p>有什么我可以帮你的？</p>
-      </div>
-    </template>
+  <ElScrollbar ref="scrollbarRef" class="assistant-messages markstream-vue">
+    <div class="messages-inner">
+      <template v-if="messages.length === 0 && !streamingContent">
+        <div class="empty-state">
+          <NuistSvgIcon icon="ri:robot-line" :size="40" />
+          <p>有什么我可以帮你的？</p>
+        </div>
+      </template>
 
-    <template v-else>
-      <div
-        v-for="msg in messages"
-        :key="msg.id"
-        :class="['message-item', msg.role]"
-      >
-        <ElAvatar :size="28" :src="msg.role === 'assistant' ? aiAvatar : userAvatar" />
-        <div class="message-content">
-          <div class="message-header">
-            <slot name="header" :message="msg">
-              <span class="sender">{{ msg.role === 'assistant' ? 'AI 助手' : '我' }}</span>
-              <span class="time">{{ formatTime(msg.createdAt) }}</span>
-            </slot>
-          </div>
-          <div v-if="msg.role === 'assistant'" class="message-text">
-            <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
-          </div>
-          <div v-else class="message-text">{{ msg.content }}</div>
-          <div class="message-actions">
-            <slot name="actions" :message="msg">
-              <AiActionButton
-                icon="ri:file-copy-line"
-                :size="24"
-                :icon-size="12"
-                :bordered="false"
-                shape="rounded"
-                :radius="4"
-                @click="handleCopy(msg.content || '')"
-              />
-              <AiActionButton
-                v-if="msg.role === 'assistant'"
-                icon="ri:refresh-line"
-                :size="24"
-                :icon-size="12"
-                :bordered="false"
-                shape="rounded"
-                :radius="4"
-                @click="handleRegenerate(msg)"
-              />
-              <AiActionButton
-                icon="ri:delete-bin-line"
-                type="danger"
-                :size="24"
-                :icon-size="12"
-                :bordered="false"
-                shape="rounded"
-                :radius="4"
-                @click="handleDelete(msg)"
-              />
-            </slot>
+      <template v-else>
+        <div
+          v-for="msg in messages"
+          :key="msg.id"
+          :class="['message-item', msg.role]"
+        >
+          <ElAvatar :size="28" :src="msg.role === 'assistant' ? aiAvatar : userAvatar" />
+          <div class="message-content">
+            <div class="message-header">
+              <slot name="header" :message="msg">
+                <span class="sender">{{ msg.role === 'assistant' ? 'AI 助手' : '我' }}</span>
+                <span class="time">{{ formatTime(msg.createdAt) }}</span>
+              </slot>
+            </div>
+            <div v-if="msg.role === 'assistant'" class="message-text">
+              <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
+            </div>
+            <div v-else class="message-text">{{ msg.content }}</div>
+            <div class="message-actions">
+              <slot name="actions" :message="msg">
+                <AiActionButton
+                  icon="ri:file-copy-line"
+                  :size="24"
+                  :icon-size="12"
+                  :bordered="false"
+                  shape="rounded"
+                  :radius="4"
+                  @click="handleCopy(msg.content || '')"
+                />
+                <AiActionButton
+                  v-if="msg.role === 'assistant'"
+                  icon="ri:refresh-line"
+                  :size="24"
+                  :icon-size="12"
+                  :bordered="false"
+                  shape="rounded"
+                  :radius="4"
+                  @click="handleRegenerate(msg)"
+                />
+                <AiActionButton
+                  icon="ri:delete-bin-line"
+                  type="danger"
+                  :size="24"
+                  :icon-size="12"
+                  :bordered="false"
+                  shape="rounded"
+                  :radius="4"
+                  @click="handleDelete(msg)"
+                />
+              </slot>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div v-if="streamingContent" class="message-item assistant">
-        <ElAvatar :size="28" :src="aiAvatar" />
-        <div class="message-content">
-          <div class="message-text streaming">
-            <MarkdownRender :content="streamingContent" :custom-id="chatCustomId" />
+        <div v-if="streamingContent" class="message-item assistant">
+          <ElAvatar :size="28" :src="aiAvatar" />
+          <div class="message-content">
+            <div class="message-text streaming">
+              <MarkdownRender :content="streamingContent" :custom-id="chatCustomId" />
+            </div>
+            <ElIcon v-if="isWaiting" class="cursor-icon" :size="14"><Loading /></ElIcon>
           </div>
-          <ElIcon class="cursor-icon" :size="14"><Loading /></ElIcon>
         </div>
-      </div>
-    </template>
-  </div>
+      </template>
+    </div>
+  </ElScrollbar>
 </template>
 
 <script setup lang="ts">
@@ -98,6 +100,7 @@ interface MessageItem {
 const props = defineProps<{
   messages: MessageItem[]
   streamingContent?: string
+  isWaiting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -106,7 +109,7 @@ const emit = defineEmits<{
 }>()
 
 const chatCustomId = 'assistant'
-const messageContainer = ref<HTMLElement | null>(null)
+const scrollbarRef = ref<any>(null)
 
 const formatTime = (time?: string): string => {
   if (!time) return ''
@@ -127,6 +130,25 @@ const formatTime = (time?: string): string => {
   return `${month}/${day} ${timeStr}`
 }
 
+const scrollToBottom = () => {
+  nextTick(() => {
+    setTimeout(() => {
+      const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
+      if (wrap) {
+        wrap.scrollTop = wrap.scrollHeight
+      }
+    }, 100)
+  })
+}
+
+watch(
+  () => props.messages.length + (props.streamingContent?.length || 0),
+  () => {
+    scrollToBottom()
+  },
+  { flush: 'post' }
+)
+
 const handleCopy = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)
@@ -144,32 +166,36 @@ const handleRegenerate = (msg: MessageItem) => {
 const handleDelete = (msg: MessageItem) => {
   emit('delete', msg)
 }
-
-watch(
-  () => props.messages.length + (props.streamingContent?.length || 0),
-  () => {
-    nextTick(() => {
-      if (messageContainer.value) {
-        messageContainer.value.scrollTop = messageContainer.value.scrollHeight
-      }
-    })
-  },
-  { flush: 'post' }
-)
 </script>
 
 <style scoped lang="scss">
 .assistant-messages {
   flex: 1;
-  overflow-y: auto;
-  padding: 12px;
+  height: 100%;
+  overflow: hidden;
+
+  :deep(.el-scrollbar__wrap) {
+    height: 100% !important;
+  }
+
+  :deep(.el-scrollbar__view) {
+    height: 100%;
+  }
+
+  .messages-inner {
+    min-height: 100%;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
 
   .empty-state {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 100%;
+    flex: 1;
     gap: 12px;
     color: var(--el-text-color-placeholder);
 
@@ -312,6 +338,19 @@ watch(
 }
 
 .assistant-messages.markstream-vue .shiki .line {
+  background: transparent !important;
+  min-height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.assistant-messages .el-scrollbar__view .shiki {
+  background: transparent !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.assistant-messages .el-scrollbar__view .shiki .line {
   background: transparent !important;
   min-height: auto !important;
   margin: 0 !important;

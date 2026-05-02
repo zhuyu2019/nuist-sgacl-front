@@ -36,7 +36,11 @@
     "tips": "Prompt",
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "logOutTips": "Do you want to log out?"
+    "logOutTips": "Do you want to log out?",
+    "more": "More",
+    "fontSmaller": "Decrease font size",
+    "fontReset": "Reset font size",
+    "fontLarger": "Increase font size"
   },
   "search": {
     "placeholder": "Search page",

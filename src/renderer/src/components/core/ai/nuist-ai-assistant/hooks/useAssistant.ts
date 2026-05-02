@@ -1,4 +1,4 @@
-import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteMessage } from '@/api/ai-chat'
+import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteMessage, fetchDeleteConversation, fetchUpdateConversationTitle } from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
 
 export function useAssistant(contextType: string, contextId?: string) {
@@ -7,6 +7,7 @@ export function useAssistant(contextType: string, contextId?: string) {
   const messages = ref<any[]>([])
   const loading = ref(false)
   const streamingContent = ref('')
+  const isWaiting = ref(false)
 
   const { sendMessage: streamSend, stopGeneration, isGenerating } = useStreamResponse()
 
@@ -74,15 +75,19 @@ export function useAssistant(contextType: string, contextId?: string) {
 
     loading.value = true
     streamingContent.value = ''
+    isWaiting.value = true
 
     await streamSend(
       {
         conversationId: convId,
         message: text,
         selectedText,
-        action
+        action,
+        contextType,
+        contextId
       },
       (chunk) => {
+        if (isWaiting.value) isWaiting.value = false
         streamingContent.value += chunk
         onChunk?.(chunk)
       },
@@ -102,6 +107,7 @@ export function useAssistant(contextType: string, contextId?: string) {
         console.error('AI响应错误:', error)
         loading.value = false
         streamingContent.value = ''
+        isWaiting.value = false
         messages.value = [...messages.value, {
           id: 'error-' + Date.now(),
           conversationId: convId,
@@ -139,6 +145,31 @@ export function useAssistant(contextType: string, contextId?: string) {
     }
   }
 
+  const deleteConversation = async (convId: string) => {
+    try {
+      await fetchDeleteConversation(convId)
+      if (currentConvId.value === convId) {
+        currentConvId.value = ''
+        messages.value = []
+      }
+      await loadConversations()
+      if (!currentConvId.value && conversations.value.length > 0) {
+        await selectConversation(conversations.value[0].id)
+      }
+    } catch (error) {
+      console.error('删除会话失败:', error)
+    }
+  }
+
+  const renameConversation = async (convId: string, title: string) => {
+    try {
+      await fetchUpdateConversationTitle(convId, title)
+      await loadConversations()
+    } catch (error) {
+      console.error('重命名会话失败:', error)
+    }
+  }
+
   return {
     conversations,
     currentConvId,
@@ -146,12 +177,15 @@ export function useAssistant(contextType: string, contextId?: string) {
     streamingContent,
     loading,
     isGenerating,
+    isWaiting,
     loadConversations,
     selectConversation,
     createConversation,
     sendMessage,
     stopGeneration,
     regenerateMessage,
-    deleteMessage
+    deleteMessage,
+    deleteConversation,
+    renameConversation
   }
 }

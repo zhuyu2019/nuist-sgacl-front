@@ -26,6 +26,8 @@ export function useStreamResponse() {
       message: string
       selectedText?: string
       action?: string
+      contextType?: string
+      contextId?: string
     },
     onChunk: (chunk: string) => void,
     onDone: (data: { conversationId: string; messageId: string }) => void,

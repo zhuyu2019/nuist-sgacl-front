@@ -1,10 +1,10 @@
 <template>
   <div class="chat-input-wrapper">
-    <div class="chat-input-container">
-      <div v-if="$slots.prepend" class="input-prepend">
-        <slot name="prepend" />
-      </div>
+    <div v-if="$slots.prepend" class="input-prepend">
+      <slot name="prepend" />
+    </div>
 
+    <div class="chat-input-container">
       <div class="input-main">
         <ElInput
           ref="inputRef"
@@ -18,6 +18,7 @@
           @keydown.enter.shift.exact="handleNewLine"
           @compositionstart="isComposing = true"
           @compositionend="isComposing = false"
+          spellcheck="false"
         />
       </div>
 
@@ -27,6 +28,35 @@
             <slot name="append" />
           </div>
           <div class="action-right">
+            <ElDropdown trigger="click" placement="top-start" @command="(id: string) => selectedKeyId = id">
+              <AiActionButton
+                :icon="currentKey?.providerName === 'OpenAI' ? 'ri:openai-line' : 'ri:key-2-line'"
+                :text="currentKey?.model || '选择Key'"
+                :bordered="true"
+                :size="26"
+                :icon-size="13"
+                shape="rounded"
+                :radius="8"
+              />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem
+                    v-for="key in keys"
+                    :key="key.id"
+                    :command="key.id"
+                    :class="{ 'is-active': key.id === selectedKeyId }"
+                  >
+                    <div class="key-option">
+                      <span class="key-name">{{ key.providerName || '未命名' }}</span>
+                      <span class="key-model">{{ key.model }}</span>
+                    </div>
+                  </ElDropdownItem>
+                  <ElDropdownItem v-if="keys.length === 0" disabled>
+                    <span class="text-g-400">暂无可用 Key</span>
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
             <AiActionButton
               v-if="showStop"
               icon="ri:stop-circle-line"
@@ -59,6 +89,7 @@
 
 <script setup lang="ts">
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import { useApiKeys } from '@/components/core/ai/hooks/useApiKeys'
 
 defineOptions({ name: 'ChatInput' })
 
@@ -74,6 +105,10 @@ const emit = defineEmits<{
 
 const inputText = ref('')
 const isComposing = ref(false)
+
+const { keys, selectedKeyId } = useApiKeys()
+
+const currentKey = computed(() => keys.value.find(k => k.id === selectedKeyId.value))
 
 const handleSend = () => {
   if (isComposing.value) return
@@ -92,6 +127,11 @@ const handleNewLine = () => {
 .chat-input-wrapper {
   padding: 12px 24px 20px;
 
+  .input-prepend {
+    width: 90%;
+    margin: 0 auto 8px;
+  }
+
   .chat-input-container {
     width: 90%;
     margin: 0 auto;
@@ -100,11 +140,6 @@ const handleNewLine = () => {
     border: 1px solid var(--el-border-color);
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
     overflow: hidden;
-
-    .input-prepend {
-      padding: 10px 12px;
-      background: transparent;
-    }
 
     .input-main {
       padding: 4px 12px 0;
@@ -116,6 +151,12 @@ const handleNewLine = () => {
         box-shadow: none;
         border: none;
         background: transparent;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+
+        &::-webkit-scrollbar {
+          display: none;
+        }
 
         &:focus {
           box-shadow: none;
@@ -146,6 +187,24 @@ const handleNewLine = () => {
         gap: 6px;
       }
     }
+  }
+}
+</style>
+
+<style lang="scss">
+.key-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .key-name {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .key-model {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
   }
 }
 </style>

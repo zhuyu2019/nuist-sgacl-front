@@ -1,7 +1,7 @@
 import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteConversation, fetchUpdateConversationTitle, fetchDeleteMessage } from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
 
-export function useChat() {
+export function useChat(contextType = 'global', contextId?: string) {
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
@@ -13,7 +13,7 @@ export function useChat() {
 
   const loadConversations = async () => {
     try {
-      const res = await fetchGetConversations({ contextType: 'global' })
+      const res = await fetchGetConversations({ contextType, contextId })
       conversations.value = res.records || []
     } catch (error) {
       console.error('获取会话列表失败:', error)
@@ -36,7 +36,7 @@ export function useChat() {
 
   const createConversation = async () => {
     try {
-      const res: any = await fetchCreateConversation({ contextType: 'global' })
+      const res: any = await fetchCreateConversation({ contextType, contextId })
       currentConvId.value = res.id
       messages.value = []
       await loadConversations()
@@ -70,7 +70,6 @@ export function useChat() {
   }
 
   const sendMessage = async (text: string) => {
-    console.log('[useChat] sendMessage 开始, text:', text)
     let convId = currentConvId.value
     if (!convId) {
       const conv = await createConversation()
@@ -86,18 +85,15 @@ export function useChat() {
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, userMsg]
-    console.log('[useChat] 添加用户消息, messages.length:', messages.value.length)
     loading.value = true
     streamingContent.value = ''
 
     await streamSendMessage(
-      { conversationId: convId, message: text },
+      { conversationId: convId, message: text, contextType, contextId },
       (chunk) => {
         streamingContent.value += chunk
       },
       (data) => {
-        console.log('[useChat] onDone 被调用, data:', data)
-        console.log('[useChat] streamingContent 长度:', streamingContent.value.length)
         const aiMsg: any = {
           id: data.messageId || Date.now().toString(),
           conversationId: data.conversationId,
@@ -106,12 +102,11 @@ export function useChat() {
           createdAt: new Date().toISOString()
         }
         messages.value = [...messages.value, aiMsg]
-        console.log('[useChat] 添加AI消息, messages.length:', messages.value.length)
         streamingContent.value = ''
         loading.value = false
       },
       (error) => {
-        console.error('[useChat] onError 被调用, error:', error)
+        console.error('[useChat] AI响应错误:', error)
         loading.value = false
         streamingContent.value = ''
         messages.value = [...messages.value, {

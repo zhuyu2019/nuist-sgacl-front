@@ -36,7 +36,11 @@
     "tips": "提示",
     "cancel": "取消",
     "confirm": "确定",
-    "logOutTips": "您是否要退出登录?"
+    "logOutTips": "您是否要退出登录?",
+    "more": "更多",
+    "fontSmaller": "缩小字体",
+    "fontReset": "重置字体",
+    "fontLarger": "放大字体"
   },
   "search": {
     "placeholder": "搜索页面",

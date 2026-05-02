@@ -30,26 +30,24 @@
         :notebook-id="notebookId"
         :sync-scroll="windowSettings.editorSyncScroll"
         class="editor-wrapper"
+        :style="{ width: showAiPanel ? (100 - aiPanelWidth) + '%' : '100%' }"
+        :show-ai-panel="showAiPanel"
         @note-change="handleNoteChange"
         @menu-command="handleMenuCommand"
         @toggle-ai-assistant="showAiPanel = !showAiPanel"
-      >
-        <template #floating-menu>
-          <NoteFloatingMenu :current-notebook-id="notebookId" @command="handleMenuCommand" />
-        </template>
-      </NuistMarkdownEditor>
+      />
 
-      <Transition name="slide-fade">
-        <NuistAiAssistant
-          v-if="showAiPanel && notebookId && currentNoteId"
-          class="ai-panel"
-          context-type="markdown"
-          :context-id="currentNoteId"
-          :context-title="currentNoteTitle"
-          @close="showAiPanel = false"
-          @insert-text="handleAiInsert"
-        />
-      </Transition>
+      <NuistAiAssistant
+        v-if="showAiPanel && notebookId && currentNoteId"
+        class="ai-panel"
+        :style="{ width: aiPanelWidth + '%' }"
+        context-type="markdown"
+        :context-id="currentNoteId"
+        :context-title="currentNoteTitle"
+        @close="showAiPanel = false"
+        @resize="handleAiPanelResize"
+        @insert-text="handleAiInsert"
+      />
     </div>
     <EditorSettingsDialog v-model:visible="showSettingsDialog" />
   </div>
@@ -60,7 +58,6 @@ import NuistLogo from '@/components/core/base/nuist-logo/index.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistMarkdownEditor from '@/components/core/editor/nuist-markdown-editor/index.vue'
 import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
-import NoteFloatingMenu from './modules/note-floating-menu.vue'
 import EditorSettingsDialog from './modules/EditorSettingsDialog.vue'
 import {
   fetchGetNotebookDetail,
@@ -82,6 +79,7 @@ const notebookId = computed(() => (route.query.notebookId as string) || '')
 const isMaximized = ref(false)
 const showSettingsDialog = ref(false)
 const showAiPanel = ref(false)
+const aiPanelWidth = ref(50)
 const notebookName = ref('')
 const currentNoteId = ref('')
 const currentNoteTitle = ref('')
@@ -130,6 +128,10 @@ const handleNoteChange = (info: {
 
 const handleAiInsert = (text: string) => {
   editorRef.value?.insertText(text)
+}
+
+const handleAiPanelResize = (delta: number) => {
+  aiPanelWidth.value = Math.max(20, Math.min(50, aiPanelWidth.value + delta))
 }
 
 const handleMinimize = () => window.api?.minimizeWindow()
@@ -286,14 +288,15 @@ onUnmounted(() => {
 
 .note-editor-body {
   flex: 1;
-  display: flex;
   overflow: hidden;
   position: relative;
 }
 
 .editor-wrapper {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
 }
 
 .ai-panel {
@@ -305,36 +308,6 @@ onUnmounted(() => {
   background: var(--el-bg-color);
   z-index: 100;
   box-shadow: -4px 0 12px rgba(0, 0, 0, 0.08);
-}
-
-.slide-fade-enter-active {
-  animation: slideIn 0.2s ease-out;
-}
-
-.slide-fade-leave-active {
-  animation: slideOut 0.15s ease-in;
-}
-
-@keyframes slideIn {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slideOut {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0;
-  }
 }
 
 .window-control-btn {

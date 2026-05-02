@@ -187,9 +187,8 @@ const previewImageStyle = computed(() => {
     style.width = `${imageWidth.value}${widthUnit.value}`
   }
   if (imageBorder.value) {
-    style.border = '1px solid var(--nuist-gray-300)'
+    style.outline = '1px solid var(--nuist-gray-300)'
     style.borderRadius = '8px'
-    style.padding = '4px'
   }
   style.display = 'block'
   if (imageAlign.value === 'center') {
@@ -298,14 +297,14 @@ const generateImageHtml = (url: string, alt: string): string => {
     style += `width:${width};`
   }
   if (imageBorder.value) {
-    style += 'border:1px solid #e5e7eb;border-radius:8px;'
+    style += 'outline:1px solid #e5e7eb;outline-offset:-1px;border-radius:8px;'
   }
   if (align === 'center') {
-    style += 'display:block;margin:0 auto 12px;'
+    style += 'display:block;margin:0 auto;'
   } else if (align === 'right') {
-    style += 'display:block;margin-left:auto;margin-bottom:12px;'
+    style += 'display:block;margin-left:auto;'
   } else {
-    style += 'margin-bottom:12px;'
+    style += ''
   }
 
   return `<img src="${url}" alt="${alt}" style="${style}">`

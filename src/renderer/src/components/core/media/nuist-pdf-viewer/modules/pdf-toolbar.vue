@@ -7,6 +7,56 @@
       class="pdf-controls bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 flex justify-center items-center w-auto min-w-max pointer-events-auto"
     >
       <div class="view-controls flex items-center space-x-2">
+        <!-- 左侧：菜单和历史 -->
+        <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+          <NuistIconButton icon="ri:menu-line" />
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem command="export">
+                <div class="flex items-center gap-2">
+                  <NuistSvgIcon icon="ri:upload-2-line" />
+                  <span>导出</span>
+                </div>
+              </ElDropdownItem>
+              <ElDropdownItem command="download">
+                <div class="flex items-center gap-2">
+                  <NuistSvgIcon icon="ri:download-2-line" />
+                  <span>下载</span>
+                </div>
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+
+        <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+          <NuistIconButton icon="ri:history-line" />
+          <template #dropdown>
+            <ElDropdownMenu>
+              <template v-if="historyRecords.length > 0">
+                <ElDropdownItem
+                  v-for="item in historyRecords"
+                  :key="item.url"
+                  :command="'history:' + item.url"
+                >
+                  <div class="flex items-center gap-2 max-w-56">
+                    <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
+                    <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>
+                    <span class="text-xs text-g-500 shrink-0 ml-auto">{{
+                      formatTime(item.timestamp)
+                    }}</span>
+                  </div>
+                </ElDropdownItem>
+              </template>
+              <ElDropdownItem v-else disabled>
+                <span class="text-g-400 text-xs">暂无历史记录</span>
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+
+        <el-divider direction="vertical" class="mx-2 border-g-300" />
+
+        <!-- 中间：模式控制 -->
         <el-tooltip content="拖拽模式" placement="bottom" effect="light" :show-after="500">
           <NuistIconButton
             icon="ri:hand"
@@ -23,11 +73,12 @@
         </el-tooltip>
 
         <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
-          <NuistIconButton icon="ri:menu-line" @click="toggleSidebarPanel"></NuistIconButton>
+          <NuistIconButton icon="ri:menu-line" @click="emit('toggleSidebarPanel')"></NuistIconButton>
         </el-tooltip>
 
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
+        <!-- 缩放控制 -->
         <div v-if="toolbarConfig.isShowZoomControls" class="flex items-center gap-2">
           <ElSlider
             v-model="scaleValue"
@@ -54,6 +105,7 @@
         </div>
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
+        <!-- 页码 -->
         <div class="page-info flex items-center text-sm text-g-600">
           <ElInput
             v-if="totalPages > 0"
@@ -77,22 +129,100 @@
         >
           <NuistIconButton icon="ri:refresh-line" @click="resetScale"></NuistIconButton>
         </el-tooltip>
+
+        <el-divider direction="vertical" class="mx-2 border-g-300" />
+
+        <!-- 右侧：阅读模式和设置 -->
+        <el-tooltip
+          :content="isReadMode ? '编辑模式' : '阅读模式'"
+          placement="bottom"
+          effect="light"
+          :show-after="500"
+        >
+          <NuistIconButton
+            :icon="isReadMode ? 'ri:edit-line' : 'ri:eye-line'"
+            @click="emit('toggleReadMode')"
+          />
+        </el-tooltip>
+
+        <el-tooltip content="切换主题" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton
+            :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'"
+            @click="toggleTheme($event)"
+          />
+        </el-tooltip>
+
+        <el-tooltip content="AI 助手" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton icon="ri:ai-generate" @click="emit('toggleAiAssistant')" />
+        </el-tooltip>
+
+        <el-tooltip content="帮助" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton icon="ri:question-line" @click="emit('openHelp')" />
+        </el-tooltip>
+
+        <el-tooltip content="设置" placement="bottom" effect="light" :show-after="500">
+          <NuistIconButton icon="ri:settings-3-line" @click="emit('openSettings')" />
+        </el-tooltip>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ToolbarConfig } from '../types'
+import { computed } from 'vue'
+import type { ToolbarConfig } from '../types'
 import { usePdfViewer } from '../composables/usePdfViewer'
 import { usePdfControls } from '../composables/usePdfControls'
+import { usePdfHistoryStore } from '@/store/modules/pdfHistory'
+import type { PdfHistoryItem } from '@/store/modules/pdfHistory'
+import { useSettingStore } from '@/store/modules/setting'
+import { themeAnimation } from '@/utils/ui/animation'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 
 interface Props {
   toolbarConfig: ToolbarConfig
+  isReadMode?: boolean
+  currentUrl?: string
 }
 
-defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  isReadMode: false
+})
+
+const emit = defineEmits<{
+  (e: 'toggleSidebarPanel'): void
+  (e: 'toggleReadMode'): void
+  (e: 'toggleAiAssistant'): void
+  (e: 'openHelp'): void
+  (e: 'openSettings'): void
+  (e: 'menuCommand', cmd: string): void
+  (e: 'historySelect', url: string): void
+}>()
+
+const settingStore = useSettingStore()
+const { isDark } = storeToRefs(settingStore)
+
+const toggleTheme = (e: MouseEvent) => {
+  themeAnimation(e)
+}
+
+const historyStore = usePdfHistoryStore()
+const historyRecords = computed<PdfHistoryItem[]>(() =>
+  historyStore.records.filter((r) => r.url !== props.currentUrl)
+)
+
+const formatTime = (ts: number) => {
+  const d = new Date(ts)
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const handleMenuCommand = (cmd: string) => {
+  if (cmd.startsWith('history:')) {
+    emit('historySelect', cmd.slice(8))
+  } else {
+    emit('menuCommand', cmd)
+  }
+}
 
 const {
   currentScale,
@@ -154,13 +284,6 @@ const onPageJump = () => {
     jumpToPage()
   }
 }
-
-const emit = defineEmits<{
-  (e: 'toggleSidebarPanel'): void
-}>()
-const toggleSidebarPanel = () => {
-  emit('toggleSidebarPanel')
-}
 </script>
 
 <style scoped lang="scss">
@@ -186,18 +309,6 @@ const toggleSidebarPanel = () => {
 
 :global(.dark) :deep(.is-active) .nuist-svg-icon {
   color: #fff !important;
-}
-
-:deep(.pdf-viewer-wrapper),
-:deep(.pdf-viewer-wrapper:focus),
-:deep(.pdf-viewer-wrapper:focus-visible) {
-  outline: none !important;
-}
-
-:deep(.pdf-page),
-:deep(canvas),
-:deep(.textLayer) {
-  outline: none !important;
 }
 
 .page-input {
