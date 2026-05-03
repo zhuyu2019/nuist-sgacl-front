@@ -69,6 +69,15 @@ export class ComponentLoader {
   }
 
   /**
+   * 预加载所有视图组件
+   * 在登录初始化阶段调用，提前触发 Vite 编译，避免导航时等待
+   */
+  async preloadAll(): Promise<void> {
+    const loaders = Object.values(this.modules)
+    await Promise.all(loaders.map((loader) => loader()))
+  }
+
+  /**
    * 创建错误提示组件
    */
   private createErrorComponent(componentPath: string): () => Promise<any> {

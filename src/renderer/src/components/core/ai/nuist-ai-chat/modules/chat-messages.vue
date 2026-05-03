@@ -38,7 +38,16 @@
           </div>
           <div class="message-bubble">
             <div v-if="msg.role === 'assistant'" class="message-markdown">
-              <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
+              <template v-if="msg.id === streamingId && !msg.content">
+                <div class="message-text loading-text">
+                  <ElIcon class="loading-icon" :size="16"><Loading /></ElIcon>
+                  <span>正在等待 AI 响应...</span>
+                </div>
+              </template>
+              <template v-else>
+                <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
+                <ElIcon v-if="msg.id === streamingId" class="cursor-icon" :size="16"><Loading /></ElIcon>
+              </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
           </div>
@@ -71,36 +80,6 @@
           </div>
         </div>
       </div>
-
-      <div v-if="isGenerating && !streamingContent" key="generating" class="message-item assistant">
-        <ElAvatar :size="36" :src="aiAvatar" />
-        <div class="message-content">
-          <div class="message-header">
-            <span class="sender">AI 助手</span>
-          </div>
-          <div class="message-bubble">
-            <div class="message-text loading-text">
-              <ElIcon class="loading-icon" :size="16"><Loading /></ElIcon>
-              <span>正在等待 AI 响应...</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="streamingContent" key="streaming" class="message-item assistant">
-        <ElAvatar :size="36" :src="aiAvatar" />
-        <div class="message-content">
-          <div class="message-header">
-            <span class="sender">AI 助手</span>
-          </div>
-          <div class="message-bubble">
-            <div class="message-markdown">
-              <MarkdownRender :content="streamingContent" :custom-id="chatCustomId" />
-            </div>
-            <ElIcon class="cursor-icon" :size="16"><Loading /></ElIcon>
-          </div>
-        </div>
-      </div>
     </TransitionGroup>
   </ElScrollbar>
 </template>
@@ -129,8 +108,8 @@ interface MessageItem {
 
 const props = defineProps<{
   messages: MessageItem[]
-  streamingContent?: string
-  isGenerating?: boolean
+  streamingId?: string
+  streamingChunkCount?: number
   loading?: boolean
 }>()
 
@@ -182,24 +161,18 @@ const handleDelete = (msg: MessageItem) => {
   emit('delete', msg)
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (force = false) => {
   nextTick(() => {
-    setTimeout(() => {
-      const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
-      if (wrap) {
-        wrap.scrollTop = wrap.scrollHeight
-      }
-    }, 100)
+    const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
+    if (!wrap) return
+    if (!force && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 50) return
+    setTimeout(() => { wrap.scrollTop = wrap.scrollHeight }, 100)
   })
 }
 
-watch(
-  () => props.messages.length + (props.streamingContent?.length || 0) + (props.isGenerating ? 1 : 0),
-  () => {
-    scrollToBottom()
-  },
-  { flush: 'post' }
-)
+watch(() => props.messages.length, () => scrollToBottom(true), { flush: 'post' })
+
+watch(() => props.streamingChunkCount, () => scrollToBottom(false), { flush: 'post' })
 
 watch(
   () => props.loading,

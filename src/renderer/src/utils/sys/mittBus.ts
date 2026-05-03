@@ -57,6 +57,8 @@ type Events = {
   openLockScreen: void
   // 待办更新事件 - 无参数
   todoUpdated: void
+  // PDF 选中内容触发的 AI 操作事件
+  'pdf-ai-action': { action: string; text: string } | undefined
 }
 
 // 创建类型安全的事件总线实例

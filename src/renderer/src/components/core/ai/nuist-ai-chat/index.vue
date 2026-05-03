@@ -11,15 +11,15 @@
 
     <div class="nuist-ai-chat-main">
       <ChatWelcome
-        v-if="!currentConvId && messages.length === 0 && !streamingContent"
+        v-if="!currentConvId && messages.length === 0"
         @select="handleSend"
       />
 
       <ChatMessages
         v-else
         :messages="messages"
-        :streaming-content="streamingContent"
-        :is-generating="isGenerating"
+        :streaming-id="streamingId"
+        :streaming-chunk-count="streamingChunkCount"
         :loading="messagesLoading"
         @regenerate="handleRegenerate"
         @delete="handleDeleteMessage"
@@ -116,7 +116,8 @@ const {
   conversations,
   currentConvId,
   messages,
-  streamingContent,
+  streamingId,
+  streamingChunkCount,
   isGenerating,
   messagesLoading,
   loadConversations,

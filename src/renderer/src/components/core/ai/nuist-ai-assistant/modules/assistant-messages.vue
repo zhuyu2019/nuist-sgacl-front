@@ -1,7 +1,7 @@
 <template>
   <ElScrollbar ref="scrollbarRef" class="assistant-messages markstream-vue">
     <div class="messages-inner">
-      <template v-if="messages.length === 0 && !streamingContent">
+      <template v-if="messages.length === 0">
         <div class="empty-state">
           <NuistSvgIcon icon="ri:robot-line" :size="40" />
           <p>有什么我可以帮你的？</p>
@@ -23,7 +23,16 @@
               </slot>
             </div>
             <div v-if="msg.role === 'assistant'" class="message-text">
-              <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
+              <template v-if="msg.id === streamingId && !msg.content">
+                <div class="message-text-inner">
+                  <ElIcon class="cursor-icon" :size="14"><Loading /></ElIcon>
+                  <span>正在等待 AI 响应...</span>
+                </div>
+              </template>
+              <template v-else>
+                <MarkdownRender :content="msg.content || ''" :custom-id="chatCustomId" />
+                <ElIcon v-if="msg.id === streamingId" class="cursor-icon" :size="14"><Loading /></ElIcon>
+              </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
             <div class="message-actions">
@@ -61,16 +70,6 @@
             </div>
           </div>
         </div>
-
-        <div v-if="streamingContent" class="message-item assistant">
-          <ElAvatar :size="28" :src="aiAvatar" />
-          <div class="message-content">
-            <div class="message-text streaming">
-              <MarkdownRender :content="streamingContent" :custom-id="chatCustomId" />
-            </div>
-            <ElIcon v-if="isWaiting" class="cursor-icon" :size="14"><Loading /></ElIcon>
-          </div>
-        </div>
       </template>
     </div>
   </ElScrollbar>
@@ -99,7 +98,8 @@ interface MessageItem {
 
 const props = defineProps<{
   messages: MessageItem[]
-  streamingContent?: string
+  streamingId?: string
+  streamingChunkCount?: number
   isWaiting?: boolean
 }>()
 
@@ -130,24 +130,18 @@ const formatTime = (time?: string): string => {
   return `${month}/${day} ${timeStr}`
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (force = false) => {
   nextTick(() => {
-    setTimeout(() => {
-      const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
-      if (wrap) {
-        wrap.scrollTop = wrap.scrollHeight
-      }
-    }, 100)
+    const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
+    if (!wrap) return
+    if (!force && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 50) return
+    setTimeout(() => { wrap.scrollTop = wrap.scrollHeight }, 100)
   })
 }
 
-watch(
-  () => props.messages.length + (props.streamingContent?.length || 0),
-  () => {
-    scrollToBottom()
-  },
-  { flush: 'post' }
-)
+watch(() => props.messages.length, () => scrollToBottom(true), { flush: 'post' })
+
+watch(() => props.streamingChunkCount, () => scrollToBottom(false), { flush: 'post' })
 
 const handleCopy = async (text: string) => {
   try {

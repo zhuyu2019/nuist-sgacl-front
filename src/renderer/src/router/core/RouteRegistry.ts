@@ -54,6 +54,9 @@ export class RouteRegistry {
       }
     })
 
+    // 预加载所有视图组件（Vite 即时编译），避免后续导航卡顿
+    this.componentLoader.preloadAll()
+
     this.removeRouteFns = removeRouteFns
     this.registered = true
   }

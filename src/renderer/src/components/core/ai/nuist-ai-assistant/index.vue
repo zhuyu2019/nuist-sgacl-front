@@ -30,7 +30,8 @@
 
     <AssistantMessages
       :messages="messages"
-      :streaming-content="streamingContent"
+      :streaming-id="streamingId"
+      :streaming-chunk-count="streamingChunkCount"
       :is-waiting="isWaiting"
       @regenerate="handleRegenerate"
       @delete="handleDeleteMessage"
@@ -59,6 +60,7 @@ import QuickActions from './modules/quick-actions.vue'
 import AssistantMessages from './modules/assistant-messages.vue'
 import AssistantInput from './modules/assistant-input.vue'
 import { useAssistant } from './hooks/useAssistant'
+import mittBus from '@/utils/sys/mittBus'
 import './styles/index.scss'
 
 defineOptions({ name: 'NuistAiAssistant' })
@@ -152,7 +154,8 @@ const {
   conversations,
   currentConvId,
   messages,
-  streamingContent,
+  streamingId,
+  streamingChunkCount,
   isGenerating,
   isWaiting,
   loadConversations,
@@ -212,7 +215,23 @@ const handleNewConversation = async () => {
 
 onMounted(() => {
   loadConversations()
+  mittBus.on('pdf-ai-action', handlePdfAiAction)
 })
+
+onUnmounted(() => {
+  mittBus.off('pdf-ai-action', handlePdfAiAction)
+})
+
+const handlePdfAiAction = async (payload: { action: string; text: string } | undefined) => {
+  if (!payload) return
+  if (!currentConvId.value && conversations.value.length > 0) {
+    await selectConversation(conversations.value[0].id)
+  }
+  const prompt = ACTION_PROMPTS[payload.action]
+  if (prompt) {
+    await sendMessage(prompt + payload.text, payload.text, payload.action)
+  }
+}
 </script>
 
 

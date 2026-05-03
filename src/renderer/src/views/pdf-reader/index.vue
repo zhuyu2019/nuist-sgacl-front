@@ -66,6 +66,8 @@ import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
 import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
 import PdfHelpDialog from './modules/PdfHelpDialog.vue'
 import PdfSettingsDialog from './modules/PdfSettingsDialog.vue'
+import { setTextSelectionListener } from '@/components/core/media/nuist-pdf-viewer/composables/useTextSelection'
+import mittBus from '@/utils/sys/mittBus'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 import { useStudyTimer } from '@/hooks/useStudyTimer'
 
@@ -107,6 +109,15 @@ onMounted(() => {
     paperId.value = id
     studyTimer = useStudyTimer('paper', id)
   }
+
+  setTextSelectionListener((event) => {
+    if (event.type === 'translate' || event.type === 'explain') {
+      showAiPanel.value = true
+      nextTick(() => {
+        mittBus.emit('pdf-ai-action', { action: event.type, text: event.text })
+      })
+    }
+  })
 })
 
 const handleLoaded = (info: { totalPages: number; title?: string; author?: string }) => {

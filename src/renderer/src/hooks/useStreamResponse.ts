@@ -14,7 +14,8 @@ export function useStreamResponse() {
 
   const getApiBaseUrl = (): string => {
     try {
-      return import.meta.env.VITE_API_URL || import.meta.env.VITE_API_PROXY_URL || ''
+      const url = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_PROXY_URL || ''
+      return url.replace(/\/+$/, '')
     } catch {
       return ''
     }

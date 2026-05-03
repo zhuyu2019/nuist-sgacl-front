@@ -6,8 +6,9 @@ export function useAssistant(contextType: string, contextId?: string) {
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
   const loading = ref(false)
-  const streamingContent = ref('')
+  const streamingId = ref('')
   const isWaiting = ref(false)
+  const streamingChunkCount = ref(0)
 
   const { sendMessage: streamSend, stopGeneration, isGenerating } = useStreamResponse()
 
@@ -65,7 +66,7 @@ export function useAssistant(contextType: string, contextId?: string) {
     }
 
     const userMsg: any = {
-      id: Date.now().toString(),
+      id: 'user-' + Date.now(),
       conversationId: convId,
       role: 'user',
       content: text,
@@ -73,8 +74,17 @@ export function useAssistant(contextType: string, contextId?: string) {
     }
     messages.value = [...messages.value, userMsg]
 
+    const msgId = Date.now().toString()
+    const aiMsg: any = {
+      id: msgId,
+      conversationId: convId,
+      role: 'assistant',
+      content: '',
+      createdAt: new Date().toISOString()
+    }
+    messages.value = [...messages.value, aiMsg]
+    streamingId.value = msgId
     loading.value = true
-    streamingContent.value = ''
     isWaiting.value = true
 
     await streamSend(
@@ -87,34 +97,33 @@ export function useAssistant(contextType: string, contextId?: string) {
         contextId
       },
       (chunk) => {
+        streamingChunkCount.value++
         if (isWaiting.value) isWaiting.value = false
-        streamingContent.value += chunk
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          messages.value[idx].content += chunk
+        }
         onChunk?.(chunk)
       },
       (data) => {
-        const aiMsg: any = {
-          id: data.messageId || Date.now().toString(),
-          conversationId: data.conversationId,
-          role: 'assistant',
-          content: streamingContent.value,
-          createdAt: new Date().toISOString()
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          const msg = messages.value[idx]
+          msg.serverId = data.messageId || msg.serverId
+          msg.conversationId = data.conversationId || convId
         }
-        messages.value = [...messages.value, aiMsg]
-        streamingContent.value = ''
+        streamingId.value = ''
         loading.value = false
       },
       (error) => {
         console.error('AI响应错误:', error)
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          messages.value[idx].content = error
+        }
+        streamingId.value = ''
         loading.value = false
-        streamingContent.value = ''
         isWaiting.value = false
-        messages.value = [...messages.value, {
-          id: 'error-' + Date.now(),
-          conversationId: convId,
-          role: 'assistant' as const,
-          content: '错误: ' + error,
-          createdAt: new Date().toISOString()
-        }]
       }
     )
   }
@@ -138,7 +147,7 @@ export function useAssistant(contextType: string, contextId?: string) {
 
   const deleteMessage = async (msg: any) => {
     try {
-      await fetchDeleteMessage(msg.id)
+      await fetchDeleteMessage(msg.serverId || msg.id)
       messages.value = messages.value.filter(m => m.id !== msg.id)
     } catch (error) {
       console.error('删除消息失败:', error)
@@ -174,7 +183,8 @@ export function useAssistant(contextType: string, contextId?: string) {
     conversations,
     currentConvId,
     messages,
-    streamingContent,
+    streamingId,
+    streamingChunkCount,
     loading,
     isGenerating,
     isWaiting,

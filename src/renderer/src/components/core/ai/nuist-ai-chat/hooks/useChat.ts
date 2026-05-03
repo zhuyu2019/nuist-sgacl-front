@@ -5,8 +5,8 @@ export function useChat(contextType = 'global', contextId?: string) {
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
-  const streamingContent = ref('')
-  const loading = ref(false)
+  const streamingId = ref<string>('')
+  const streamingChunkCount = ref(0)
   const messagesLoading = ref(false)
 
   const { sendMessage: streamSendMessage, stopGeneration, isGenerating } = useStreamResponse()
@@ -78,44 +78,50 @@ export function useChat(contextType = 'global', contextId?: string) {
     }
 
     const userMsg: any = {
-      id: Date.now().toString(),
+      id: 'user-' + Date.now(),
       conversationId: convId,
       role: 'user',
       content: text,
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, userMsg]
-    loading.value = true
-    streamingContent.value = ''
+
+    const msgId = Date.now().toString()
+    const aiMsg: any = {
+      id: msgId,
+      conversationId: convId,
+      role: 'assistant',
+      content: '',
+      createdAt: new Date().toISOString()
+    }
+    messages.value = [...messages.value, aiMsg]
+    streamingId.value = msgId
 
     await streamSendMessage(
       { conversationId: convId, message: text, contextType, contextId },
       (chunk) => {
-        streamingContent.value += chunk
+        streamingChunkCount.value++
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          messages.value[idx].content += chunk
+        }
       },
       (data) => {
-        const aiMsg: any = {
-          id: data.messageId || Date.now().toString(),
-          conversationId: data.conversationId,
-          role: 'assistant',
-          content: streamingContent.value,
-          createdAt: new Date().toISOString()
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          const msg = messages.value[idx]
+          msg.serverId = data.messageId || msg.serverId
+          msg.conversationId = data.conversationId || convId
         }
-        messages.value = [...messages.value, aiMsg]
-        streamingContent.value = ''
-        loading.value = false
+        streamingId.value = ''
       },
       (error) => {
         console.error('[useChat] AI响应错误:', error)
-        loading.value = false
-        streamingContent.value = ''
-        messages.value = [...messages.value, {
-          id: 'error-' + Date.now(),
-          conversationId: convId,
-          role: 'assistant' as const,
-          content: '错误: ' + error,
-          createdAt: new Date().toISOString()
-        }]
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          messages.value[idx].content = error
+        }
+        streamingId.value = ''
       }
     )
   }
@@ -139,7 +145,7 @@ export function useChat(contextType = 'global', contextId?: string) {
 
   const deleteMessage = async (msg: any) => {
     try {
-      await fetchDeleteMessage(msg.id)
+      await fetchDeleteMessage(msg.serverId || msg.id)
       messages.value = messages.value.filter(m => m.id !== msg.id)
     } catch (error) {
       console.error('删除消息失败:', error)
@@ -150,8 +156,8 @@ export function useChat(contextType = 'global', contextId?: string) {
     conversations,
     currentConvId,
     messages,
-    streamingContent,
-    loading,
+    streamingId,
+    streamingChunkCount,
     messagesLoading,
     isGenerating,
     loadConversations,
