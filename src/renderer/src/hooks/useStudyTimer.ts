@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import {
   fetchStartStudy,
   fetchHeartbeat,
@@ -19,6 +19,16 @@ export function useStudyTimer(
   let startTime: Date | null = null
   let heartbeatTimer: NodeJS.Timeout | null = null
   let durationTimer: NodeJS.Timeout | null = null
+  let isListenerAdded = false
+
+  const handleVisibilityChange = () => {
+    if (!isRunning.value) return
+    if (document.hidden) {
+      pauseSession()
+    } else {
+      resumeSession()
+    }
+  }
 
   const startSession = async () => {
     if (isRunning.value) return
@@ -30,6 +40,11 @@ export function useStudyTimer(
       duration.value = 0
 
       await fetchStartStudy({ resourceType, resourceId })
+
+      if (!isListenerAdded) {
+        document.addEventListener('visibilitychange', handleVisibilityChange)
+        isListenerAdded = true
+      }
 
       startHeartbeat()
       startDurationCounter()
@@ -77,6 +92,11 @@ export function useStudyTimer(
       durationTimer = null
     }
 
+    if (isListenerAdded) {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      isListenerAdded = false
+    }
+
     if (startTime && duration.value >= MIN_DURATION) {
       fetchEndStudy({ resourceType, resourceId, duration: duration.value })
     }
@@ -87,15 +107,6 @@ export function useStudyTimer(
     duration.value = 0
   }
 
-  const handleVisibilityChange = () => {
-    if (!isRunning.value) return
-    if (document.hidden) {
-      pauseSession()
-    } else {
-      resumeSession()
-    }
-  }
-
   const formatDuration = (seconds: number) => {
     const h = Math.floor(seconds / 3600)
     const m = Math.floor((seconds % 3600) / 60)
@@ -103,17 +114,6 @@ export function useStudyTimer(
     if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   }
-
-  onMounted(() => {
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-  })
-
-  onUnmounted(() => {
-    document.removeEventListener('visibilitychange', handleVisibilityChange)
-    if (isRunning.value) {
-      fetchEndStudy({ resourceType, resourceId, duration: duration.value })
-    }
-  })
 
   return {
     duration,

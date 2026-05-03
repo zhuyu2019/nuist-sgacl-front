@@ -12,13 +12,8 @@
       <div v-if="isDragging" class="resize-overlay" />
       <div
         v-if="isDragging"
+        ref="ghostRef"
         class="resize-ghost-area"
-        :style="{
-          left: ghostLeft + 'px',
-          top: ghostTop + 'px',
-          width: ghostWidth + 'px',
-          height: ghostHeight + 'px'
-        }"
       />
     </Teleport>
 
@@ -88,13 +83,11 @@ const emit = defineEmits<{
 
 const inputRef = ref()
 const containerRef = ref<HTMLElement | null>(null)
+const ghostRef = ref<HTMLElement | null>(null)
 
-const ghostLeft = ref(0)
-const ghostTop = ref(0)
-const ghostWidth = ref(0)
-const ghostHeight = ref(0)
 const isDragging = ref(false)
 const isHovering = ref(false)
+let rafId: number | null = null
 
 const startResize = (e: MouseEvent) => {
   e.preventDefault()
@@ -104,32 +97,44 @@ const startResize = (e: MouseEvent) => {
   const startX = e.clientX
   const containerRect = containerRef.value?.getBoundingClientRect()
 
-  if (containerRect) {
-    ghostTop.value = containerRect.top
-    ghostHeight.value = containerRect.height
-    ghostLeft.value = containerRect.left
-    ghostWidth.value = containerRect.width
-  }
+  if (!containerRect) return
+
+  nextTick(() => {
+    if (ghostRef.value) {
+      ghostRef.value.style.top = containerRect.top + 'px'
+      ghostRef.value.style.height = containerRect.height + 'px'
+      ghostRef.value.style.left = containerRect.left + 'px'
+      ghostRef.value.style.width = containerRect.width + 'px'
+    }
+  })
 
   const onResize = (e: MouseEvent) => {
-    if (!containerRect) return
+    if (rafId) cancelAnimationFrame(rafId)
 
-    const deltaX = startX - e.clientX
-    const windowWidth = window.innerWidth
-    const maxWidth = windowWidth * 0.5
-    const minWidth = windowWidth * 0.2
-    const newWidth = Math.min(maxWidth, Math.max(minWidth, containerRect.width + deltaX))
-    ghostWidth.value = newWidth
-    ghostLeft.value = containerRect.right - newWidth
+    rafId = requestAnimationFrame(() => {
+      if (!ghostRef.value || !containerRect) return
+
+      const deltaX = startX - e.clientX
+      const windowWidth = window.innerWidth
+      const maxWidth = windowWidth * 0.5
+      const minWidth = windowWidth * 0.2
+      const newWidth = Math.min(maxWidth, Math.max(minWidth, containerRect.width + deltaX))
+
+      ghostRef.value.style.width = newWidth + 'px'
+      ghostRef.value.style.left = containerRect.right - newWidth + 'px'
+    })
   }
 
-  const stopResize = (e: MouseEvent) => {
+  const stopResize = () => {
+    if (rafId) cancelAnimationFrame(rafId)
+
     if (containerRect) {
       const deltaX = startX - e.clientX
       const windowWidth = window.innerWidth
       const deltaPercent = (deltaX / windowWidth) * 100
       emit('resize', deltaPercent)
     }
+
     isDragging.value = false
     document.removeEventListener('mousemove', onResize)
     document.removeEventListener('mouseup', stopResize)

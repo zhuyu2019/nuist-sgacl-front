@@ -110,6 +110,7 @@ interface NuistTableProps extends TableProps<Record<string, any>> {
   emptyHeight?: string
   emptyText?: string
   showTableHeader?: boolean
+  scrollOnPageChange?: boolean
 }
 
 const props = withDefaults(defineProps<NuistTableProps>(), {
@@ -255,7 +256,9 @@ const handleSizeChange = (val: number) => {
 
 const handleCurrentChange = (val: number) => {
   emit('pagination:current-change', val)
-  scrollToTop()
+  if (props.scrollOnPageChange !== false) {
+    scrollToTop()
+  }
 }
 
 const { scrollToTop: scrollPageToTop } = useCommon()

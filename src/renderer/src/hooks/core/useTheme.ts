@@ -39,10 +39,15 @@ import { getDarkColor, getLightColor, setElementThemeColor } from '@/utils/ui'
 import { usePreferredDark } from '@vueuse/core'
 import { watch } from 'vue'
 
+function syncThemeToMain(themeMode: SystemThemeEnum): void {
+  if (window.api?.setTheme) {
+    window.api.setTheme(themeMode)
+  }
+}
+
 export function useTheme() {
   const settingStore = useSettingStore()
 
-  // 禁用过渡效果
   const disableTransitions = () => {
     const style = document.createElement('style')
     style.setAttribute('id', 'disable-transitions')
@@ -50,7 +55,6 @@ export function useTheme() {
     document.head.appendChild(style)
   }
 
-  // 启用过渡效果
   const enableTransitions = () => {
     const style = document.getElementById('disable-transitions')
     if (style) {
@@ -58,9 +62,7 @@ export function useTheme() {
     }
   }
 
-  // 设置系统主题
   const setSystemTheme = (theme: SystemThemeEnum, themeMode?: SystemThemeEnum) => {
-    // 临时禁用过渡效果
     disableTransitions()
 
     const el = document.getElementsByTagName('html')[0]
@@ -76,7 +78,6 @@ export function useTheme() {
       el.setAttribute('class', currentTheme.className)
     }
 
-    // 设置按钮颜色加深或变浅
     const primary = settingStore.systemThemeColor
 
     for (let i = 1; i <= 9; i++) {
@@ -86,10 +87,10 @@ export function useTheme() {
       )
     }
 
-    // 更新store中的主题设置
     settingStore.setGlopTheme(theme, themeMode)
 
-    // 使用 requestAnimationFrame 确保在下一帧恢复过渡效果
+    syncThemeToMain(themeMode)
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         enableTransitions()
@@ -97,16 +98,13 @@ export function useTheme() {
     })
   }
 
-  // 使用 VueUse 的 usePreferredDark 检测系统主题偏好
   const prefersDark = usePreferredDark()
 
-  // 自动设置系统主题
   const setSystemAutoTheme = () => {
     const theme = prefersDark.value ? SystemThemeEnum.DARK : SystemThemeEnum.LIGHT
     setSystemTheme(theme, SystemThemeEnum.AUTO)
   }
 
-  // 切换主题
   const switchThemeStyles = (theme: SystemThemeEnum) => {
     if (theme === SystemThemeEnum.AUTO) {
       setSystemAutoTheme()
@@ -123,13 +121,6 @@ export function useTheme() {
   }
 }
 
-/**
- * 初始化主题系统
- */
-/**
- * 从 localStorage 同步主题设置（用于跨窗口同步）
- * 直接读取 localStorage 并应用 DOM，不依赖 Pinia store
- */
 export function syncThemeFromStorage() {
   const el = document.documentElement
   const settingKey = Object.keys(localStorage).find((k) => /^sys-v.+-setting$/.test(k))
@@ -170,6 +161,10 @@ export function syncThemeFromStorage() {
     settingStore.systemThemeMode = systemThemeMode || actualTheme
 
     setElementThemeColor(primary)
+
+    if (systemThemeMode) {
+      syncThemeToMain(systemThemeMode as SystemThemeEnum)
+    }
   } catch {
     // 静默失败
   }
@@ -179,35 +174,27 @@ export function initializeTheme() {
   const settingStore = useSettingStore()
   const prefersDark = usePreferredDark()
 
-  // 根据系统偏好应用主题
   const applyThemeByMode = () => {
     const el = document.getElementsByTagName('html')[0]
     let actualTheme = settingStore.systemThemeType
 
-    // 如果是 AUTO 模式，检测系统偏好
     if (settingStore.systemThemeMode === SystemThemeEnum.AUTO) {
       actualTheme = prefersDark.value ? SystemThemeEnum.DARK : SystemThemeEnum.LIGHT
-      // 更新实际应用的主题类型
       settingStore.systemThemeType = actualTheme
     }
 
-    // 设置主题 class
     const currentTheme = AppConfig.systemThemeStyles[actualTheme as keyof SystemThemeTypes]
     if (currentTheme) {
       el.setAttribute('class', currentTheme.className)
     }
 
-    // 设置主题颜色
     setElementThemeColor(settingStore.systemThemeColor)
 
-    // 设置圆角
     document.documentElement.style.setProperty('--custom-radius', `${settingStore.customRadius}rem`)
 
-    // 设置容器样式模式（border/shadow），确保所有窗口生效
     const boxMode = settingStore.boxBorderMode ? 'border-mode' : 'shadow-mode'
     el.setAttribute('data-box-mode', boxMode)
 
-    // 设置色弱模式
     if (settingStore.colorWeak) {
       el.classList.add('color-weak')
     } else {
@@ -215,15 +202,14 @@ export function initializeTheme() {
     }
   }
 
-  // 应用主题
   applyThemeByMode()
 
-  // 如果是 AUTO 模式，监听系统主题变化（使用 VueUse 的响应式特性）
+  syncThemeToMain(settingStore.systemThemeMode)
+
   if (settingStore.systemThemeMode === SystemThemeEnum.AUTO) {
     watch(
       prefersDark,
       () => {
-        // 只有在 AUTO 模式下才响应系统主题变化
         if (settingStore.systemThemeMode === SystemThemeEnum.AUTO) {
           applyThemeByMode()
         }
