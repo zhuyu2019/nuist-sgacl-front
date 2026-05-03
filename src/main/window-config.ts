@@ -1,7 +1,16 @@
 import { join } from 'path'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, nativeTheme } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+
+const THEME_BG = {
+  light: '#ffffff',
+  dark: '#171718'
+} as const
+
+export function getDefaultBgColor(): string {
+  return nativeTheme.shouldUseDarkColors ? THEME_BG.dark : THEME_BG.light
+}
 
 export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEditor' | 'aiAssistant'
 
@@ -73,6 +82,7 @@ export function createBrowserWindow(
     frame: false,
     icon: icon,
     resizable: config.resizable ?? true,
+    backgroundColor: getDefaultBgColor(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
@@ -82,6 +92,24 @@ export function createBrowserWindow(
   window.on('ready-to-show', () => {
     window.show()
   })
+
+  if (config.resizable !== false) {
+    window.on('resize', () => {
+      window.webContents.send('window-resizing')
+    })
+
+    window.on('resized', () => {
+      window.webContents.send('window-resized')
+    })
+
+    window.on('maximize', () => {
+      window.webContents.send('window-resized')
+    })
+
+    window.on('unmaximize', () => {
+      window.webContents.send('window-resized')
+    })
+  }
 
   loadRoute(window, config.route, params)
 

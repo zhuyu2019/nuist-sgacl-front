@@ -183,6 +183,11 @@ const nextMonth = () => {
 
 onMounted(() => {
   loadMonth()
+  mittBus.on('todoUpdated', loadMonth)
+})
+
+onUnmounted(() => {
+  mittBus.off('todoUpdated', loadMonth)
 })
 </script>
 

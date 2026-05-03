@@ -1,18 +1,16 @@
 <template>
-  <div class="nuist-card h-100 p-5 mb-5 max-sm:mb-4">
-    <div class="nuist-card-header">
+  <div class="nuist-card h-100 p-5 mb-5 max-sm:mb-4 flex flex-col">
+    <div class="nuist-card-header flex-shrink-0">
       <div class="title">
         <h4>学习类型分布</h4>
         <p>论文阅读 vs 笔记编辑</p>
       </div>
     </div>
-    <div class="flex flex-col h-full" v-if="chartData.length > 0">
-      <NuistRingChart
-        :data="chartData"
-        height="calc(100% - 80px)"
-        :centerText="totalDuration"
-      />
-      <div class="flex justify-center gap-6 pb-2">
+    <div class="flex flex-col flex-1 min-h-0" v-if="chartData.length > 0">
+      <div class="flex-1 min-h-0">
+        <NuistRingChart :data="chartData" height="100%" :centerText="totalDuration" />
+      </div>
+      <div class="flex justify-center gap-4 pb-2 flex-wrap flex-shrink-0">
         <div v-for="(item, index) in legendData" :key="index" class="flex items-center gap-2">
           <span class="w-3 h-3 rounded-full" :style="{ backgroundColor: item.color }"></span>
           <span class="text-sm text-g-600">{{ item.label }}</span>

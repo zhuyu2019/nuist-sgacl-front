@@ -26,8 +26,8 @@ interface Api {
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string) => void
   updateMaxInstances: (type: string, count: number) => void
-    openDownloadWindow: (url?: string, name?: string) => void
-    openAiAssistant: () => void
+  openDownloadWindow: (url?: string, name?: string) => void
+  openAiAssistant: () => void
   getPendingDownloadUrl: () => Promise<string | null>
   getPendingDownloadName: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>
@@ -44,6 +44,11 @@ interface Api {
   onNewDownloadUrl: (callback: (url: string) => void) => void
   onNewDownloadName: (callback: (name: string) => void) => void
   removeDownloadListeners: () => void
+  onWindowResizing: (callback: () => void) => void
+  onWindowResized: (callback: () => void) => void
+  removeResizeListeners: () => void
+  getTheme: () => Promise<'light' | 'dark'>
+  setTheme: (themeMode: 'auto' | 'light' | 'dark') => void
 }
 
 declare global {

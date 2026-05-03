@@ -194,7 +194,16 @@ const loading = ref(false)
 
 onMounted(() => {
   setupAccount('admin')
+  checkSystemError()
 })
+
+const checkSystemError = () => {
+  const error = localStorage.getItem('SYSTEM_ERROR')
+  if (error) {
+    localStorage.removeItem('SYSTEM_ERROR')
+    ElMessage.error(error)
+  }
+}
 
 // 设置账号
 const setupAccount = (key: AccountKey) => {

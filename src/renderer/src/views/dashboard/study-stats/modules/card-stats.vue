@@ -1,16 +1,18 @@
 <template>
   <ElRow :gutter="20" class="flex">
-    <ElCol v-for="(item, index) in dataList" :key="index" :sm="12" :md="index === 3 ? 4 : 5" :lg="index === 3 ? 3 : 5">
+    <ElCol v-for="(item, index) in dataList" :key="index" :sm="12" :md="index === 3 ? 5 : 5" :lg="index === 3 ? 4 : 5">
       <div class="nuist-card relative flex flex-col justify-center h-35 px-5 mb-5 max-sm:mb-4">
-        <span class="text-g-700 text-sm">{{ item.label }}</span>
-        <template v-if="item.type === 'number'">
-          <NuistCountTo class="text-[26px] font-medium mt-2" :target="item.value" :duration="1300" />
-        </template>
-        <template v-else>
-          <NuistCountTo class="text-[26px] font-medium mt-2" :target="item.value" :duration="1300" :formatter="formatter" />
-        </template>
-        <div class="flex-c mt-1">
-          <span class="text-xs text-g-600">{{ item.subLabel }}</span>
+        <div class="pr-16 overflow-hidden">
+          <span class="text-g-700 text-sm truncate block">{{ item.label }}</span>
+          <template v-if="item.type === 'number'">
+            <NuistCountTo class="text-[26px] font-medium mt-2 truncate block" :target="item.value" :duration="1300" />
+          </template>
+          <template v-else>
+            <NuistCountTo class="text-[26px] font-medium mt-2 truncate block" :target="item.value" :duration="1300" :formatter="formatter" />
+          </template>
+          <div class="flex-c mt-1">
+            <span class="text-xs text-g-600 truncate block">{{ item.subLabel }}</span>
+          </div>
         </div>
         <div
           class="absolute top-0 bottom-0 right-5 m-auto size-12.5 rounded-xl flex-cc"
@@ -20,12 +22,14 @@
         </div>
       </div>
     </ElCol>
-    <ElCol :sm="12" :md="5" :lg="6">
+    <ElCol :sm="12" :md="4" :lg="5">
       <div class="nuist-card relative flex flex-col justify-center h-35 px-5 mb-5 max-sm:mb-4">
-        <span class="text-g-700 text-sm">当前时间</span>
-        <span class="text-[26px] font-medium mt-2 tracking-wider">{{ currentTime }}</span>
-        <div class="flex-c mt-1">
-          <span class="text-xs text-g-600">{{ currentDate }}</span>
+        <div class="pr-16 overflow-hidden">
+          <span class="text-g-700 text-sm truncate block">当前时间</span>
+          <span class="text-[26px] font-medium mt-2 tracking-wider truncate block">{{ currentTime }}</span>
+          <div class="flex-c mt-1">
+            <span class="text-xs text-g-600 truncate block">{{ currentDate }}</span>
+          </div>
         </div>
         <div class="absolute top-0 bottom-0 right-5 m-auto size-12.5 rounded-xl flex-cc bg-theme/10">
           <NuistSvgIcon icon="ri:time-line" class="text-xl text-theme" />
@@ -36,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { fetchGetStudySummary } from '@/api/study-manage'
+import { fetchGetStudySummary, fetchGetDailyStats } from '@/api/study-manage'
 
 interface StatsCard {
   label: string
@@ -54,6 +58,29 @@ const formatter = (value: number) => {
   if (h > 0) return `${h}小时${m}分钟`
   if (m > 0) return `${m}分钟`
   return `${s % 60}秒`
+}
+
+const calculateStreak = (dailyStats: Api.StudyManage.StudyDailyItem[]): number => {
+  const activityMap = new Map<string, boolean>()
+  dailyStats.forEach((s) => {
+    activityMap.set(s.statDate, s.totalDuration > 0)
+  })
+  let count = 0
+  const today = new Date()
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today)
+    d.setDate(d.getDate() - i)
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    const dateStr = `${y}-${m}-${day}`
+    if (activityMap.get(dateStr)) {
+      count++
+    } else {
+      break
+    }
+  }
+  return count
 }
 
 const dataList = reactive<StatsCard[]>([
@@ -82,10 +109,10 @@ const dataList = reactive<StatsCard[]>([
     type: 'duration'
   },
   {
-    label: '学习天数',
+    label: '连续学习',
     value: 0,
-    subLabel: '活跃学习天数',
-    icon: 'ri:calendar-check-line',
+    subLabel: '当前连续学习天数',
+    icon: 'ri:fire-line',
     color: '#F56C6C',
     type: 'number'
   }
@@ -103,11 +130,14 @@ const updateDateTime = () => {
 
 const loadStats = async () => {
   try {
-    const res = await fetchGetStudySummary(30)
-    dataList[0].value = res.totalDuration
-    dataList[1].value = res.paperDuration
-    dataList[2].value = res.noteDuration
-    dataList[3].value = res.totalDays
+    const [summary, dailyStats] = await Promise.all([
+      fetchGetStudySummary(30),
+      fetchGetDailyStats()
+    ])
+    dataList[0].value = summary.totalDuration
+    dataList[1].value = summary.paperDuration
+    dataList[2].value = summary.noteDuration
+    dataList[3].value = calculateStreak(dailyStats || [])
   } catch (error) {
     console.error('加载统计数据失败:', error)
   }

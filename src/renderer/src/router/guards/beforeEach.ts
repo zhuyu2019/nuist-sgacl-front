@@ -338,29 +338,18 @@ async function handleDynamicRoutes(
     }
   } catch (error) {
     console.error('[RouteGuard] 动态路由注册失败:', error)
-
-    // 关闭 loading
     closeLoading()
+    routeInitInProgress = false
 
     // 401 错误：axios 拦截器已处理退出登录，取消当前导航
     if (isUnauthorizedError(error)) {
-      // 重置状态，允许重新登录后再次初始化
-      routeInitInProgress = false
       next(false)
       return
     }
 
-    // 标记初始化失败，防止死循环
-    routeInitFailed = true
-    routeInitInProgress = false
-
-    // 输出详细错误信息，便于排查
-    if (isHttpError(error)) {
-      console.error(`[RouteGuard] 错误码: ${error.code}, 消息: ${error.message}`)
-    }
-
-    // 跳转到 500 页面，使用 replace 避免产生历史记录
-    next({ name: 'Exception500', replace: true })
+    // 后端不可用（未启动/连接失败等）→ 回登录页并提示
+    localStorage.setItem('SYSTEM_ERROR', '后端服务连接失败，请稍后重试')
+    useUserStore().logOut()
   }
 }
 

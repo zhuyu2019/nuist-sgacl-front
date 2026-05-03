@@ -10,7 +10,7 @@
       </div>
       <NuistIconButton icon="ri:add-line" @click="dialogVisible = true" />
     </div>
-    <div class="h-[calc(100%-60px)] overflow-auto">
+    <div class="h-[calc(100%-60px)]">
       <ElScrollbar>
         <div
           v-for="item in todoList"
@@ -79,6 +79,7 @@ const handleAdd = async () => {
     newTodo.value = ''
     dialogVisible.value = false
     loadTodos()
+    mittBus.emit('todoUpdated')
   } catch (error) {
     console.error('添加待办失败:', error)
   }
@@ -88,6 +89,7 @@ const toggleTodo = async (item: Api.TodoManage.TodoItem) => {
   try {
     await fetchUpdateTodo(item.id, { completed: item.completed ? 0 : 1 })
     item.completed = item.completed ? 0 : 1
+    mittBus.emit('todoUpdated')
   } catch (error) {
     console.error('更新待办失败:', error)
   }
@@ -106,5 +108,9 @@ onUnmounted(() => {
 <style scoped>
 :deep(.nuist-card-header) {
   padding-right: 2px !important;
+}
+
+:deep(.el-scrollbar__bar) {
+  display: none;
 }
 </style>

@@ -96,6 +96,7 @@ export function useChart(options: UseChartOptions = {}) {
   let resizeFrameId: number | null = null
   let isDestroyed = false
   let emptyStateDiv: HTMLElement | null = null
+  let resizeObserver: ResizeObserver | null = null
 
   // 清理定时器的统一方法
   const clearTimers = () => {
@@ -188,6 +189,21 @@ export function useChart(options: UseChartOptions = {}) {
   const cleanupThemeWatcher = () => {
     themeStopHandle?.()
     themeStopHandle = null
+  }
+
+  // 使用 ResizeObserver 监听容器尺寸变化
+  const setupResizeObserver = () => {
+    if (!chartRef.value || !window.ResizeObserver) return
+    cleanupResizeObserver()
+    resizeObserver = new ResizeObserver(() => debouncedResize())
+    resizeObserver.observe(chartRef.value)
+  }
+
+  const cleanupResizeObserver = () => {
+    if (resizeObserver) {
+      resizeObserver.disconnect()
+      resizeObserver = null
+    }
   }
 
   // 样式生成器 - 统一的样式配置
@@ -453,6 +469,7 @@ export function useChart(options: UseChartOptions = {}) {
       // 图表创建后立即设置监听器
       setupMenuWatchers()
       setupThemeWatcher()
+      setupResizeObserver()
     }
     if (chart && !isDestroyed) {
       chart.setOption(options)
@@ -581,6 +598,7 @@ export function useChart(options: UseChartOptions = {}) {
 
     // 清理所有监听器和资源
     cleanupMenuWatchers()
+    cleanupResizeObserver()
     cleanupThemeWatcher()
     emptyStateManager.remove()
     cleanupIntersectionObserver()

@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, net } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, net, nativeTheme } from 'electron'
 import { join, dirname } from 'path'
 import { writeFileSync } from 'fs'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -215,6 +215,13 @@ function enforceMaxInstances(type: string): void {
   }
 }
 
+function updateAllWindowsBg(): void {
+  const bg = nativeTheme.shouldUseDarkColors ? '#171718' : '#ffffff'
+  windowManager.getAll().forEach((win) => {
+    if (!win.isDestroyed()) win.setBackgroundColor(bg)
+  })
+}
+
 function registerWindowIpc(): void {
   ipcMain.on('login-success', () => {
     windowManager.create('main')
@@ -274,6 +281,18 @@ function registerWindowIpc(): void {
     windowManager.create('aiAssistant')
   })
 
+  ipcMain.handle('get-theme', () => {
+    return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+  })
+
+  ipcMain.on('set-theme', (_, themeMode: 'auto' | 'light' | 'dark') => {
+    if (themeMode === 'auto') {
+      nativeTheme.themeSource = 'system'
+    } else {
+      nativeTheme.themeSource = themeMode
+    }
+  })
+
   ipcMain.on('open-download-window', (_event, url?: string, name?: string) => {
     pendingDownloadUrl = url || null
     pendingDownloadName = name || null
@@ -303,6 +322,10 @@ app.whenReady().then(() => {
   registerWindowIpc()
 
   windowManager.create('login')
+
+  updateAllWindowsBg()
+
+  nativeTheme.on('updated', updateAllWindowsBg)
 
   app.on('activate', function () {
     if (windowManager.getCount() === 0) {

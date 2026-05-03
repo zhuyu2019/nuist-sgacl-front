@@ -58,6 +58,18 @@ const api = {
     ipcRenderer.removeAllListeners('download-error')
     ipcRenderer.removeAllListeners('new-download-url')
     ipcRenderer.removeAllListeners('new-download-name')
+  },
+  getTheme: () => ipcRenderer.invoke('get-theme'),
+  setTheme: (themeMode: 'auto' | 'light' | 'dark') => ipcRenderer.send('set-theme', themeMode),
+  onWindowResizing: (callback: () => void) => {
+    ipcRenderer.on('window-resizing', () => callback())
+  },
+  onWindowResized: (callback: () => void) => {
+    ipcRenderer.on('window-resized', () => callback())
+  },
+  removeResizeListeners: () => {
+    ipcRenderer.removeAllListeners('window-resizing')
+    ipcRenderer.removeAllListeners('window-resized')
   }
 }
 

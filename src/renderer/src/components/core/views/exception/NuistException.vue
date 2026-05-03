@@ -15,6 +15,7 @@
 <script setup lang="ts">
 import { useCommon } from '@/hooks/core/useCommon'
 import { useUserStore } from '@/store/modules/user'
+import { getRouteInitFailed } from '@/router/guards/beforeEach'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -40,6 +41,11 @@ withDefaults(
 const { homePath } = useCommon()
 
 const backHome = () => {
+  if (getRouteInitFailed()) {
+    userStore.logOut()
+    return
+  }
+
   const targetHomePath = homePath.value || '/'
 
   if (!userStore.isLogin) {
