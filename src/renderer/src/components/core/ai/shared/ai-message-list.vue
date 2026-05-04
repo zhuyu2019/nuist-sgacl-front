@@ -51,6 +51,53 @@
               <div v-show="msg.showThinking" class="thinking-content">{{ msg.thinkingContent }}</div>
             </div>
           </slot>
+          <div v-if="msg.toolRounds?.length" class="tool-calls-card">
+            <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
+              <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
+              <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
+              <span class="header-status">{{ allDone(msg.toolRounds) ? '全部完成' : '执行中…' }}</span>
+              <NuistSvgIcon :icon="msg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+            </div>
+            <ElScrollbar v-show="msg.showToolCalls" class="card-body" max-height="420px">
+              <template v-for="(round, ri) in msg.toolRounds" :key="ri">
+                <div v-if="ri > 0" class="round-sep">
+                  <span class="sep-label">第{{ ri + 1 }}轮</span>
+                </div>
+                <div v-else class="round-first">
+                  <span class="sep-label">第1轮</span>
+                </div>
+                <div
+                  v-for="tc in round.calls"
+                  :key="tc.id"
+                  :class="['tool-call-row', tc.category || 'other']"
+                  @click="toggleExpand(tc)"
+                >
+                  <div class="row-main">
+                    <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
+                    <span class="tc-label">{{ tc.label || tc.name }}</span>
+                    <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                      <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                        {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                      </span>
+                    </span>
+                    <span class="spacer" />
+                    <span v-if="tc.result !== undefined" class="status">
+                      <span class="status-badge is-done">
+                        <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                      </span>
+                    </span>
+                    <span v-else class="status running">
+                      <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
+                    </span>
+                    <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
+                  </div>
+                  <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
+                    {{ tc.result }}
+                  </ElScrollbar>
+                </div>
+              </template>
+            </ElScrollbar>
+          </div>
           <div class="message-bubble">
             <div v-if="msg.role === 'assistant'" class="message-markdown">
               <template v-if="msg.id === streamingId && !msg.content">
@@ -121,6 +168,21 @@ import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
 defineOptions({ name: 'AiMessageList' })
 
+interface ToolCallItem {
+  id: string
+  name: string
+  label?: string
+  icon?: string
+  category?: string
+  arguments: Record<string, any>
+  result?: string
+  _expanded?: boolean
+}
+
+interface ToolRound {
+  calls: ToolCallItem[]
+}
+
 interface MessageItem {
   id: string
   role: 'user' | 'assistant'
@@ -128,6 +190,9 @@ interface MessageItem {
   createdAt?: string
   thinkingContent?: string
   showThinking?: boolean
+  toolCalls?: ToolCallItem[]
+  toolRounds?: ToolRound[]
+  showToolCalls?: boolean
 }
 
 const props = defineProps<{
@@ -198,6 +263,40 @@ const handleExport = async (msg: MessageItem) => {
     console.error('导出失败:', error)
     ElMessage.error('导出失败')
   }
+}
+
+const CATEGORY_ICONS: Record<string, string> = {
+  notebook: 'ri:file-text-line',
+  paper: 'ri:book-open-line',
+  utility: 'ri:time-line',
+  other: 'ri:tools-line'
+}
+
+const toolCardIcon = (rounds: ToolRound[]): string => {
+  for (const r of rounds) {
+    for (const c of r.calls) {
+      const icon = c.category ? CATEGORY_ICONS[c.category] : undefined
+      if (icon) return icon
+    }
+  }
+  return 'ri:tools-line'
+}
+
+const totalCalls = (rounds: ToolRound[]): number => {
+  return rounds.reduce((sum, r) => sum + r.calls.length, 0)
+}
+
+const allDone = (rounds: ToolRound[]): boolean => {
+  return rounds.every(r => r.calls.every(c => c.result !== undefined))
+}
+
+const toggleExpand = (tc: ToolCallItem) => {
+  tc._expanded = !tc._expanded
+}
+
+const truncate = (text: string, max: number): string => {
+  if (!text) return ''
+  return text.length > max ? text.slice(0, max) + '…' : text
 }
 
 const scrollToBottom = (force = false) => {
@@ -401,6 +500,187 @@ watch(
           word-break: break-word;
           max-height: 300px;
           overflow-y: auto;
+        }
+      }
+
+      .tool-calls-card {
+        margin-bottom: 8px;
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: 8px;
+        overflow: hidden;
+
+        .card-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 12px;
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          background: var(--el-fill-color-light);
+          border-bottom: 1px solid var(--el-border-color-lighter);
+          user-select: none;
+
+          &:hover { background: var(--el-fill-color); }
+
+          .header-status {
+            margin-left: auto;
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--el-text-color-placeholder);
+          }
+        }
+
+        .card-body {
+          padding: 4px 0;
+          background: var(--el-fill-color-lighter);
+
+          :deep(.el-scrollbar__wrap) {
+            max-height: 420px;
+          }
+
+          .round-sep {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 12px 2px;
+
+            &::before,
+            &::after {
+              content: '';
+              flex: 1;
+              height: 1px;
+              border-top: 1px dashed var(--el-border-color-lighter);
+            }
+
+            .sep-label {
+              font-size: 10px;
+              color: var(--el-text-color-placeholder);
+              white-space: nowrap;
+            }
+          }
+
+          .round-first {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 10px 12px 2px;
+
+            &::before,
+            &::after {
+              content: '';
+              flex: 1;
+              height: 1px;
+              border-top: 1px dashed var(--el-border-color-lighter);
+            }
+
+            .sep-label {
+              font-size: 10px;
+              color: var(--el-text-color-placeholder);
+              white-space: nowrap;
+            }
+          }
+
+          .tool-call-row {
+            cursor: pointer;
+
+            .row-main {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+              padding: 7px 12px 7px 10px;
+              border-left: 3px solid transparent;
+              transition: all 0.12s;
+            }
+
+            &:hover .row-main {
+              border-left-color: var(--el-color-primary-light-5);
+              background: var(--el-fill-color);
+              border-radius: 0 6px 6px 0;
+            }
+
+            .tool-icon {
+              flex-shrink: 0;
+
+              &.notebook { color: #409eff; }
+              &.paper { color: #67c23a; }
+              &.utility { color: #909399; }
+              &.other { color: #e6a23c; }
+            }
+
+            .tc-label {
+              font-size: 12px;
+              font-weight: 500;
+              color: var(--el-text-color-primary);
+              white-space: nowrap;
+            }
+
+            .tc-args {
+              display: flex;
+              gap: 2px 8px;
+              font-size: 11px;
+              color: var(--el-text-color-placeholder);
+              overflow: hidden;
+
+              .arg {
+                white-space: nowrap;
+                em { font-style: normal; color: var(--el-text-color-regular); }
+              }
+            }
+
+            .spacer { flex: 1; min-width: 8px; }
+
+            .status {
+              display: flex;
+              align-items: center;
+              flex-shrink: 0;
+
+              .status-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+                font-size: 11px;
+                padding: 1px 7px;
+                border-radius: 4px;
+                white-space: nowrap;
+
+                &.is-done {
+                  background: var(--el-color-success-light-9);
+                  color: var(--el-color-success);
+                }
+              }
+
+              &.running {
+                color: var(--el-color-warning);
+                .loading-icon { animation: spin 1s linear infinite; }
+              }
+            }
+
+            .expand-icon {
+              flex-shrink: 0;
+              color: var(--el-text-color-placeholder);
+              transition: transform 0.2s;
+            }
+
+            .row-result {
+              margin: 8px 10px 8px 22px;
+              padding: 8px 10px;
+              font-size: 11px;
+              line-height: 1.6;
+              color: var(--el-text-color-secondary);
+              background: var(--el-bg-color);
+              border: 1px solid var(--el-border-color-lighter);
+              border-radius: 6px;
+              white-space: pre-wrap;
+              word-break: break-word;
+              box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
+
+              :deep(.el-scrollbar__wrap) {
+                max-height: 120px;
+              }
+            }
+          }
         }
       }
 

@@ -3,6 +3,7 @@ import { useStreamResponse } from '@/hooks/useStreamResponse'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
 export function useChat(contextType = 'global', contextId?: string, initialConvId?: string) {
+  const aiSettings = useAiSettingsStore()
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
@@ -107,45 +108,86 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
       content: '',
       thinkingContent: '',
       showThinking: false,
+      toolCalls: [],
+      toolRounds: [],
+      showToolCalls: true,
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, aiMsg]
     streamingId.value = msgId
 
+    const ctxSettings = aiSettings.getContextSettings(contextType)
     await streamSendMessage(
-      { conversationId: convId, message: text, contextType, contextId, enableThinking },
-      (chunk) => {
-        streamingChunkCount.value++
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          messages.value[idx].content += chunk
-        }
+      {
+        conversationId: convId,
+        message: text,
+        contextType,
+        contextId,
+        enableThinking,
+        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
-      (data) => {
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          const msg = messages.value[idx]
-          msg.serverId = data.messageId || msg.serverId
-          msg.conversationId = data.conversationId || convId
-          msg.showThinking = false
+      {
+        onChunk: (chunk) => {
+          streamingChunkCount.value++
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].content += chunk
+          }
+        },
+        onDone: (data) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            msg.serverId = data.messageId || msg.serverId
+            msg.conversationId = data.conversationId || convId
+            msg.showThinking = false
+            msg.showToolCalls = false
+          }
+          streamingId.value = ''
+        },
+        onError: (error) => {
+          console.error('[useChat] AI响应错误:', error)
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].content = error
+          }
+          streamingId.value = ''
+        },
+        onThinking: enableThinking ? (thinking) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].thinkingContent += thinking
+            messages.value[idx].showThinking = true
+          }
+        } : undefined,
+        onToolCalls: (calls) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            const existing = msg.toolCalls || []
+            const existingIds = new Set(existing.map((c: any) => c.id))
+            const newCalls = calls.filter((c: any) => !existingIds.has(c.id))
+            if (newCalls.length) {
+              msg.toolCalls = [...existing, ...newCalls]
+              msg.toolRounds = [...(msg.toolRounds || []), { calls: newCalls }]
+              msg.showToolCalls = true
+            }
+          }
+        },
+        onToolResult: (result) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            const target = (msg.toolCalls || []).find((c: any) => c.id === result.id)
+            if (target) { target.result = result.content }
+            const rounds = msg.toolRounds || []
+            for (let i = rounds.length - 1; i >= 0; i--) {
+              const t = rounds[i].calls.find((c: any) => c.id === result.id)
+              if (t) { t.result = result.content; break }
+            }
+          }
         }
-        streamingId.value = ''
-      },
-      (error) => {
-        console.error('[useChat] AI响应错误:', error)
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          messages.value[idx].content = error
-        }
-        streamingId.value = ''
-      },
-      enableThinking ? (thinking) => {
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          messages.value[idx].thinkingContent += thinking
-          messages.value[idx].showThinking = true
-        }
-      } : undefined
+      }
     )
   }
 

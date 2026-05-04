@@ -3,6 +3,7 @@ import { useStreamResponse } from '@/hooks/useStreamResponse'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
 export function useAssistant(contextType: string, contextId?: string, initialConvId?: string) {
+  const aiSettings = useAiSettingsStore()
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
@@ -92,6 +93,9 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
       conversationId: convId,
       role: 'assistant',
       content: '',
+      toolCalls: [],
+      toolRounds: [],
+      showToolCalls: true,
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, aiMsg]
@@ -99,6 +103,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
     loading.value = true
     isWaiting.value = true
 
+    const ctxSettings = aiSettings.getContextSettings(contextType)
     await streamSend(
       {
         conversationId: convId,
@@ -106,37 +111,68 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         selectedText,
         action,
         contextType,
-        contextId
+        contextId,
+        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
-      (chunk) => {
-        streamingChunkCount.value++
-        if (isWaiting.value) isWaiting.value = false
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          messages.value[idx].content += chunk
+      {
+        onChunk: (chunk) => {
+          streamingChunkCount.value++
+          if (isWaiting.value) isWaiting.value = false
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].content += chunk
+          }
+          onChunk?.(chunk)
+        },
+        onDone: (data) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            msg.serverId = data.messageId || msg.serverId
+            msg.conversationId = data.conversationId || convId
+            msg.showThinking = false
+            msg.showToolCalls = false
+          }
+          streamingId.value = ''
+          loading.value = false
+        },
+        onError: (error) => {
+          console.error('AI响应错误:', error)
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].content = error
+          }
+          streamingId.value = ''
+          loading.value = false
+          isWaiting.value = false
+        },
+        onToolCalls: (calls) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            const existing = msg.toolCalls || []
+            const existingIds = new Set(existing.map((c: any) => c.id))
+            const newCalls = calls.filter((c: any) => !existingIds.has(c.id))
+            if (newCalls.length) {
+              msg.toolCalls = [...existing, ...newCalls]
+              msg.toolRounds = [...(msg.toolRounds || []), { calls: newCalls }]
+              msg.showToolCalls = true
+            }
+          }
+        },
+        onToolResult: (result) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            const msg = messages.value[idx]
+            const target = (msg.toolCalls || []).find((c: any) => c.id === result.id)
+            if (target) { target.result = result.content }
+            const rounds = msg.toolRounds || []
+            for (let i = rounds.length - 1; i >= 0; i--) {
+              const t = rounds[i].calls.find((c: any) => c.id === result.id)
+              if (t) { t.result = result.content; break }
+            }
+          }
         }
-        onChunk?.(chunk)
-      },
-      (data) => {
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          const msg = messages.value[idx]
-          msg.serverId = data.messageId || msg.serverId
-          msg.conversationId = data.conversationId || convId
-          msg.showThinking = false
-        }
-        streamingId.value = ''
-        loading.value = false
-      },
-      (error) => {
-        console.error('AI响应错误:', error)
-        const idx = messages.value.findIndex(m => m.id === streamingId.value)
-        if (idx !== -1) {
-          messages.value[idx].content = error
-        }
-        streamingId.value = ''
-        loading.value = false
-        isWaiting.value = false
       }
     )
   }

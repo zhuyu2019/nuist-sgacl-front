@@ -1,5 +1,26 @@
 import { useUserStore } from '@/store/modules/user'
 
+interface ToolCallInfo {
+  id: string
+  name: string
+  arguments: Record<string, any>
+}
+
+interface ToolResultInfo {
+  id: string
+  name: string
+  content: string
+}
+
+interface StreamCallbacks {
+  onChunk: (chunk: string) => void
+  onDone: (data: { conversationId: string; messageId: string }) => void
+  onError: (error: string) => void
+  onThinking?: (chunk: string) => void
+  onToolCalls?: (calls: ToolCallInfo[]) => void
+  onToolResult?: (result: ToolResultInfo) => void
+}
+
 export function useStreamResponse() {
   const isGenerating = ref(false)
 
@@ -30,12 +51,11 @@ export function useStreamResponse() {
       contextType?: string
       contextId?: string
       enableThinking?: boolean
+      tools?: string[]
     },
-    onChunk: (chunk: string) => void,
-    onDone: (data: { conversationId: string; messageId: string }) => void,
-    onError: (error: string) => void,
-    onThinking?: (chunk: string) => void
+    callbacks: StreamCallbacks
   ) => {
+    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult } = callbacks
     isGenerating.value = true
 
     try {
@@ -82,7 +102,9 @@ export function useStreamResponse() {
 
         let eventData = ''
         for (const line of lines) {
-          if (line.startsWith('data: ')) {
+          if (line.startsWith('event: ')) {
+            continue
+          } else if (line.startsWith('data: ')) {
             eventData = line.slice(6)
           } else if (line === '' && eventData) {
             try {
@@ -100,6 +122,14 @@ export function useStreamResponse() {
                   messageId: data.messageId
                 })
                 return
+              }
+
+              if (data.tool_calls && onToolCalls) {
+                onToolCalls(data.tool_calls)
+              }
+
+              if (data.tool_result && onToolResult) {
+                onToolResult(data.tool_result)
               }
 
               if (data.thinking && onThinking) {
