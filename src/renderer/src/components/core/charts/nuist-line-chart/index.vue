@@ -316,7 +316,7 @@ const {
 })
 
 const renderChart = () => {
-  if (!isAnimating.value && !isEmpty.value) {
+  if (!isEmpty.value) {
     initChartWithAnimation()
   }
 }

@@ -297,6 +297,10 @@ onUnmounted(() => {
   top: 0;
   left: 0;
   height: 100%;
+
+  :deep(.editor-toolbar) {
+    border-bottom: none;
+  }
 }
 
 .ai-panel {

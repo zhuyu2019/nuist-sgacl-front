@@ -127,7 +127,7 @@ const startResize = (e: MouseEvent) => {
     })
   }
 
-  const stopResize = () => {
+  const stopResize = (e: MouseEvent) => {
     if (rafId) cancelAnimationFrame(rafId)
 
     if (containerRect) {

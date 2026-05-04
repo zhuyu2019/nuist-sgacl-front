@@ -172,7 +172,13 @@ const scrollToBottom = (force = false) => {
 
 watch(() => props.messages.length, () => scrollToBottom(true), { flush: 'post' })
 
-watch(() => props.streamingChunkCount, () => scrollToBottom(false), { flush: 'post' })
+watch(() => props.streamingChunkCount, () => scrollToBottom(true), { flush: 'post' })
+
+watch(
+  () => props.messages.map(m => m.content),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
 
 watch(
   () => props.loading,
@@ -325,37 +331,7 @@ watch(
         }
 
         .message-markdown {
-          font-size: 14px;
-          line-height: 1.6;
           word-break: break-word;
-
-          :deep(p) {
-            margin: 5px 0;
-          }
-
-          :deep(pre) {
-            margin: 12px 0;
-            padding: 16px;
-            background: #f6f8fa;
-            border-radius: 8px;
-          }
-
-          :deep(code) {
-            padding: 2px 6px;
-            font-size: 13px;
-            border-radius: 4px;
-            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-          }
-
-          :deep(.code-block-header) {
-            background: #f0f0f0;
-            border-bottom-color: #e1e4e8;
-            color: #666;
-          }
-
-          :deep(.lang-label) {
-            color: #666;
-          }
         }
       }
 
@@ -366,36 +342,6 @@ watch(
       }
     }
   }
-}
-
-:global(.dark .chat-messages) {
-  .message-markdown {
-    :deep(pre) {
-      background: #161618;
-    }
-
-    :deep(.shiki) {
-      background-color: #161618 !important;
-    }
-
-    :deep(.code-block-header) {
-      background: #2d2d2d;
-      border-bottom-color: #3d3d3d;
-      color: #8b949e;
-    }
-
-    :deep(.lang-label) {
-      color: #8b949e;
-    }
-  }
-}
-
-.cursor-icon {
-  display: inline-block;
-  margin-left: 4px;
-  animation: blink 1s step-end infinite;
-  vertical-align: middle;
-  color: var(--el-text-color-placeholder);
 }
 
 @keyframes blink {
@@ -434,33 +380,5 @@ watch(
 
 .message-leave-active {
   animation: slideIn 0.2s ease reverse;
-}
-</style>
-
-<style lang="scss">
-.chat-messages.markstream-vue {
-  --code-bg: transparent !important;
-}
-
-.chat-messages.markstream-vue .shiki,
-.chat-messages.markstream-vue .shiki .line,
-.chat-messages.markstream-vue .code-block-container pre {
-  background: transparent !important;
-}
-
-.dark .chat-messages pre.shiki,
-.dark .chat-messages .shiki {
-  background-color: #161618 !important;
-  margin: 0 !important;
-}
-
-.dark .chat-messages .code-block-header {
-  background: #2d2d2d !important;
-  border-bottom-color: #3d3d3d !important;
-  color: #8b949e !important;
-}
-
-.dark .chat-messages .lang-label {
-  color: #8b949e !important;
 }
 </style>

@@ -182,7 +182,21 @@ const { handleEditorScroll, handlePreviewScroll } = useScrollSync(
 
 const { editorWidth, editorHeight, isDragging, startResize, startVResize } = useSplitterResize(containerRef)
 const { imageDialogVisible, editImageInfo, handleInsertImage, handleUpdateImage, handleDeleteImage, handleEditImage } = useImageEditing(content, hookEmit, editorRef)
-const { handleToolbarCommand } = useToolbarCommands(editorRef, imageDialogVisible, tableDialogVisible)
+const { handleToolbarCommand: handleCmd } = useToolbarCommands(editorRef, imageDialogVisible, tableDialogVisible)
+
+const TOOLBAR_COMMANDS = new Set([
+  'undo', 'redo', 'bold', 'italic', 'strikethrough',
+  'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6',
+  'ul', 'ol', 'tasklist', 'quote', 'hr', 'code', 'code-plain', 'link', 'image', 'table'
+])
+
+const handleToolbarCommand = (command: string) => {
+  if (TOOLBAR_COMMANDS.has(command) || command.startsWith('code-')) {
+    handleCmd(command)
+  } else {
+    emit('menu-command', command)
+  }
+}
 const { exportMarkdown } = useExportMarkdown(content, currentNoteTitle)
 
 const toggleMode = () => {

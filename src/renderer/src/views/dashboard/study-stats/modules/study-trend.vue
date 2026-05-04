@@ -11,14 +11,15 @@
         <ElRadioButton value="30" label="近30天"></ElRadioButton>
       </ElRadioGroup>
     </div>
-    <NuistBarChart
+    <NuistLineChart
       v-if="chartData.length > 0"
       height="calc(100% - 60px)"
       :data="chartData"
       :xAxisData="xAxisLabels"
       :showLegend="true"
+      :showAxisLabel="true"
       :showAxisLine="false"
-      barWidth="30%"
+      :showSplitLine="true"
     />
     <ElEmpty v-else description="暂无学习数据" :image-size="100" />
   </div>
@@ -26,16 +27,12 @@
 
 <script setup lang="ts">
 import { fetchGetDailyStats } from '@/api/study-manage'
-import NuistBarChart from '@/components/core/charts/nuist-bar-chart/index.vue'
-
-interface ChartSeries {
-  name: string
-  data: number[]
-}
+import NuistLineChart from '@/components/core/charts/nuist-line-chart/index.vue'
+import type { LineDataItem } from '@/types/component/chart'
 
 const chartRange = ref('7')
 const xAxisLabels = ref<string[]>([])
-const chartData = ref<ChartSeries[]>([])
+const chartData = ref<LineDataItem[]>([])
 const avgDailyDuration = ref('0分钟')
 
 const formatDuration = (seconds: number) => {

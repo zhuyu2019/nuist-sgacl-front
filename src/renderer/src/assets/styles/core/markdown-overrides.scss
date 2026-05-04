@@ -1,0 +1,8 @@
+.dark .markstream-vue {
+  --code-bg: #161618;
+}
+
+.markstream-vue .shiki,
+.markstream-vue .shiki .line {
+  background: transparent !important;
+}

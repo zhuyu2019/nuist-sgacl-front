@@ -1,10 +1,11 @@
 <template>
   <div class="preview-container" :class="{ 'read-mode': isReadMode }">
     <ElScrollbar ref="scrollbarRef" class="preview-scrollbar">
-      <div class="preview-inner" style="padding: 20px 24px">
+      <div class="preview-inner" style="padding: 30px 24px 20px">
         <div
           ref="previewRef"
-          class="markdown-body nuist-md-preview markstream-vue markstream-preview"
+          class="markstream-vue"
+          :class="{ dark: isDark }"
           :data-theme="isDark ? 'dark' : 'light'"
           @click="handleClick"
         >
@@ -12,7 +13,6 @@
             v-if="content"
             :content="content"
             custom-id="editor"
-            class="markstream-render"
           />
           <div v-else class="empty-placeholder">
             <ElIcon :size="48"><Document /></ElIcon>
@@ -38,8 +38,11 @@ import MarkdownRender, { setCustomComponents, MarkdownCodeBlockNode } from 'mark
 import 'markstream-vue/index.css'
 import 'katex/dist/katex.min.css'
 
-import { useHljsTheme } from '../hooks/useHljsTheme'
 import { usePreviewImage } from '../hooks/usePreviewImage'
+import { useSettingStore } from '@/store/modules/setting'
+import { storeToRefs } from 'pinia'
+
+const { isDark } = storeToRefs(useSettingStore())
 
 setCustomComponents('editor', {
   code_block: MarkdownCodeBlockNode
@@ -77,7 +80,6 @@ const scrollbarRef = ref<any>(null)
 const isReadMode = computed(() => props.isReadMode)
 const contentRef = computed(() => props.content)
 
-const { loadHljsTheme, isDark } = useHljsTheme()
 const { showImageViewer, previewImageSrc, handleClick, handleMouseOver, handleMouseOut } = usePreviewImage(isReadMode, contentRef, emit)
 
 const handleScroll = () => {
@@ -110,8 +112,6 @@ onMounted(() => {
     previewRef.value.addEventListener('mouseover', handleMouseOver)
     previewRef.value.addEventListener('mouseout', handleMouseOut)
   }
-
-  loadHljsTheme(isDark.value)
 })
 
 onUnmounted(() => {
@@ -124,225 +124,84 @@ onUnmounted(() => {
     previewRef.value.removeEventListener('mouseover', handleMouseOver)
     previewRef.value.removeEventListener('mouseout', handleMouseOut)
   }
-
-  const hljsStyle = document.getElementById('nuist-hljs-theme')
-  if (hljsStyle) hljsStyle.remove()
 })
 
 defineExpose({ setScrollRatio })
 </script>
 
 <style scoped lang="scss">
-@use '../styles/markdown-preview.scss';
+.preview-container {
+  height: 100%;
+  background: var(--default-box-color);
+  position: relative;
 
-.markstream-preview {
-  max-width: 800px;
-  margin: 0 auto;
-  background: transparent !important;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
-
-  .markstream-render {
-    :deep(h1),
-    :deep(h2),
-    :deep(h3),
-    :deep(h4),
-    :deep(h5),
-    :deep(h6) {
-      margin-top: 24px;
-      margin-bottom: 16px;
-      font-weight: 600;
-      line-height: 1.25;
-    }
-
-    :deep(h1) {
-      font-size: 2em;
-      padding-bottom: 0.3em;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-    }
-
-    :deep(h2) {
-      font-size: 1.5em;
-      padding-bottom: 0.3em;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-    }
-
-    :deep(h3) {
-      font-size: 1.25em;
-    }
-
-    :deep(h4) {
-      font-size: 1em;
-    }
-
-    :deep(p) {
-      margin: 5px 0;
-      line-height: 1.8;
-    }
-
-    :deep(ul),
-    :deep(ol) {
-      margin-bottom: 16px;
-      padding-left: 2em;
-    }
-
-    :deep(ul) {
-      list-style-type: disc;
-      list-style-position: outside;
-    }
-
-    :deep(ol) {
-      list-style-type: decimal;
-      list-style-position: outside;
-    }
-
-    :deep(li) {
-      margin-bottom: 4px;
-      line-height: 1.6;
-    }
-
-    :deep(blockquote) {
-      margin: 0 0 16px;
-      padding: 0 1em;
-      color: var(--el-text-color-secondary);
-      border-left: 4px solid var(--el-border-color);
-    }
-
-    :deep(code) {
-      padding: 2px 6px;
-      font-size: 0.875em;
-      border-radius: 4px;
-      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-    }
-
-    :deep(pre) {
-      margin-bottom: 16px;
-      padding: 16px;
-      overflow-x: auto;
-      border-radius: 8px;
-      background: #f6f8fa;
-    }
-
-    :deep(.shiki) {
-      background: transparent !important;
-      margin-top: 0 !important;
-      margin-bottom: 0 !important;
-    }
-
-    :deep(.shiki .line) {
-      background: transparent !important;
-      min-height: auto !important;
-    }
-
-    :deep(.code-block-header) {
-      background: #f0f0f0;
-      border-bottom-color: #e1e4e8;
-      color: #666;
-    }
-
-    :deep(.lang-label) {
-      color: #666;
-    }
-
-    :deep(table) {
-      width: 100%;
-      margin-bottom: 16px;
-      border-collapse: collapse;
-
-      th,
-      td {
-        padding: 8px 12px;
-        border: 1px solid var(--el-border-color-lighter);
-      }
-
-      th {
-        background: var(--el-fill-color-light);
-        font-weight: 600;
-      }
-
-      tr:nth-child(2n) {
-        background: var(--el-fill-color-lighter);
-      }
-    }
-
-    :deep(a) {
-      color: var(--el-color-primary);
-      text-decoration: none;
+  &:not(.read-mode) {
+    :deep(img) {
+      cursor: pointer;
 
       &:hover {
-        text-decoration: underline;
+        outline: 3px solid var(--el-color-primary);
+        outline-offset: -3px;
       }
     }
-
-    :deep(img) {
-      max-width: 100%;
-      height: auto;
-      border-radius: 8px;
-    }
-
-    :deep(hr) {
-      height: 1px;
-      margin: 24px 0;
-      border: none;
-      background: var(--el-border-color-lighter);
-    }
-  }
-
-  .empty-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 60px 20px;
-    color: var(--el-text-color-placeholder);
-
-    .placeholder-text {
-      margin-top: 16px;
-      font-size: 14px;
-    }
   }
 }
 
-:global(.dark .markdown-body) {
-  color-scheme: dark;
-  color: #f0f6fc;
+.preview-scrollbar {
+  height: 100%;
+}
 
-  .markstream-render {
-    :deep(pre) {
-      background: #161618;
-    }
+.preview-inner {
+  min-height: 100%;
+}
 
-    :deep(.shiki) {
-      background-color: #161618 !important;
-    }
+.markstream-vue {
+  background: transparent;
+  box-shadow: none !important;
+}
 
-    :deep(.code-block-header) {
-      background: #2d2d2d;
-      border-bottom-color: #3d3d3d;
-      color: #8b949e;
-    }
+:deep(.img-wrapper) {
+  position: relative;
+}
 
-    :deep(.lang-label) {
-      color: #8b949e;
-    }
+:deep(.img-delete-btn) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    background 0.2s;
+
+  &:hover {
+    background: var(--el-color-danger);
   }
 }
-</style>
 
-<style lang="scss">
-.dark .markdown-body pre.shiki,
-.dark .markdown-body .shiki {
-  background-color: #161618 !important;
-  margin: 0 !important;
+:deep(.img-wrapper:hover .img-delete-btn) {
+  opacity: 1;
 }
 
-.dark .markdown-body .code-block-header {
-  background: #2d2d2d !important;
-  border-bottom-color: #3d3d3d !important;
-  color: #8b949e !important;
-}
+.empty-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: var(--el-text-color-placeholder);
 
-.dark .markdown-body .lang-label {
-  color: #8b949e !important;
+  .placeholder-text {
+    margin-top: 16px;
+    font-size: 14px;
+  }
 }
 </style>
