@@ -259,26 +259,30 @@ function registerWindowIpc(): void {
     return true
   })
 
-  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string, paperId?: string) => {
+  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string, paperId?: string, convId?: string) => {
     enforceMaxInstances('pdfReader')
     const params: Record<string, string> = { url: pdfUrl }
     if (title) params.title = title
     if (paperId) params.paperId = paperId
+    if (convId) params.convId = convId
     windowManager.create('pdfReader', params)
   })
 
   ipcMain.on(
     'open-note-editor',
-    (_, { notebookId, noteId }: { notebookId: string; noteId?: string }) => {
+    (_, { notebookId, noteId, convId }: { notebookId: string; noteId?: string; convId?: string }) => {
       enforceMaxInstances('noteEditor')
       const params: Record<string, string> = { notebookId }
       if (noteId) params.noteId = noteId
+      if (convId) params.convId = convId
       windowManager.create('noteEditor', params)
     }
   )
 
-  ipcMain.on('open-ai-assistant', () => {
-    windowManager.create('aiAssistant')
+  ipcMain.on('open-ai-assistant', (_, convId?: string) => {
+    const params: Record<string, string> = {}
+    if (convId) params.convId = convId
+    windowManager.create('aiAssistant', params)
   })
 
   ipcMain.handle('get-theme', () => {

@@ -8,7 +8,6 @@
     "ElLoading": true,
     "ElMessage": true,
     "ElNotification": true,
-    "ElTag": true,
     "ExtractDefaultPropTypes": true,
     "ExtractPropTypes": true,
     "ExtractPublicPropTypes": true,

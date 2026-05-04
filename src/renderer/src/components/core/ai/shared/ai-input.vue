@@ -1,11 +1,10 @@
 <template>
-  <div class="assistant-input-wrapper">
+  <div class="ai-input-wrapper" :class="{ compact }">
     <div v-if="$slots.prepend" class="input-prepend">
       <slot name="prepend" />
     </div>
 
-    <div class="assistant-input-container">
-
+    <div class="ai-input-container">
       <div class="input-main">
         <ElInput
           ref="inputRef"
@@ -25,7 +24,9 @@
 
       <div class="input-append">
         <div class="input-actions">
-          <div class="action-left" />
+          <div class="action-left">
+            <slot name="append" />
+          </div>
           <div class="action-right">
             <ElDropdown trigger="click" placement="top-start" @command="(id: string) => selectedKeyId = id">
               <AiActionButton
@@ -90,11 +91,12 @@
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import { useApiKeys } from '@/components/core/ai/hooks/useApiKeys'
 
-defineOptions({ name: 'AssistantInput' })
+defineOptions({ name: 'AiInput' })
 
 const props = defineProps<{
   disabled?: boolean
   showStop?: boolean
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -130,14 +132,17 @@ defineExpose({ setText })
 </script>
 
 <style scoped lang="scss">
-.assistant-input-wrapper {
-  padding: 8px 12px 12px;
+.ai-input-wrapper {
+  padding: 12px 24px 20px;
 
   .input-prepend {
-    padding: 0 0 6px;
+    width: 90%;
+    margin: 0 auto 8px;
   }
 
-  .assistant-input-container {
+  .ai-input-container {
+    width: 90%;
+    margin: 0 auto;
     background: transparent;
     border-radius: 16px;
     border: 1px solid var(--el-border-color);
@@ -169,6 +174,7 @@ defineExpose({ setText })
 
     .input-append {
       padding: 0 12px 8px;
+      background: transparent;
 
       .input-actions {
         display: flex;
@@ -188,6 +194,20 @@ defineExpose({ setText })
         align-items: center;
         gap: 6px;
       }
+    }
+  }
+
+  &.compact {
+    padding: 8px 12px 12px;
+
+    .input-prepend {
+      width: 100%;
+      margin: 0 0 6px;
+    }
+
+    .ai-input-container {
+      width: 100%;
+      margin: 0;
     }
   }
 }

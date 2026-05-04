@@ -4,6 +4,7 @@
       v-if="notebookId"
       :notebook-id="notebookId"
       :current-note-id="currentNoteId"
+      :initial-note-id="initialNoteId"
       class="note-sidebar"
       @select="handleSelectNote"
       @create="handleNoteCreated"
@@ -106,6 +107,7 @@ interface Props {
   syncScroll?: boolean
   notebookId?: string
   showAiPanel?: boolean
+  initialNoteId?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {

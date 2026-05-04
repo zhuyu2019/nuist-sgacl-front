@@ -17,6 +17,7 @@ export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEdit
 export interface WindowConfig {
   width: number
   height: number
+  minWidth?: number
   resizable?: boolean
   route: string
   single?: boolean
@@ -59,8 +60,9 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     single: false
   },
   aiAssistant: {
-    width: 900,
+    width: 1296,
     height: 700,
+    minWidth: 900,
     resizable: true,
     route: '/ai-assistant',
     single: true
@@ -78,6 +80,7 @@ export function createBrowserWindow(
   const window = new BrowserWindow({
     width: config.width,
     height: config.height,
+    minWidth: config.minWidth,
     show: false,
     frame: false,
     icon: icon,

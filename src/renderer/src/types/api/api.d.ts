@@ -212,6 +212,11 @@ declare namespace Api {
     >
   }
 
+  interface TagItem {
+    name: string
+    color: string
+  }
+
   /** 论文管理类型 */
   namespace PaperManage {
     /** 论文列表 */
@@ -228,9 +233,9 @@ declare namespace Api {
       pdfUrl?: string
       pdfName?: string
       keywords?: string
+      tags?: Api.TagItem[]
       createTime?: string
       updateTime?: string
-      tags?: Api.TagManage.TagListItem[]
     }
 
     /** 论文搜索参数 */
@@ -277,13 +282,60 @@ declare namespace Api {
       coverImage?: string
       noteCount: number
       sortOrder: number
+      tags?: Api.TagItem[]
       createTime?: string
       updateTime?: string
     }
 
     /** 笔记库搜索参数 */
     type NotebookSearchParams = Partial<
-      Pick<NotebookListItem, 'name'> & Api.Common.CommonSearchParams
+      Pick<NotebookListItem, 'name'> & Api.Common.CommonSearchParams & { tag?: string }
+    >
+
+    /** 笔记库创建参数 */
+    interface NotebookCreateParams {
+      name: string
+      description?: string
+      coverImage?: string
+      sortOrder?: number
+      tags?: Api.TagItem[]
+    }
+
+    /** 笔记库更新参数 */
+    interface NotebookUpdateParams {
+      name?: string
+      description?: string
+      coverImage?: string
+      sortOrder?: number
+      tags?: Api.TagItem[]
+    }
+
+    /** 笔记列表 */
+    type NoteList = {
+      records: NoteListItem[]
+      total: number
+    }
+
+    /** 笔记列表项 */
+    interface NoteListItem {
+      id: string
+      notebookId: string
+      title: string
+      content?: string
+      wordCount: number
+      lastEditedAt?: string
+      createTime?: string
+      searchNotebookId?: string
+    }
+
+    /** 笔记搜索参数 */
+    type NoteSearchParams = Partial<
+      Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams
+    >
+
+    /** 笔记库搜索参数 */
+    type NotebookSearchParams = Partial<
+      Pick<NotebookListItem, 'name'> & Api.Common.CommonSearchParams & { tag?: string }
     >
 
     /** 笔记库创建参数 */
@@ -318,7 +370,38 @@ declare namespace Api {
       lastEditedAt?: string
       createTime?: string
       updateTime?: string
-      tags?: Api.TagManage.TagListItem[]
+    }
+
+    /** 笔记搜索参数 */
+    type NoteSearchParams = Partial<Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams>
+
+    /** 笔记创建参数 */
+    interface NoteCreateParams {
+      title: string
+      content?: string
+    }
+
+    /** 笔记更新参数 */
+    interface NoteUpdateParams {
+      title?: string
+      content?: string
+    }
+
+    /** 笔记搜索参数 */
+    type NoteSearchParams = Partial<Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams>
+
+    /** 笔记创建参数 */
+    interface NoteCreateParams {
+      title: string
+      content?: string
+      tags?: Api.TagItem[]
+    }
+
+    /** 笔记更新参数 */
+    interface NoteUpdateParams {
+      title?: string
+      content?: string
+      tags?: Api.TagItem[]
     }
 
     /** 笔记搜索参数 */

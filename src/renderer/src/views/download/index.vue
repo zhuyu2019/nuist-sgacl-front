@@ -35,7 +35,10 @@
       <div v-else class="record-list">
         <div v-for="item in records" :key="item.id" class="record-item">
           <div class="record-left">
-            <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-xl text-red-400 shrink-0" />
+            <NuistSvgIcon
+              :icon="getFileIcon(item.ext).icon"
+              :class="['text-xl shrink-0', getFileIcon(item.ext).color]"
+            />
             <div class="record-text">
               <span class="record-name truncate">{{ item.name }}</span>
               <span class="record-time">{{ formatTime(item.timestamp) }}</span>
@@ -101,7 +104,40 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useDownloadRecordsStore } from '@/store/modules/downloadRecords'
 import type { DownloadRecord } from '@/store/modules/downloadRecords'
 
-defineOptions({ name: 'DownloadPage' })
+const FILE_ICONS: Record<string, { icon: string; color: string }> = {
+  pdf:  { icon: 'ri:file-pdf-2-line', color: 'text-red-400' },
+  zip:  { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
+  rar:  { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
+  '7z': { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
+  md:   { icon: 'ri:file-text-line',  color: 'text-blue-400' },
+  txt:  { icon: 'ri:file-text-line',  color: 'text-gray-400' },
+  json: { icon: 'ri:file-json-line',  color: 'text-yellow-400' },
+  jpg:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  jpeg: { icon: 'ri:file-image-line', color: 'text-green-400' },
+  png:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  gif:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  webp: { icon: 'ri:file-image-line', color: 'text-green-400' },
+  svg:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  mp4:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  avi:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mov:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mkv:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mp3:  { icon: 'ri:file-music-line', color: 'text-pink-400' },
+  wav:  { icon: 'ri:file-music-line', color: 'text-pink-400' },
+  flac: { icon: 'ri:file-music-line', color: 'text-pink-400' },
+  doc:  { icon: 'ri:file-word-line',  color: 'text-blue-600' },
+  docx: { icon: 'ri:file-word-line',  color: 'text-blue-600' },
+  xls:  { icon: 'ri:file-excel-line', color: 'text-green-600' },
+  xlsx: { icon: 'ri:file-excel-line', color: 'text-green-600' },
+  ppt:  { icon: 'ri:file-ppt-line',   color: 'text-orange-500' },
+  pptx: { icon: 'ri:file-ppt-line',   color: 'text-orange-500' },
+}
+
+const DEFAULT_ICON = { icon: 'ri:file-line', color: 'text-gray-400' }
+
+function getFileIcon(ext?: string) {
+  return (ext && FILE_ICONS[ext]) || DEFAULT_ICON
+}
 
 const store = useDownloadRecordsStore()
 const records = computed(() => store.records)

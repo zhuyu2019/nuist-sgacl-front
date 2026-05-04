@@ -29,10 +29,12 @@ export function useStreamResponse() {
       action?: string
       contextType?: string
       contextId?: string
+      enableThinking?: boolean
     },
     onChunk: (chunk: string) => void,
     onDone: (data: { conversationId: string; messageId: string }) => void,
-    onError: (error: string) => void
+    onError: (error: string) => void,
+    onThinking?: (chunk: string) => void
   ) => {
     isGenerating.value = true
 
@@ -68,7 +70,7 @@ export function useStreamResponse() {
 
       while (true) {
         const { done, value } = await reader.read()
-        
+
         if (done) {
           break
         }
@@ -98,6 +100,10 @@ export function useStreamResponse() {
                   messageId: data.messageId
                 })
                 return
+              }
+
+              if (data.thinking && onThinking) {
+                onThinking(data.thinking)
               }
 
               if (data.content) {

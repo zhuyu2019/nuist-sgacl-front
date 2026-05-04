@@ -29,6 +29,7 @@
         </template>
       </div>
       <div class="header-actions">
+        <NuistIconButton icon="ri:settings-3-line" title="设置" @click="$emit('settings')" />
         <NuistIconButton icon="ri:add-line" title="新建对话" @click="$emit('new-conversation')" />
         <ElDropdown trigger="click">
           <NuistIconButton icon="ri:history-line" title="历史记录" />
@@ -87,6 +88,7 @@ const emit = defineEmits<{
   'delete-conversation': [convId: string]
   'rename-conversation': [convId: string, title: string]
   'new-conversation': []
+  settings: []
   close: []
 }>()
 

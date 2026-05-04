@@ -1,7 +1,8 @@
 import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteConversation, fetchUpdateConversationTitle, fetchDeleteMessage } from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
-export function useChat(contextType = 'global', contextId?: string) {
+export function useChat(contextType = 'global', contextId?: string, initialConvId?: string) {
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
@@ -13,12 +14,20 @@ export function useChat(contextType = 'global', contextId?: string) {
 
   const loadConversations = async () => {
     try {
-      const res = await fetchGetConversations({ contextType, contextId })
+      const aiSettings = useAiSettingsStore()
+      const res = await fetchGetConversations({ contextType, contextId, sortOrder: aiSettings.sortOrder })
       conversations.value = res.records || []
+      if (initialConvId && conversations.value.some((c: any) => c.id === initialConvId)) {
+        await selectConversation(initialConvId)
+      }
     } catch (error) {
       console.error('获取会话列表失败:', error)
     }
   }
+
+  watch(() => useAiSettingsStore().sortOrder, () => {
+    loadConversations()
+  })
 
   const selectConversation = async (convId: string) => {
     currentConvId.value = convId
@@ -26,7 +35,11 @@ export function useChat(contextType = 'global', contextId?: string) {
     messagesLoading.value = true
     try {
       const res = await fetchGetMessages(convId)
-      messages.value = res.records || []
+      messages.value = (res.records || []).map((m: any) => ({
+        ...m,
+        thinkingContent: m.thinkingContent || '',
+        showThinking: false
+      }))
     } catch (error) {
       console.error('获取消息失败:', error)
     } finally {
@@ -69,7 +82,7 @@ export function useChat(contextType = 'global', contextId?: string) {
     }
   }
 
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (text: string, enableThinking?: boolean) => {
     let convId = currentConvId.value
     if (!convId) {
       const conv = await createConversation()
@@ -92,13 +105,15 @@ export function useChat(contextType = 'global', contextId?: string) {
       conversationId: convId,
       role: 'assistant',
       content: '',
+      thinkingContent: '',
+      showThinking: false,
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, aiMsg]
     streamingId.value = msgId
 
     await streamSendMessage(
-      { conversationId: convId, message: text, contextType, contextId },
+      { conversationId: convId, message: text, contextType, contextId, enableThinking },
       (chunk) => {
         streamingChunkCount.value++
         const idx = messages.value.findIndex(m => m.id === streamingId.value)
@@ -112,6 +127,7 @@ export function useChat(contextType = 'global', contextId?: string) {
           const msg = messages.value[idx]
           msg.serverId = data.messageId || msg.serverId
           msg.conversationId = data.conversationId || convId
+          msg.showThinking = false
         }
         streamingId.value = ''
       },
@@ -122,7 +138,14 @@ export function useChat(contextType = 'global', contextId?: string) {
           messages.value[idx].content = error
         }
         streamingId.value = ''
-      }
+      },
+      enableThinking ? (thinking) => {
+        const idx = messages.value.findIndex(m => m.id === streamingId.value)
+        if (idx !== -1) {
+          messages.value[idx].thinkingContent += thinking
+          messages.value[idx].showThinking = true
+        }
+      } : undefined
     )
   }
 

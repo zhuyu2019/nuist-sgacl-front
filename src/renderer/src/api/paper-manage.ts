@@ -10,6 +10,12 @@ export function fetchGetPaperList(params: Api.PaperManage.PaperSearchParams) {
   })
 }
 
+export function fetchGetPaperDetail(paperId: string) {
+  return request.get<Api.PaperManage.PaperListItem>({
+    url: `/api/paper/detail/${paperId}`
+  })
+}
+
 /**
  * 新增论文
  */
@@ -22,6 +28,7 @@ export function fetchCreatePaper(params: {
   pdfUrl?: string
   pdfName?: string
   keywords?: string
+  tags?: { name: string; color: string }[]
 }) {
   return request.post({
     url: '/api/paper',
@@ -43,6 +50,7 @@ export function fetchUpdatePaper(
     pdfUrl?: string
     pdfName?: string
     keywords?: string
+    tags?: { name: string; color: string }[]
   }
 ) {
   return request.put({

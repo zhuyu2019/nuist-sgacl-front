@@ -7,15 +7,15 @@ const api = {
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
-  openPdfReader: (pdfUrl: string, title?: string, paperId?: string) =>
-    ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId),
-  openNoteEditor: (notebookId: string, noteId?: string) =>
-    ipcRenderer.send('open-note-editor', { notebookId, noteId }),
+  openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) =>
+    ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId, convId),
+  openNoteEditor: (notebookId: string, noteId?: string, convId?: string) =>
+    ipcRenderer.send('open-note-editor', { notebookId, noteId, convId }),
   updateMaxInstances: (type: string, count: number) =>
     ipcRenderer.invoke('update-max-instances', type, count),
   openDownloadWindow: (url?: string, name?: string) =>
     ipcRenderer.send('open-download-window', url, name),
-  openAiAssistant: () => ipcRenderer.send('open-ai-assistant'),
+  openAiAssistant: (convId?: string) => ipcRenderer.send('open-ai-assistant', convId),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
   getPendingDownloadName: () => ipcRenderer.invoke('get-pending-download-name'),
   getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),

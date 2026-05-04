@@ -25,22 +25,70 @@
       @delete-conversation="handleDeleteConversation"
       @rename-conversation="handleRenameConversation"
       @new-conversation="handleNewConversation"
+      @settings="handleOpenSettings"
       @close="$emit('close')"
     />
 
-    <AssistantMessages
+    <AiMessageList
       :messages="messages"
       :streaming-id="streamingId"
       :streaming-chunk-count="streamingChunkCount"
       :is-waiting="isWaiting"
+      :conversation-title="conversationTitle"
+      :context-type="props.contextType"
+      compact
+      custom-id="assistant"
       @regenerate="handleRegenerate"
       @delete="handleDeleteMessage"
-    />
+    >
+      <template #actions="{ message: msg }">
+        <AiActionButton
+          icon="ri:file-copy-line"
+          :size="24"
+          :icon-size="12"
+          :bordered="false"
+          shape="rounded"
+          :radius="4"
+          @click="handleCopyMessage(msg)"
+        />
+        <AiActionButton
+          v-if="msg.role === 'assistant'"
+          icon="ri:refresh-line"
+          :size="24"
+          :icon-size="12"
+          :bordered="false"
+          shape="rounded"
+          :radius="4"
+          @click="handleRegenerate(msg)"
+        />
+        <AiActionButton
+          v-if="msg.role === 'assistant'"
+          icon="ri:file-download-line"
+          :size="24"
+          :icon-size="12"
+          :bordered="false"
+          shape="rounded"
+          :radius="4"
+          @click="handleExportMessage(msg)"
+        />
+        <AiActionButton
+          icon="ri:delete-bin-line"
+          type="danger"
+          :size="24"
+          :icon-size="12"
+          :bordered="false"
+          shape="rounded"
+          :radius="4"
+          @click="handleDeleteMessage(msg)"
+        />
+      </template>
+    </AiMessageList>
 
-    <AssistantInput
+    <AiInput
       ref="inputRef"
       :disabled="isGenerating"
       :show-stop="isGenerating"
+      compact
       @send="handleSend"
       @stop="stopGeneration"
     >
@@ -50,18 +98,26 @@
           @action="handleQuickAction"
         />
       </template>
-    </AssistantInput>
+    </AiInput>
+    <AiSettingsDialog v-model:visible="showSettingsDialog" :context-type="props.contextType" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { setCustomComponents, MarkdownCodeBlockNode } from 'markstream-vue'
 import AssistantHeader from './modules/assistant-header.vue'
 import QuickActions from './modules/quick-actions.vue'
-import AssistantMessages from './modules/assistant-messages.vue'
-import AssistantInput from './modules/assistant-input.vue'
+import AiMessageList from '@/components/core/ai/shared/ai-message-list.vue'
+import AiInput from '@/components/core/ai/shared/ai-input.vue'
+import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue'
+import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import { useAssistant } from './hooks/useAssistant'
 import mittBus from '@/utils/sys/mittBus'
 import './styles/index.scss'
+
+setCustomComponents('assistant', {
+  code_block: MarkdownCodeBlockNode
+})
 
 defineOptions({ name: 'NuistAiAssistant' })
 
@@ -72,9 +128,11 @@ const props = withDefaults(defineProps<{
   selectedText?: string
   quickActions?: { key: string; label: string; icon: string }[]
   defaultWidth?: number
+  initialConvId?: string
 }>(), {
   contextType: 'global',
-  defaultWidth: 320
+  defaultWidth: 320,
+  initialConvId: ''
 })
 
 const emit = defineEmits<{
@@ -89,7 +147,13 @@ const ghostRef = ref<HTMLElement | null>(null)
 
 const isDragging = ref(false)
 const isHovering = ref(false)
+const showSettingsDialog = ref(false)
 let rafId: number | null = null
+
+const conversationTitle = computed(() => {
+  const conv = conversations.value.find(c => c.id === currentConvId.value)
+  return conv?.title || ''
+})
 
 const startResize = (e: MouseEvent) => {
   e.preventDefault()
@@ -167,7 +231,7 @@ const {
   deleteMessage,
   deleteConversation,
   renameConversation
-} = useAssistant(props.contextType, props.contextId)
+} = useAssistant(props.contextType, props.contextId, props.initialConvId)
 
 const ACTION_PROMPTS: Record<string, string> = {
   explain: '请解释以下内容：\n\n',
@@ -197,6 +261,30 @@ const handleDeleteMessage = async (msg: any) => {
   await deleteMessage(msg)
 }
 
+const handleCopyMessage = async (msg: any) => {
+  try {
+    await navigator.clipboard.writeText(msg.content || '')
+    ElMessage.success('已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
+const handleExportMessage = async (msg: any) => {
+  if (!msg.content) return
+  try {
+    const { fetchExportAiMessage } = await import('@/api/ai-chat')
+    const title = msg.content.slice(0, 50).replace(/[\n\r]/g, ' ').trim()
+    const res = await fetchExportAiMessage(msg.content, title)
+    const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+    window.api?.openDownloadWindow(base + res.url, res.name)
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  }
+}
+
 const handleSelectConversation = async (convId: string) => {
   await selectConversation(convId)
 }
@@ -211,6 +299,10 @@ const handleRenameConversation = async (convId: string, title: string) => {
 
 const handleNewConversation = async () => {
   await createConversation()
+}
+
+const handleOpenSettings = () => {
+  showSettingsDialog.value = true
 }
 
 onMounted(() => {
@@ -233,5 +325,3 @@ const handlePdfAiAction = async (payload: { action: string; text: string } | und
   }
 }
 </script>
-
-

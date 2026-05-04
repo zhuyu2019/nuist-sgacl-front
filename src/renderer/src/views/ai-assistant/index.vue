@@ -25,15 +25,19 @@
       </div>
     </div>
     <div class="ai-assistant-body">
-      <NuistAiChat />
+      <NuistAiChat :initial-conv-id="convId" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import NuistAiChat from '@/components/core/ai/nuist-ai-chat/index.vue'
+import { useRoute } from 'vue-router'
 
 defineOptions({ name: 'AiAssistantPage' })
+
+const route = useRoute()
+const convId = computed(() => (route.query.convId as string) || '')
 
 const isMaximized = ref(false)
 

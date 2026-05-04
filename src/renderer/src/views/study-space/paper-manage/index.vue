@@ -49,6 +49,7 @@ import PaperSearch from './modules/paper-search.vue'
 import PaperDialog from './modules/paper-dialog.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { DialogType } from '@/types'
+import { fetchUpdatePaper } from '@/api/paper-manage'
 
 defineOptions({ name: 'PaperManage' })
 
@@ -68,6 +69,55 @@ const searchForm = ref({
   authors: undefined,
   journal: undefined
 })
+
+// 行内标签编辑
+const TAG_COLORS = ['#409EFF','#67C23A','#E6A23C','#F56C6C','#909399','#9c27b0','#ff5722','#00d4aa']
+const MAX_TAGS = 5
+
+const openTagEditor = (row: PaperListItem) => {
+  if ((row.tags || []).length >= MAX_TAGS) {
+    ElMessage.warning(`最多只能添加 ${MAX_TAGS} 个标签`)
+    return
+  }
+  ElMessageBox.prompt('请输入标签名称', '添加标签', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    inputPattern: /\S/,
+    inputErrorMessage: '标签名称不能为空'
+  }).then(async ({ value }) => {
+    const name = value.trim()
+    const tags = [...(row.tags || [])]
+    if (tags.some(t => t.name === name)) {
+      ElMessage.warning('标签已存在')
+      return
+    }
+    if (tags.length >= MAX_TAGS) {
+      ElMessage.warning(`最多只能添加 ${MAX_TAGS} 个标签`)
+      return
+    }
+    const color = TAG_COLORS[tags.length % TAG_COLORS.length]
+    tags.push({ name, color })
+    await fetchUpdatePaper(row.id, { tags })
+    row.tags = tags
+  }).catch(() => {})
+}
+
+const removeTag = async (row: PaperListItem, tagName: string) => {
+  try {
+    await ElMessageBox.confirm(`确定要删除标签"${tagName}"吗？`, '删除标签', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    const newTags = (row.tags || []).filter(t => t.name !== tagName)
+    await fetchUpdatePaper(row.id, { tags: newTags })
+    row.tags = newTags
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('移除标签失败:', error)
+    }
+  }
+}
 
 const {
   columns,
@@ -130,20 +180,33 @@ const {
       {
         prop: 'tags',
         label: '标签',
-        minWidth: 150,
+        minWidth: 180,
         align: 'center',
         formatter: (row: PaperListItem) =>
-          h(
-            'div',
-            { class: 'flex flex-wrap gap-1 justify-center' },
-            (row.tags || []).map((tag) =>
-              h(ElTag, {
-                color: tag.color,
-                effect: 'dark',
-                size: 'small'
-              }, () => tag.name)
-            )
-          )
+          h('div', { class: 'flex flex-wrap gap-1 justify-center' }, [
+            ...(row.tags || []).map((tag) =>
+              h('span', {
+                style: {
+                  backgroundColor: tag.color + '20',
+                  borderColor: tag.color,
+                  color: tag.color
+                },
+                class: 'py-0.5 px-1.5 text-xs border rounded cursor-pointer hover:opacity-80',
+                onClick: (e: MouseEvent) => {
+                  e.stopPropagation()
+                  removeTag(row, tag.name)
+                },
+                title: '点击删除标签'
+              }, tag.name)
+            ),
+            h('span', {
+              style: {
+                borderStyle: 'dashed'
+              },
+              class: 'py-0.5 px-1.5 text-xs border border-g-400 rounded cursor-pointer text-g-500 hover:border-primary hover:text-primary',
+              onClick: () => openTagEditor(row)
+            }, '+ 添加')
+          ])
       },
       {
         prop: 'createTime',

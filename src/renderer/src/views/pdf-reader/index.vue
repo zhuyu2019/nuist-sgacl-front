@@ -52,6 +52,7 @@
         context-type="pdf"
         :context-id="paperId"
         :context-title="docTitle"
+        :initial-conv-id="convIdParam"
         @close="showAiPanel = false"
         @resize="handleAiPanelResize"
       />
@@ -78,6 +79,7 @@ const windowSettings = useWindowSettingsStore()
 const route = useRoute()
 
 const paperId = ref<string | null>(null)
+const convIdParam = computed(() => (route.query.convId as string) || '')
 let studyTimer: ReturnType<typeof useStudyTimer> | null = null
 
 const relativeUrl = computed(() => {
@@ -108,6 +110,10 @@ onMounted(() => {
   if (id) {
     paperId.value = id
     studyTimer = useStudyTimer('paper', id)
+  }
+
+  if (route.query.convId) {
+    showAiPanel.value = true
   }
 
   setTextSelectionListener((event) => {

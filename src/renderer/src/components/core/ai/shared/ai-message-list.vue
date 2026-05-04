@@ -1,0 +1,441 @@
+<template>
+  <ElScrollbar ref="scrollbarRef" class="ai-message-list markstream-vue" :class="{ compact }">
+    <div v-if="loading && messages.length === 0" class="messages-loading">
+      <slot name="skeleton">
+        <div class="loading-skeleton">
+          <div class="skeleton-avatar" />
+          <div class="skeleton-content">
+            <div class="skeleton-header" />
+            <div class="skeleton-bubble" />
+            <div class="skeleton-bubble short" />
+          </div>
+        </div>
+        <div class="loading-skeleton user">
+          <div class="skeleton-avatar" />
+          <div class="skeleton-content">
+            <div class="skeleton-header" />
+            <div class="skeleton-bubble" />
+          </div>
+        </div>
+      </slot>
+    </div>
+
+    <div v-else-if="messages.length === 0" class="empty-state">
+      <slot name="empty">
+        <NuistSvgIcon icon="ri:robot-line" :size="40" />
+        <p>有什么我可以帮你的？</p>
+      </slot>
+    </div>
+
+    <TransitionGroup v-else name="message" tag="div" class="messages-inner">
+      <div
+        v-for="msg in messages"
+        :key="msg.id"
+        :class="['message-item', msg.role]"
+      >
+        <ElAvatar :size="compact ? 28 : 36" :src="msg.role === 'assistant' ? aiAvatarSrc : userAvatar" />
+        <div class="message-content">
+          <div class="message-header">
+            <slot name="header" :message="msg">
+              <span class="sender">{{ msg.role === 'assistant' ? contextSettings.name : '我' }}</span>
+              <span class="time">{{ formatTime(msg.createdAt) }}</span>
+            </slot>
+          </div>
+          <slot name="thinking" :message="msg">
+            <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
+              <div class="thinking-header" @click="msg.showThinking = !msg.showThinking">
+                <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                <NuistSvgIcon :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+              </div>
+              <div v-show="msg.showThinking" class="thinking-content">{{ msg.thinkingContent }}</div>
+            </div>
+          </slot>
+          <div class="message-bubble">
+            <div v-if="msg.role === 'assistant'" class="message-markdown">
+              <template v-if="msg.id === streamingId && !msg.content">
+                <div class="message-text loading-text">
+                  <ElIcon class="loading-icon" :size="16"><Loading /></ElIcon>
+                  <span>正在等待 AI 响应...</span>
+                </div>
+              </template>
+              <template v-else>
+                <MarkdownRender :content="msg.content || ''" :custom-id="customId" />
+                <ElIcon v-if="msg.id === streamingId" class="cursor-icon" :size="compact ? 14 : 16"><Loading /></ElIcon>
+              </template>
+            </div>
+            <div v-else class="message-text">{{ msg.content }}</div>
+          </div>
+          <div class="message-actions">
+            <slot name="actions" :message="msg">
+              <AiActionButton
+                icon="ri:file-copy-line"
+                :bordered="false"
+                shape="rounded"
+                :radius="compact ? 4 : 6"
+                @click="handleCopy(msg.content || '')"
+              />
+              <AiActionButton
+                v-if="msg.role === 'assistant'"
+                icon="ri:refresh-line"
+                :bordered="false"
+                shape="rounded"
+                :radius="compact ? 4 : 6"
+                @click="$emit('regenerate', msg)"
+              />
+              <AiActionButton
+                v-if="msg.role === 'assistant'"
+                icon="ri:file-download-line"
+                :bordered="false"
+                shape="rounded"
+                :radius="compact ? 4 : 6"
+                @click="handleExport(msg)"
+              />
+              <AiActionButton
+                icon="ri:delete-bin-line"
+                type="danger"
+                :bordered="false"
+                shape="rounded"
+                :radius="compact ? 4 : 6"
+                @click="$emit('delete', msg)"
+              />
+            </slot>
+          </div>
+        </div>
+      </div>
+    </TransitionGroup>
+  </ElScrollbar>
+</template>
+
+<script setup lang="ts">
+import { Loading } from '@element-plus/icons-vue'
+import MarkdownRender from 'markstream-vue'
+import 'markstream-vue/index.css'
+import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
+import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import { fetchExportAiMessage } from '@/api/ai-chat'
+import aiAvatar from '@/assets/images/avatar/avatar10.webp'
+import defaultUserAvatar from '@/assets/images/avatar/avatar5.webp'
+import { useUserStore } from '@/store/modules/user'
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
+
+defineOptions({ name: 'AiMessageList' })
+
+interface MessageItem {
+  id: string
+  role: 'user' | 'assistant'
+  content?: string
+  createdAt?: string
+  thinkingContent?: string
+  showThinking?: boolean
+}
+
+const props = defineProps<{
+  messages: MessageItem[]
+  streamingId?: string
+  streamingChunkCount?: number
+  loading?: boolean
+  compact?: boolean
+  customId?: string
+  conversationTitle?: string
+  contextType?: string
+}>()
+
+const emit = defineEmits<{
+  regenerate: [message: MessageItem]
+  delete: [message: MessageItem]
+}>()
+
+const userStore = useUserStore()
+const aiSettingsStore = useAiSettingsStore()
+const scrollbarRef = ref<any>(null)
+
+const userAvatar = computed(() => userStore.info?.avatar || defaultUserAvatar)
+
+const contextSettings = computed(() => {
+  if (props.contextType) {
+    return aiSettingsStore.getContextSettings(props.contextType)
+  }
+  return { avatar: '', name: 'AI 助手' }
+})
+
+const aiAvatarSrc = computed(() => contextSettings.value.avatar || aiAvatar)
+
+const formatTime = (time?: string): string => {
+  if (!time) return ''
+  const date = new Date(time)
+  const now = new Date()
+  const isToday = date.toDateString() === now.toDateString()
+  const hours = date.getHours().toString().padStart(2, '0')
+  const minutes = date.getMinutes().toString().padStart(2, '0')
+  const timeStr = `${hours}:${minutes}`
+  if (isToday) return timeStr
+  const month = date.getMonth() + 1
+  const day = date.getDate()
+  return `${month}/${day} ${timeStr}`
+}
+
+const handleCopy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
+}
+
+const handleExport = async (msg: MessageItem) => {
+  if (!msg.content) return
+  try {
+    const now = new Date()
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`
+    const title = (props.conversationTitle || msg.content.slice(0, 50).replace(/[\n\r]/g, ' ').trim()) + `-${dateStr}`
+    const res = await fetchExportAiMessage(msg.content, title)
+    const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+    window.api?.openDownloadWindow(base + res.url, res.name)
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  }
+}
+
+const scrollToBottom = (force = false) => {
+  nextTick(() => {
+    const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
+    if (!wrap) return
+    if (!force && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 50) return
+    setTimeout(() => { wrap.scrollTop = wrap.scrollHeight }, 100)
+  })
+}
+
+watch(() => props.messages.length, () => scrollToBottom(true), { flush: 'post' })
+
+watch(() => props.streamingChunkCount, () => scrollToBottom(true), { flush: 'post' })
+
+watch(
+  () => props.messages.map(m => m.content),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.messages.map(m => m.thinkingContent),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.loading,
+  (loading) => {
+    if (!loading && props.messages.length > 0) {
+      scrollToBottom()
+    }
+  }
+)
+</script>
+
+<style scoped lang="scss">
+.ai-message-list {
+  flex: 1;
+  overflow: hidden;
+
+  :deep(.el-scrollbar__wrap) {
+    height: 100% !important;
+  }
+
+  :deep(.el-scrollbar__view) {
+    height: 100%;
+  }
+
+  .messages-loading {
+    padding: 24px 20px;
+    animation: fadeIn 0.3s ease;
+
+    .loading-skeleton {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 24px;
+      animation: slideIn 0.4s ease backwards;
+
+      &:nth-child(1) { animation-delay: 0s; }
+      &:nth-child(2) { animation-delay: 0.1s; }
+
+      &.user {
+        flex-direction: row-reverse;
+        .skeleton-content { align-items: flex-end; }
+      }
+
+      .skeleton-avatar {
+        width: 36px; height: 36px;
+        border-radius: 50%;
+        background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.5s infinite;
+      }
+
+      .skeleton-content {
+        display: flex; flex-direction: column; gap: 8px;
+
+        .skeleton-header {
+          width: 60px; height: 12px; border-radius: 6px;
+          background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+          background-size: 200% 100%;
+          animation: shimmer 1.5s infinite;
+        }
+
+        .skeleton-bubble {
+          width: 200px; height: 16px; border-radius: 8px;
+          background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+          background-size: 200% 100%;
+          animation: shimmer 1.5s infinite;
+          &.short { width: 120px; }
+        }
+      }
+    }
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    height: 100%;
+    gap: 12px;
+    color: var(--el-text-color-placeholder);
+    p { font-size: 13px; }
+  }
+
+  .messages-inner {
+    padding: 24px 20px;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .message-item {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+
+    &.user {
+      flex-direction: row-reverse;
+      .message-header { flex-direction: row-reverse; }
+      .message-bubble {
+        background: var(--el-color-primary-light-8);
+        border-radius: 12px 4px 12px 12px;
+      }
+      .message-actions { justify-content: flex-end; }
+    }
+
+    &.assistant {
+      .message-bubble {
+        background: var(--el-fill-color-lighter);
+        border-radius: 4px 12px 12px 12px;
+      }
+    }
+
+    .message-content {
+      max-width: 70%;
+
+      .message-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+
+        .sender { font-size: 12px; font-weight: 500; color: var(--el-text-color-secondary); }
+        .time { font-size: 11px; color: var(--el-text-color-placeholder); }
+      }
+
+      .message-bubble {
+        padding: 12px 16px;
+
+        .message-text {
+          font-size: 14px;
+          line-height: 1.6;
+          white-space: pre-wrap;
+          word-break: break-word;
+        }
+
+        .loading-text {
+          display: flex; align-items: center; gap: 8px;
+          color: var(--el-text-color-secondary); font-size: 13px;
+        }
+
+        .loading-icon { animation: spin 1s linear infinite; }
+
+        .message-markdown { word-break: break-word; }
+      }
+
+      .thinking-block {
+        margin-bottom: 8px;
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: 8px;
+        overflow: hidden;
+
+        .thinking-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 10px;
+          font-size: 12px;
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          background: var(--el-fill-color-light);
+          user-select: none;
+
+          &:hover {
+            background: var(--el-fill-color);
+          }
+        }
+
+        .thinking-content {
+          padding: 10px;
+          font-size: 13px;
+          line-height: 1.6;
+          color: var(--el-text-color-secondary);
+          background: var(--el-fill-color-lighter);
+          white-space: pre-wrap;
+          word-break: break-word;
+          max-height: 300px;
+          overflow-y: auto;
+        }
+      }
+
+      .message-actions {
+        display: flex; gap: 8px; margin-top: 8px;
+      }
+    }
+  }
+
+  &.compact {
+    .messages-inner { padding: 12px; }
+    .message-item {
+      gap: 8px;
+      margin-bottom: 16px;
+      .message-content {
+        max-width: 85%;
+        .message-header { gap: 6px; margin-bottom: 4px; }
+        .message-bubble { padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+      }
+    }
+  }
+}
+
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.message-enter-active { animation: slideIn 0.3s ease; }
+.message-leave-active { animation: slideIn 0.2s ease reverse; }
+</style>

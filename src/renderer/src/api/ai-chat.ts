@@ -68,6 +68,8 @@ export function fetchSetDefaultApiKey(keyId: string) {
 export function fetchGetConversations(params?: {
   contextType?: string
   contextId?: string
+  sortOrder?: string
+  title?: string
 }) {
   return request.get<{ records: Api.AiManage.ConversationItem[]; total: number }>({
     url: '/api/ai/conversations',
@@ -108,5 +110,12 @@ export function fetchGetMessages(convId: string) {
 export function fetchDeleteMessage(messageId: string) {
   return request.del({
     url: `/api/ai/message/${messageId}`
+  })
+}
+
+export function fetchExportAiMessage(content: string, title?: string) {
+  return request.post<{ url: string; name: string }>({
+    url: '/api/ai/export',
+    params: { content, title }
   })
 }

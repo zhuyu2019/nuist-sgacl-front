@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="note-sidebar" :class="{ collapsed: isCollapsed, 'collapse-btn-always-visible': collapseAlwaysVisible }">
     <div v-show="!isCollapsed" class="sidebar-content-wrapper">
       <ElScrollbar class="sidebar-scroll">
@@ -84,6 +84,7 @@ import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 interface Props {
   notebookId: string
   currentNoteId?: string
+  initialNoteId?: string
 }
 
 interface Emits {
@@ -116,15 +117,17 @@ const loadNoteList = async () => {
     const res = await fetchGetNoteList(props.notebookId, { current: 1, size: 100 })
     noteList.value = res.records || []
 
-    if (!props.currentNoteId && noteList.value.length > 0) {
-      const sorted = [...noteList.value].sort((a, b) => {
-        const timeA = new Date(a.lastEditedAt || a.createTime || 0).getTime()
-        const timeB = new Date(b.lastEditedAt || b.createTime || 0).getTime()
-        return timeB - timeA
-      })
-      nextTick(() => {
-        emit('select', sorted[0].id)
-      })
+    if (!props.currentNoteId) {
+      if (props.initialNoteId && noteList.value.some(n => n.id === props.initialNoteId)) {
+        nextTick(() => emit('select', props.initialNoteId as string))
+      } else if (noteList.value.length > 0) {
+        const sorted = [...noteList.value].sort((a, b) => {
+          const timeA = new Date(a.lastEditedAt || a.createTime || 0).getTime()
+          const timeB = new Date(b.lastEditedAt || b.createTime || 0).getTime()
+          return timeB - timeA
+        })
+        nextTick(() => emit('select', sorted[0].id))
+      }
     }
   } catch (error) {
     console.error('加载笔记列表失败:', error)
@@ -213,3 +216,4 @@ defineExpose({ refresh: loadNoteList })
 <style scoped lang="scss">
 @use '../styles/note-sidebar.scss';
 </style>
+}

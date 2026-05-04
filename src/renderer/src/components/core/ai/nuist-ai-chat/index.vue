@@ -7,25 +7,27 @@
       @select="handleSelectConversation"
       @delete="handleDeleteConversation"
       @rename="handleRenameConversation"
+      @settings="showSettingsDialog = true"
     />
 
     <div class="nuist-ai-chat-main">
-      <ChatWelcome
-        v-if="!currentConvId && messages.length === 0"
-        @select="handleSend"
-      />
-
-      <ChatMessages
-        v-else
+      <AiMessageList
         :messages="messages"
         :streaming-id="streamingId"
         :streaming-chunk-count="streamingChunkCount"
         :loading="messagesLoading"
+        :conversation-title="conversationTitle"
+        context-type="ai-chat"
+        custom-id="chat"
         @regenerate="handleRegenerate"
         @delete="handleDeleteMessage"
-      />
+      >
+        <template #empty>
+          <ChatWelcome @select="handleSend" />
+        </template>
+      </AiMessageList>
 
-      <ChatInput
+      <AiInput
         :disabled="isGenerating"
         :show-stop="isGenerating"
         @send="handleSend"
@@ -38,32 +40,32 @@
           />
           <template v-if="attachments.length > 0">
             <div class="attachments-preview">
-            <div
-              v-for="(file, index) in attachments"
-              :key="index"
-              class="attachment-item"
-            >
-              <ElImage
-                v-if="file.type.startsWith('image/')"
-                :src="file.url"
-                fit="cover"
-                class="attachment-image"
-              />
-              <div v-else class="attachment-file">
-                <ElIcon :size="24"><Document /></ElIcon>
-                <span class="file-name">{{ file.name }}</span>
+              <div
+                v-for="(file, index) in attachments"
+                :key="index"
+                class="attachment-item"
+              >
+                <ElImage
+                  v-if="file.type.startsWith('image/')"
+                  :src="file.url"
+                  fit="cover"
+                  class="attachment-image"
+                />
+                <div v-else class="attachment-file">
+                  <ElIcon :size="24"><Document /></ElIcon>
+                  <span class="file-name">{{ file.name }}</span>
+                </div>
+                <ElIcon class="remove-btn" @click="removeAttachment(index)">
+                  <Close />
+                </ElIcon>
               </div>
-              <ElIcon class="remove-btn" @click="removeAttachment(index)">
-                <Close />
-              </ElIcon>
             </div>
-          </div>
-        </template>
+          </template>
         </template>
 
         <template #append>
           <AiActionButton
-            icon="ri:brain-line"
+            icon="ri:atom-line"
             :text="deepThinking ? '深度思考中' : '深度思考'"
             type="primary"
             :size="28"
@@ -81,7 +83,7 @@
             :radius="10"
           />
         </template>
-      </ChatInput>
+      </AiInput>
     </div>
 
     <RenameDialog
@@ -89,22 +91,38 @@
       :title="renamingConv?.title"
       @confirm="handleConfirmRename"
     />
+
+    <AiSettingsDialog v-model:visible="showSettingsDialog" context-type="ai-chat" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { Document, Close } from '@element-plus/icons-vue'
+import { setCustomComponents, MarkdownCodeBlockNode } from 'markstream-vue'
 import ChatSidebar from './modules/chat-sidebar.vue'
 import ChatWelcome from './modules/chat-welcome.vue'
-import ChatMessages from './modules/chat-messages.vue'
-import ChatInput from './modules/chat-input.vue'
+import AiMessageList from '@/components/core/ai/shared/ai-message-list.vue'
+import AiInput from '@/components/core/ai/shared/ai-input.vue'
+import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue'
 import RenameDialog from './modules/rename-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import QuickActions from '@/components/core/ai/nuist-ai-assistant/modules/quick-actions.vue'
 import { useChat } from './hooks/useChat'
 import './styles/index.scss'
 
+setCustomComponents('chat', {
+  code_block: MarkdownCodeBlockNode
+})
+
 defineOptions({ name: 'NuistAiChat' })
+
+interface Props {
+  initialConvId?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  initialConvId: ''
+})
 
 interface AttachmentFile {
   name: string
@@ -129,11 +147,12 @@ const {
   stopGeneration,
   regenerateMessage,
   deleteMessage
-} = useChat()
+} = useChat('global', undefined, props.initialConvId)
 
 const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(false)
 const renameDialogVisible = ref(false)
+const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)
 const selectedText = ref('')
 
@@ -143,6 +162,11 @@ const quickActions = computed(() => [
   { key: 'summarize', label: '总结', icon: 'ri:file-list-3-line', type: 'warning' as const },
   { key: 'keywords', label: '关键词', icon: 'ri:key-2-line', type: 'info' as const }
 ])
+
+const conversationTitle = computed(() => {
+  const conv = conversations.value.find(c => c.id === currentConvId.value)
+  return conv?.title || ''
+})
 
 const handleQuickAction = (key: string) => {
   const prompts: Record<string, string> = {
@@ -180,7 +204,7 @@ const handleConfirmRename = async (title: string) => {
 }
 
 const handleSend = async (text: string) => {
-  await sendMessage(text)
+  await sendMessage(text, deepThinking.value)
 }
 
 const handleRegenerate = async (msg: any) => {

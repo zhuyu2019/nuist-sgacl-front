@@ -28,6 +28,7 @@
       <NuistMarkdownEditor
         ref="editorRef"
         :notebook-id="notebookId"
+        :initial-note-id="noteIdParam"
         :sync-scroll="windowSettings.editorSyncScroll"
         class="editor-wrapper"
         :style="{ width: showAiPanel ? (100 - aiPanelWidth) + '%' : '100%' }"
@@ -44,6 +45,7 @@
         context-type="markdown"
         :context-id="currentNoteId"
         :context-title="currentNoteTitle"
+        :initial-conv-id="convIdParam"
         @close="showAiPanel = false"
         @resize="handleAiPanelResize"
         @insert-text="handleAiInsert"
@@ -75,10 +77,12 @@ const route = useRoute()
 const router = useRouter()
 
 const notebookId = computed(() => (route.query.notebookId as string) || '')
+const noteIdParam = computed(() => (route.query.noteId as string) || '')
+const convIdParam = computed(() => (route.query.convId as string) || '')
 
 const isMaximized = ref(false)
 const showSettingsDialog = ref(false)
-const showAiPanel = ref(false)
+const showAiPanel = ref(!!route.query.convId)
 const aiPanelWidth = ref(50)
 const notebookName = ref('')
 const currentNoteId = ref('')

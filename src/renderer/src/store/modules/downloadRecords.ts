@@ -7,6 +7,7 @@ export interface DownloadRecord {
   id: string
   url: string
   name: string
+  ext?: string
   timestamp: number
   status: 'downloading' | 'completed' | 'failed'
   progress: number
@@ -20,10 +21,12 @@ export const useDownloadRecordsStore = defineStore(
   () => {
     const records = ref<DownloadRecord[]>([])
 
-    function addRecord(record: Omit<DownloadRecord, 'id' | 'timestamp'> & { id?: string }) {
+    function addRecord(record: Omit<DownloadRecord, 'id' | 'timestamp' | 'ext'> & { id?: string }) {
+      const ext = record.name.split('.').pop()?.toLowerCase() || ''
       records.value.unshift({
         ...record,
         id: record.id || `dl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        ext,
         timestamp: Date.now()
       })
       if (records.value.length > MAX_RECORDS) {

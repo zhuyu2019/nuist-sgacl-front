@@ -23,11 +23,11 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
-  openPdfReader: (pdfUrl: string, title?: string, paperId?: string) => void
-  openNoteEditor: (notebookId: string, noteId?: string) => void
+  openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) => void
+  openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
   updateMaxInstances: (type: string, count: number) => void
   openDownloadWindow: (url?: string, name?: string) => void
-  openAiAssistant: () => void
+  openAiAssistant: (convId?: string) => void
   getPendingDownloadUrl: () => Promise<string | null>
   getPendingDownloadName: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>

@@ -34,16 +34,29 @@
     </ElScrollbar>
 
     <div class="sidebar-footer">
-      <NuistSvgIcon icon="ri:robot-line" :size="20" />
-      <span class="text-xs text-g-500">Powered by AI</span>
+      <div class="footer-left">
+        <NuistSvgIcon icon="ri:robot-line" :size="16" />
+        <span class="text-xs">Powered by AI</span>
+      </div>
+      <div class="footer-actions">
+        <AiActionButton :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'" :size="32" :icon-size="18" shape="rounded" :radius="6" @click="toggleTheme" />
+        <AiActionButton icon="ri:settings-3-line" :size="32" :icon-size="18" shape="rounded" :radius="6" @click="$emit('settings')" />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import { useTheme } from '@/hooks/core/useTheme'
+import { useCommon } from '@/hooks/core/useCommon'
+import { SystemThemeEnum } from '@/enums/appEnum'
+import { useSettingStore } from '@/store/modules/setting'
+import { storeToRefs } from 'pinia'
+
 defineOptions({ name: 'ChatSidebar' })
 
-defineProps<{
+const props = defineProps<{
   conversations: any[]
   activeId: string
 }>()
@@ -53,7 +66,15 @@ defineEmits<{
   select: [id: string]
   rename: [id: string]
   delete: [id: string]
+  settings: []
 }>()
+
+const { isDark } = storeToRefs(useSettingStore())
+
+const toggleTheme = () => {
+  useTheme().switchThemeStyles(isDark.value ? SystemThemeEnum.LIGHT : SystemThemeEnum.DARK)
+  useCommon().refresh()
+}
 
 const formatTime = (time?: string): string => {
   if (!time) return ''
@@ -180,11 +201,24 @@ const formatTime = (time?: string): string => {
   .sidebar-footer {
     display: flex;
     align-items: center;
-    justify-content: center;
     gap: 6px;
-    padding: 12px;
+    padding: 10px 12px;
     border-top: 1px solid var(--el-border-color-light);
     color: var(--el-text-color-placeholder);
+    font-size: 12px;
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
   }
 }
 </style>

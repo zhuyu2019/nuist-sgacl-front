@@ -97,7 +97,7 @@ import {
   fetchCreatePaper,
   fetchUpdatePaper
 } from '@/api/paper-manage'
-import { fetchGetPaperTags, fetchAddPaperTags } from '@/api/tag-manage'
+import { fetchGetPaperTags, fetchAddPaperTags, fetchRemovePaperTag } from '@/api/tag-manage'
 import NuistTagSelector from '@/components/core/forms/nuist-tag-selector/index.vue'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
 
@@ -304,8 +304,18 @@ const handleSubmit = async () => {
       ElMessage.success('更新成功')
     }
 
-    if (paperId && formData.tagIds.length > 0) {
-      await fetchAddPaperTags(paperId, formData.tagIds)
+    if (paperId) {
+      const currentTags = await fetchGetPaperTags(paperId)
+      const currentIds = (currentTags || []).map((t: any) => t.id)
+      const newIds = formData.tagIds
+
+      const toRemove = currentIds.filter((id: string) => !newIds.includes(id))
+      const toAdd = newIds.filter((id: string) => !currentIds.includes(id))
+
+      await Promise.all(toRemove.map((id: string) => fetchRemovePaperTag(paperId, id)))
+      if (toAdd.length > 0) {
+        await fetchAddPaperTags(paperId, toAdd)
+      }
     }
 
     isSubmitted.value = true

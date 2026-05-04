@@ -1,7 +1,8 @@
 import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteMessage, fetchDeleteConversation, fetchUpdateConversationTitle } from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
-export function useAssistant(contextType: string, contextId?: string) {
+export function useAssistant(contextType: string, contextId?: string, initialConvId?: string) {
   const conversations = ref<any[]>([])
   const currentConvId = ref<string>('')
   const messages = ref<any[]>([])
@@ -14,15 +15,26 @@ export function useAssistant(contextType: string, contextId?: string) {
 
   const loadConversations = async () => {
     try {
+      const aiSettings = useAiSettingsStore()
       const res = await fetchGetConversations({
         contextType,
-        contextId
+        contextId,
+        sortOrder: aiSettings.sortOrder
       })
       conversations.value = res.records || []
+      if (initialConvId && conversations.value.some((c: any) => c.id === initialConvId)) {
+        await selectConversation(initialConvId)
+      } else if (!initialConvId && conversations.value.length > 0) {
+        await selectConversation(conversations.value[0].id)
+      }
     } catch (error) {
       console.error('获取会话列表失败:', error)
     }
   }
+
+  watch(() => useAiSettingsStore().sortOrder, () => {
+    loadConversations()
+  })
 
   const selectConversation = async (convId: string) => {
     currentConvId.value = convId
@@ -111,6 +123,7 @@ export function useAssistant(contextType: string, contextId?: string) {
           const msg = messages.value[idx]
           msg.serverId = data.messageId || msg.serverId
           msg.conversationId = data.conversationId || convId
+          msg.showThinking = false
         }
         streamingId.value = ''
         loading.value = false
