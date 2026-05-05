@@ -163,6 +163,7 @@ const isDragging = ref(false)
 const isHovering = ref(false)
 const showSettingsDialog = ref(false)
 const deepThinking = ref(useAiSettingsStore().getContextSettings(props.contextType).defaultThinking)
+watch(() => useAiSettingsStore().getContextSettings(props.contextType).defaultThinking, (val) => { deepThinking.value = val })
 let rafId: number | null = null
 
 const conversationTitle = computed(() => {

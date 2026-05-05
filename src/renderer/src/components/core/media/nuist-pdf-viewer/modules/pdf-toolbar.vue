@@ -1,10 +1,12 @@
 <template>
   <div
     v-if="toolbarConfig.isShowPdfToolBar"
-    class="pdf-controls-container overflow-x-auto p-4 z-20 flex justify-center absolute top-0 left-0 right-0 bg-transparent pointer-events-none"
+    class="pdf-controls-container p-4 z-20 flex justify-center absolute top-0 left-0 right-0 bg-transparent pointer-events-none"
   >
     <div
+      ref="scrollContainerRef"
       class="pdf-controls bg-[var(--default-box-color)] nuist-card-xs shadow-md p-1.5 flex justify-center items-center w-auto min-w-max pointer-events-auto"
+      @wheel.prevent="handleWheel"
     >
       <div class="view-controls flex items-center space-x-2">
         <!-- 左侧：菜单和历史 -->
@@ -169,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { ToolbarConfig } from '../types'
 import { usePdfViewer } from '../composables/usePdfViewer'
 import { usePdfControls } from '../composables/usePdfControls'
@@ -204,6 +206,14 @@ const { isDark } = storeToRefs(settingStore)
 
 const toggleTheme = (e: MouseEvent) => {
   themeAnimation(e)
+}
+
+const scrollContainerRef = ref<HTMLElement | null>(null)
+
+const handleWheel = (e: WheelEvent) => {
+  if (scrollContainerRef.value) {
+    scrollContainerRef.value.scrollLeft += e.deltaY
+  }
 }
 
 const historyStore = usePdfHistoryStore()
@@ -287,6 +297,13 @@ const onPageJump = () => {
 </script>
 
 <style scoped lang="scss">
+.pdf-controls-container {
+  overflow-x: auto;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
 :deep(.nuist-icon-button) {
   margin: 0 2px;
 }

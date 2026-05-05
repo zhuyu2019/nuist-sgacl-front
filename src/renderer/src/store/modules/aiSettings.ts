@@ -28,13 +28,12 @@ const defaultSettings = (): AiContextSettings => ({
 export const useAiSettingsStore = defineStore(
   'aiSettings',
   () => {
-    const contexts = ref<Record<string, AiContextSettings>>({
-      'ai-chat': defaultSettings(),
-      'pdf-assistant': defaultSettings(),
-      'note-assistant': defaultSettings()
-    })
+    const contexts = ref<Record<string, AiContextSettings>>({})
 
     const sortOrder = ref<SortOrder>('time-desc')
+    const proxyEnabled = ref(false)
+    const proxyUrl = ref('http://127.0.0.1:7890')
+    const proxyTools = ref<string[]>([])
 
     function getContextSettings(contextType: string): AiContextSettings {
       if (!contexts.value[contextType]) {
@@ -59,7 +58,13 @@ export const useAiSettingsStore = defineStore(
       sortOrder.value = order
     }
 
-    return { contexts, sortOrder, getContextSettings, updateContextSettings, setSortOrder }
+    function setProxy(enabled: boolean, url: string, tools: string[] = []) {
+      proxyEnabled.value = enabled
+      proxyUrl.value = url
+      proxyTools.value = tools
+    }
+
+    return { contexts, sortOrder, proxyEnabled, proxyUrl, proxyTools, getContextSettings, updateContextSettings, setSortOrder, setProxy }
   },
   {
     persist: {

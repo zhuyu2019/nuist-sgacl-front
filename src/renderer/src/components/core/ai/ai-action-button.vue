@@ -9,7 +9,7 @@
       { 'ai-action-btn--active': active }
     ]"
     :style="btnStyle"
-    @click="$emit('click')"
+    @click="$emit('click', $event)"
   >
     <NuistSvgIcon v-if="icon" :icon="icon" :size="iconSize" />
     <span v-if="text" class="btn-text">{{ text }}</span>

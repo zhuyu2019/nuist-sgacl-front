@@ -51,7 +51,7 @@
                     <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
                     <NuistSvgIcon :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
                   </div>
-                  <div v-show="seg.showThinking" class="thinking-content">{{ seg.thinkingContent }}</div>
+                  <ElScrollbar v-show="seg.showThinking" class="thinking-content" max-height="300px">{{ seg.thinkingContent }}</ElScrollbar>
                 </div>
                 <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
                   <div class="card-header" @click="seg.showToolCalls = !seg.showToolCalls">
@@ -86,16 +86,28 @@
                         </span>
                         <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
                       </div>
-                      <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
-                        {{ tc.result }}
-                      </ElScrollbar>
+<div v-if="tc._expanded && tc.result" class="row-result-wrapper">
+  <ElScrollbar class="row-result" max-height="120px" @click.stop>
+    {{ tc.result }}
+  </ElScrollbar>
+  <AiActionButton
+    icon="ri:file-copy-line"
+    :size="22"
+    :icon-size="12"
+    :bordered="false"
+    shape="rounded"
+    :radius="4"
+    class="copy-result-btn"
+    @click.stop="handleCopy(tc.result || '')"
+  />
+</div>
                     </div>
                   </ElScrollbar>
                 </div>
               </template>
             </template>
 
-            <!-- legacy: thinking + toolRounds (historical messages) -->
+          <!-- legacy: thinking + toolRounds (historical messages) -->
             <template v-else>
               <slot name="thinking" :message="msg">
                 <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
@@ -104,7 +116,7 @@
                     <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
                     <NuistSvgIcon :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
                   </div>
-                  <div v-show="msg.showThinking" class="thinking-content">{{ msg.thinkingContent }}</div>
+                  <ElScrollbar v-show="msg.showThinking" class="thinking-content" max-height="300px">{{ msg.thinkingContent }}</ElScrollbar>
                 </div>
               </slot>
               <div v-if="msg.toolRounds?.length" class="tool-calls-card">
@@ -147,9 +159,21 @@
                         </span>
                         <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
                       </div>
-                      <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
-                        {{ tc.result }}
-                      </ElScrollbar>
+<div v-if="tc._expanded && tc.result" class="row-result-wrapper">
+  <ElScrollbar class="row-result" max-height="120px" @click.stop>
+    {{ tc.result }}
+  </ElScrollbar>
+  <AiActionButton
+    icon="ri:file-copy-line"
+    :size="22"
+    :icon-size="12"
+    :bordered="false"
+    shape="rounded"
+    :radius="4"
+    class="copy-result-btn"
+    @click.stop="handleCopy(tc.result || '')"
+  />
+</div>
                     </div>
                   </template>
                 </ElScrollbar>
@@ -374,7 +398,11 @@ const scrollToBottom = (force = false) => {
     const wrap = scrollbarRef.value?.$refs?.wrapRef as HTMLElement | undefined
     if (!wrap) return
     if (!force && wrap.scrollTop + wrap.clientHeight < wrap.scrollHeight - 50) return
-    setTimeout(() => { wrap.scrollTop = wrap.scrollHeight }, 100)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        wrap.scrollTop = wrap.scrollHeight
+      })
+    })
   })
 }
 
@@ -574,8 +602,6 @@ watch(
           background: var(--el-fill-color-lighter);
           white-space: pre-wrap;
           word-break: break-word;
-          max-height: 300px;
-          overflow-y: auto;
         }
       }
 
@@ -739,21 +765,37 @@ watch(
               transition: transform 0.2s;
             }
 
-            .row-result {
+            .row-result-wrapper {
+              position: relative;
               margin: 8px 10px 8px 22px;
-              padding: 8px 10px;
-              font-size: 11px;
-              line-height: 1.6;
-              color: var(--el-text-color-secondary);
-              background: var(--el-bg-color);
-              border: 1px solid var(--el-border-color-lighter);
-              border-radius: 6px;
-              white-space: pre-wrap;
-              word-break: break-word;
-              box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
 
-              :deep(.el-scrollbar__wrap) {
-                max-height: 120px;
+              .row-result {
+                padding: 8px 10px;
+                font-size: 11px;
+                line-height: 1.6;
+                color: var(--el-text-color-secondary);
+                background: var(--el-bg-color);
+                border: 1px solid var(--el-border-color-lighter);
+                border-radius: 6px;
+                white-space: pre-wrap;
+                word-break: break-word;
+                box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
+
+                :deep(.el-scrollbar__wrap) {
+                  max-height: 120px;
+                }
+              }
+
+              .copy-result-btn {
+                position: absolute;
+                top: 4px;
+                right: 4px;
+                opacity: 0;
+                transition: opacity 0.15s;
+              }
+
+              &:hover .copy-result-btn {
+                opacity: 1;
               }
             }
           }

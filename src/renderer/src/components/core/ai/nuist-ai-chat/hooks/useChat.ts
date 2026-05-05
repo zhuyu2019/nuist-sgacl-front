@@ -152,6 +152,9 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         temperature: ctxSettings.temperature,
         maxHistoryRounds: ctxSettings.maxHistoryRounds,
         customPrompt: ctxSettings.customPrompt,
+        proxyEnabled: aiSettings.proxyEnabled,
+        proxyUrl: aiSettings.proxyUrl,
+        proxyTools: aiSettings.proxyTools,
         tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
       {

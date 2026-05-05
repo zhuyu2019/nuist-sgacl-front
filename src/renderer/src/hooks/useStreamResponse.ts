@@ -55,6 +55,9 @@ export function useStreamResponse() {
       temperature?: number | null
       maxHistoryRounds?: number
       customPrompt?: string
+      proxyEnabled?: boolean
+      proxyUrl?: string
+      proxyTools?: string[]
     },
     callbacks: StreamCallbacks
   ) => {

@@ -17,7 +17,7 @@
         :streaming-chunk-count="streamingChunkCount"
         :loading="messagesLoading"
         :conversation-title="conversationTitle"
-        context-type="ai-chat"
+        context-type="global"
         custom-id="chat"
         @regenerate="handleRegenerate"
         @delete="handleDeleteMessage"
@@ -152,6 +152,7 @@ const {
 
 const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(useAiSettingsStore().getContextSettings('global').defaultThinking)
+watch(() => useAiSettingsStore().getContextSettings('global').defaultThinking, (val) => { deepThinking.value = val })
 const renameDialogVisible = ref(false)
 const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)

@@ -34,27 +34,41 @@
           </ElFormItem>
           <ElFormItem label="历史轮数">
             <div class="number-with-hint">
-              <ElInputNumber v-model="maxHistoryRounds" :min="0" :max="50" :step="1" />
+              <ElInputNumber v-model="maxHistoryRounds" :min="0" :max="50" :step="1" placeholder="0" />
               <span class="form-hint">0=全部</span>
             </div>
           </ElFormItem>
           <ElFormItem label="工具调用">
-            <div class="tools-control">
-              <ElSwitch v-model="toolsEnabled" />
-              <div v-if="toolsEnabled" class="tools-list">
-                <ElCheckboxGroup v-model="allowedTools">
-                  <ElCheckbox v-for="tool in TOOL_LIST" :key="tool.name" :label="tool.name">
-                    <NuistSvgIcon :icon="'ri:' + tool.icon + '-line'" :size="14" class="tool-icon" :class="tool.category" />
-                    <span>{{ tool.label }}</span>
-                  </ElCheckbox>
-                </ElCheckboxGroup>
-              </div>
-            </div>
+            <ElSwitch v-model="toolsEnabled" />
           </ElFormItem>
-          <ElFormItem label="自定义提示">
-            <ElInput v-model="customPrompt" type="textarea" :rows="3" placeholder="在系统提示后追加的自定义指令…" />
-          </ElFormItem>
-        </ElForm>
+          <div v-if="toolsEnabled" class="tools-list">
+            <ElCheckboxGroup v-model="allowedTools">
+              <ElCheckbox v-for="tool in TOOL_LIST" :key="tool.name" :value="tool.name">
+                <NuistSvgIcon :icon="'ri:' + tool.icon + '-line'" :size="14" class="tool-icon" :class="tool.category" />
+                <span>{{ tool.label }}</span>
+              </ElCheckbox>
+            </ElCheckboxGroup>
+          </div>
+        <ElFormItem label="自定义提示">
+          <ElInput v-model="customPrompt" type="textarea" :rows="3" placeholder="在系统提示后追加的自定义指令…" />
+        </ElFormItem>
+        <div class="section-label">网络代理</div>
+        <ElFormItem label="启用代理">
+          <ElSwitch v-model="proxyEnabled" />
+        </ElFormItem>
+        <ElFormItem v-if="proxyEnabled" label="代理地址">
+          <ElInput v-model="proxyUrl" placeholder="http://127.0.0.1:7890" />
+        </ElFormItem>
+        <div v-if="proxyEnabled" class="section-label">适用工具</div>
+        <div v-if="proxyEnabled" class="proxy-tools-list">
+          <ElCheckboxGroup v-model="proxyTools">
+            <ElCheckbox v-for="t in NETWORK_TOOLS" :key="t.name" :value="t.name">
+              <NuistSvgIcon :icon="'ri:' + t.icon + '-line'" :size="14" class="tool-icon" />
+              <span>{{ t.label }}</span>
+            </ElCheckbox>
+          </ElCheckboxGroup>
+        </div>
+      </ElForm>
       </ElScrollbar>
 
       <div class="drawer-footer">
@@ -74,9 +88,12 @@ import aiDefaultAvatar from '@/assets/images/avatar/avatar10.webp'
 defineOptions({ name: 'AiSettingsDialog' })
 
 const TOOL_LIST = [
-  { name: 'note_operation', label: '笔记操作', icon: 'file-text', category: 'notebook' },
+  { name: 'note_operation', label: '笔记库操作', icon: 'file-text', category: 'notebook' },
   { name: 'get_current_datetime', label: '获取时间', icon: 'time', category: 'utility' },
-  { name: 'fetch_webpage', label: '获取网页', icon: 'global', category: 'utility' }
+  { name: 'fetch_webpage', label: '获取网页', icon: 'global', category: 'utility' },
+  { name: 'search_arxiv', label: '搜索论文', icon: 'book-open', category: 'paper' },
+  { name: 'extract_pdf_text', label: '提取PDF', icon: 'file-pdf', category: 'paper' },
+  { name: 'paper_operation', label: '论文管理操作', icon: 'book-open', category: 'paper' }
 ]
 
 const props = defineProps<{
@@ -107,6 +124,16 @@ const defaultThinking = ref(false)
 const localTemperature = ref(1)
 const maxHistoryRounds = ref(0)
 const customPrompt = ref('')
+const proxyEnabled = ref(false)
+const proxyUrl = ref('http://127.0.0.1:7890')
+const proxyTools = ref<string[]>([])
+
+const NETWORK_TOOLS = [
+  { name: 'fetch_webpage', label: '获取网页', icon: 'global' },
+  { name: 'search_arxiv', label: '搜索论文', icon: 'book-open' },
+  { name: 'extract_pdf_text', label: '提取PDF', icon: 'file-pdf' },
+  { name: 'paper_operation', label: '论文管理操作', icon: 'book-open' },
+]
 
 watch(drawerVisible, (val) => {
   if (val && props.contextType) {
@@ -120,6 +147,9 @@ watch(drawerVisible, (val) => {
     localTemperature.value = settings.temperature ?? 1
     maxHistoryRounds.value = settings.maxHistoryRounds
     customPrompt.value = settings.customPrompt
+    proxyEnabled.value = store.proxyEnabled
+    proxyUrl.value = store.proxyUrl
+    proxyTools.value = [...(store.proxyTools || [])]
   }
 })
 
@@ -156,6 +186,7 @@ const handleSave = () => {
     })
   }
   store.setSortOrder(sortOrder.value)
+  store.setProxy(proxyEnabled.value, proxyUrl.value, proxyTools.value)
   drawerVisible.value = false
 }
 
@@ -168,6 +199,17 @@ const handleClose = () => { drawerVisible.value = false }
   flex-direction: column;
   height: 100%;
 
+  :deep(.el-drawer__header) {
+    margin-bottom: 0;
+  }
+
+  :deep(.el-drawer__close-btn) {
+    &:hover {
+      background: var(--el-fill-color);
+      border-radius: 50%;
+    }
+  }
+
   .settings-scroll {
     flex: 1;
     padding: 0 20px 0 4px;
@@ -177,6 +219,10 @@ const handleClose = () => { drawerVisible.value = false }
       flex-direction: column;
       gap: 20px;
       padding: 4px 0;
+    }
+
+    :deep(.el-scrollbar__bar) {
+      display: none;
     }
   }
 
@@ -197,52 +243,89 @@ const handleClose = () => { drawerVisible.value = false }
     }
   }
 
-  .tools-control {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 100%;
+  .tools-list {
+    width: calc(100% - 30px);
+    margin-left: 30px;
+    margin-bottom: 15px;
+    padding: 10px 12px;
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+    border: 1px solid var(--el-border-color-lighter);
 
-    .tools-list {
-      width: 100%;
-      padding: 10px 12px;
-      background: var(--el-fill-color-lighter);
-      border-radius: 8px;
-      border: 1px solid var(--el-border-color-lighter);
+    .el-checkbox-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
 
-      .el-checkbox-group {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
+    .el-checkbox {
+      margin-right: 0;
+      height: 28px;
+      :deep(.el-checkbox__label) {
+        display: inline-flex;
+        align-items: center;
+        color: var(--el-text-color-secondary);
       }
-
-      .el-checkbox {
-        margin-right: 0;
-        height: 28px;
-        :deep(.el-checkbox__label) {
-          display: inline-flex;
-          align-items: center;
-          color: var(--el-text-color-secondary);
-        }
-        :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
-          color: var(--el-text-color-secondary);
-        }
-      }
-
-      .tool-icon {
-        font-size: 16.8px;
-        margin-right: 4px;
+      :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
         color: var(--el-text-color-secondary);
       }
     }
+
+    .tool-icon {
+      font-size: 16.8px;
+      margin-right: 4px;
+      color: var(--el-text-color-secondary);
+    }
   }
 
-  .drawer-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--el-border-color-lighter);
+  .section-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+  margin-bottom: 8px;
+}
+
+  .proxy-tools-list {
+    width: calc(100% - 30px);
+    margin-left: 30px;
+    margin-bottom: 20px;
+    padding: 10px 12px;
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+    border: 1px solid var(--el-border-color-lighter);
+
+    .el-checkbox-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .el-checkbox {
+      margin-right: 0;
+      height: 28px;
+      :deep(.el-checkbox__label) {
+        display: inline-flex;
+        align-items: center;
+        color: var(--el-text-color-secondary);
+      }
+      :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
+        color: var(--el-text-color-secondary);
+      }
+    }
+
+    .tool-icon {
+      font-size: 16.8px;
+      margin-right: 4px;
+      color: var(--el-text-color-secondary);
+    }
   }
+}
+
+.drawer-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>

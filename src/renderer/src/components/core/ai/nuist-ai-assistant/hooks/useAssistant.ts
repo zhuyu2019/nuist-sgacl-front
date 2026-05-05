@@ -113,6 +113,9 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         contextType,
         contextId,
         enableThinking: enableThinking ?? ctxSettings.defaultThinking,
+        proxyEnabled: aiSettings.proxyEnabled,
+        proxyUrl: aiSettings.proxyUrl,
+        proxyTools: aiSettings.proxyTools,
         tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
       {
