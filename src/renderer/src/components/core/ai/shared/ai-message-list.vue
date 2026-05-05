@@ -82,7 +82,7 @@
                           </span>
                         </span>
                         <span v-else class="status running">
-                          <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
+                          <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
                         </span>
                         <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
                       </div>
@@ -155,7 +155,7 @@
                           </span>
                         </span>
                         <span v-else class="status running">
-                          <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
+                          <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
                         </span>
                         <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
                       </div>
@@ -184,13 +184,13 @@
             <div v-if="msg.role === 'assistant'" class="message-markdown">
               <template v-if="msg.id === streamingId && !msg.content">
                 <div class="message-text loading-text">
-                  <ElIcon class="loading-icon" :size="16"><Loading /></ElIcon>
+                  <NuistSvgIcon icon="ri:loader-4-line" :size="16" class="loading-icon" />
                   <span>正在等待 AI 响应...</span>
                 </div>
               </template>
               <template v-else>
                 <MarkdownRender :content="msg.content || ''" :custom-id="customId" />
-                <ElIcon v-if="msg.id === streamingId" class="cursor-icon" :size="compact ? 14 : 16"><Loading /></ElIcon>
+
               </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
@@ -237,7 +237,6 @@
 </template>
 
 <script setup lang="ts">
-import { Loading } from '@element-plus/icons-vue'
 import MarkdownRender from 'markstream-vue'
 import 'markstream-vue/index.css'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
@@ -755,7 +754,7 @@ watch(
 
               &.running {
                 color: var(--el-color-warning);
-                .loading-icon { animation: spin 1s linear infinite; }
+        .loading-icon { animation: spin 1s linear infinite !important; }
               }
             }
 

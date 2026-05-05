@@ -121,6 +121,15 @@ class WindowManager {
     return this.windows.size
   }
 
+  getType(window: BrowserWindow): WindowType | undefined {
+    for (const [, instance] of this.windows) {
+      if (instance.window === window) {
+        return instance.type
+      }
+    }
+    return undefined
+  }
+
   getWindowId(window: BrowserWindow): string | undefined {
     for (const [id, instance] of this.windows) {
       if (instance.window === window) {

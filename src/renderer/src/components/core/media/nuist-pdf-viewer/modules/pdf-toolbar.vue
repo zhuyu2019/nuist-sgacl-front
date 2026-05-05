@@ -10,28 +10,31 @@
     >
       <div class="view-controls flex items-center space-x-2">
         <!-- 左侧：菜单和历史 -->
-        <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
-          <NuistIconButton icon="ri:menu-line" />
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem command="export">
-                <div class="flex items-center gap-2">
-                  <NuistSvgIcon icon="ri:upload-2-line" />
-                  <span>导出</span>
-                </div>
-              </ElDropdownItem>
-              <ElDropdownItem command="download">
-                <div class="flex items-center gap-2">
-                  <NuistSvgIcon icon="ri:download-2-line" />
-                  <span>下载</span>
-                </div>
-              </ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
+        <el-tooltip content="菜单" placement="bottom" effect="light" :show-after="500">
+          <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+            <NuistIconButton icon="ri:menu-line" />
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem command="export">
+                  <div class="flex items-center gap-2">
+                    <NuistSvgIcon icon="ri:upload-2-line" />
+                    <span>导出</span>
+                  </div>
+                </ElDropdownItem>
+                <ElDropdownItem command="download">
+                  <div class="flex items-center gap-2">
+                    <NuistSvgIcon icon="ri:download-2-line" />
+                    <span>下载</span>
+                  </div>
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+        </el-tooltip>
 
-        <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
-          <NuistIconButton icon="ri:history-line" />
+        <el-tooltip content="历史记录" placement="bottom" effect="light" :show-after="500">
+          <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+            <NuistIconButton icon="ri:history-line" />
           <template #dropdown>
             <ElDropdownMenu>
               <template v-if="historyRecords.length > 0">
@@ -55,6 +58,7 @@
             </ElDropdownMenu>
           </template>
         </ElDropdown>
+        </el-tooltip>
 
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 

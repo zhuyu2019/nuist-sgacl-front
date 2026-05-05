@@ -8,6 +8,12 @@
       <span class="title" :title="docTitle">{{ docTitle || 'PDF 阅读器' }}</span>
       <div class="header-right">
         <NuistIconButton
+          :icon="isPinned ? 'ri:pushpin-2-fill' : 'ri:pushpin-2-line'"
+          class="window-control-btn"
+          :class="{ 'is-pinned': isPinned }"
+          @click="togglePin"
+        />
+        <NuistIconButton
           icon="ri-subtract-line"
           class="window-control-btn"
           @click="handleMinimize"
@@ -174,6 +180,21 @@ const handleHistorySelect = (url: string) => {
   }
 }
 
+const isPinned = ref(false)
+
+const togglePin = () => {
+  window.api?.pinWindow()
+  isPinned.value = !isPinned.value
+}
+
+onMounted(() => {
+  window.api?.onPinChanged((pinned) => { isPinned.value = pinned })
+})
+
+onUnmounted(() => {
+  window.api?.removePinListeners()
+})
+
 const handleMinimize = () => {
   window.api?.minimizeWindow()
 }
@@ -248,6 +269,8 @@ onUnmounted(() => {
 .header-right {
   display: flex;
   align-items: center;
+  gap: 4px;
+  padding-right: 12px;
   -webkit-app-region: no-drag;
 }
 
@@ -285,21 +308,15 @@ onUnmounted(() => {
 
 .window-control-btn {
   margin-left: 2px;
-
-  &:hover :deep(.nuist-svg-icon) {
-    color: var(--el-color-primary);
-  }
 }
 
 .close-btn {
-  margin-right: 20px;
-
   &:hover {
-    background-color: var(--el-color-danger) !important;
-
-    :deep(.nuist-svg-icon) {
-      color: #fff !important;
-    }
+    background: var(--el-color-danger);
+    color: #fff;
+    :deep(.nuist-svg-icon) { color: #fff; }
   }
 }
+
+.is-pinned { color: var(--el-color-primary) !important; }
 </style>

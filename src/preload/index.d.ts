@@ -23,6 +23,9 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
+  pinWindow: () => void
+  onPinChanged: (callback: (pinned: boolean) => void) => void
+  removePinListeners: () => void
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
   updateMaxInstances: (type: string, count: number) => void

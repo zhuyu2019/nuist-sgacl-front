@@ -7,6 +7,13 @@ const api = {
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
+  pinWindow: () => ipcRenderer.send('window-pin'),
+  onPinChanged: (callback: (pinned: boolean) => void) => {
+    ipcRenderer.on('pin-changed', (_event, pinned) => callback(pinned))
+  },
+  removePinListeners: () => {
+    ipcRenderer.removeAllListeners('pin-changed')
+  },
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) =>
     ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId, convId),
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) =>

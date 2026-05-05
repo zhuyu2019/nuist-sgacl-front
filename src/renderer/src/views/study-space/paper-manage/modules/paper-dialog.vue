@@ -74,10 +74,6 @@
         <ElInput v-model="formData.keywords" placeholder="请输入关键词，多个用逗号分隔" />
       </ElFormItem>
 
-      <!-- 标签 -->
-      <ElFormItem label="标签">
-        <NuistTagSelector v-model="formData.tagIds" />
-      </ElFormItem>
     </ElForm>
 
     <template #footer>
@@ -97,8 +93,6 @@ import {
   fetchCreatePaper,
   fetchUpdatePaper
 } from '@/api/paper-manage'
-import { fetchGetPaperTags, fetchAddPaperTags, fetchRemovePaperTag } from '@/api/tag-manage'
-import NuistTagSelector from '@/components/core/forms/nuist-tag-selector/index.vue'
 import type { FormInstance, FormRules, UploadFile } from 'element-plus'
 
 interface Props {
@@ -137,8 +131,7 @@ const formData = reactive({
   publishYear: undefined as number | undefined,
   pdfUrl: '',
   pdfName: '',
-  keywords: '',
-  tagIds: [] as string[]
+  keywords: ''
 })
 
 const titlePlaceholder = computed(() => {
@@ -150,7 +143,7 @@ const rules: FormRules = {
   pdfUrl: [{ required: true, message: '请上传PDF文件', trigger: 'change' }]
 }
 
-const initFormData = async () => {
+const initFormData = () => {
   const isEdit = dialogType.value === 'edit' && props.paperData
   const row = props.paperData
 
@@ -162,8 +155,7 @@ const initFormData = async () => {
     publishYear: isEdit && row ? row.publishYear : undefined,
     pdfUrl: isEdit && row ? row.pdfUrl || '' : '',
     pdfName: isEdit && row ? row.pdfName || '' : '',
-    keywords: isEdit && row ? row.keywords || '' : '',
-    tagIds: [] as string[]
+    keywords: isEdit && row ? row.keywords || '' : ''
   })
 
   fileList.value = []
@@ -181,14 +173,6 @@ const initFormData = async () => {
     ]
   }
 
-  if (isEdit && row?.id) {
-    try {
-      const tags = await fetchGetPaperTags(row.id)
-      formData.tagIds = tags.map((t) => t.id)
-    } catch (error) {
-      console.error('加载论文标签失败:', error)
-    }
-  }
 }
 
 watch(
@@ -302,20 +286,6 @@ const handleSubmit = async () => {
       }
       await fetchUpdatePaper(paperId, params)
       ElMessage.success('更新成功')
-    }
-
-    if (paperId) {
-      const currentTags = await fetchGetPaperTags(paperId)
-      const currentIds = (currentTags || []).map((t: any) => t.id)
-      const newIds = formData.tagIds
-
-      const toRemove = currentIds.filter((id: string) => !newIds.includes(id))
-      const toAdd = newIds.filter((id: string) => !currentIds.includes(id))
-
-      await Promise.all(toRemove.map((id: string) => fetchRemovePaperTag(paperId, id)))
-      if (toAdd.length > 0) {
-        await fetchAddPaperTags(paperId, toAdd)
-      }
     }
 
     isSubmitted.value = true

@@ -2,7 +2,7 @@
 <template>
   <ElPopover
     ref="userMenuPopover"
-    placement="bottom-end"
+    placement="bottom"
     :width="240"
     :hide-after="0"
     :offset="10"

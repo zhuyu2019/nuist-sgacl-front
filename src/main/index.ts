@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, net, nativeTheme } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, net, nativeTheme, Tray, Menu } from 'electron'
 import { join, dirname } from 'path'
 import { writeFileSync } from 'fs'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -12,9 +12,42 @@ const maxInstances: Record<string, number> = {
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
 
+let appTray: Tray | null = null
+let isQuitting = false
+
 let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
 let pendingDownloadUrl: string | null = null
 let pendingDownloadName: string | null = null
+
+function createTray(): void {
+  const iconPath = join(__dirname, '../../resources/icon.png')
+  appTray = new Tray(iconPath)
+  appTray.setToolTip('NUIST SGACL')
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '打开主窗口',
+      click: () => {
+        const win = windowManager.getSingle('main')
+        if (win) { win.show(); win.focus() }
+        else { windowManager.create('main') }
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => { isQuitting = true; app.quit() }
+    }
+  ])
+  appTray.setContextMenu(contextMenu)
+
+  appTray.on('click', () => {
+    const win = windowManager.getSingle('main')
+    if (win?.isVisible()) { win.hide() }
+    else if (win) { win.show(); win.focus() }
+    else { windowManager.create('main') }
+  })
+}
 
 function ensureDir(dir: string): void {
   if (!existsSync(dir)) {
@@ -249,7 +282,22 @@ function registerWindowIpc(): void {
 
   ipcMain.on('window-close', () => {
     const win = BrowserWindow.getFocusedWindow()
-    win?.close()
+    if (!win) return
+    const winType = windowManager.getType(win)
+    if (winType === 'main') {
+      win.hide()
+    } else {
+      win.close()
+    }
+  })
+
+  ipcMain.on('window-pin', () => {
+    const win = BrowserWindow.getFocusedWindow()
+    if (win) {
+      const isPinned = win.isAlwaysOnTop()
+      win.setAlwaysOnTop(!isPinned)
+      win.webContents.send('pin-changed', !isPinned)
+    }
   })
 
   ipcMain.handle('update-max-instances', (_, type: string, count: number) => {
@@ -327,6 +375,7 @@ app.whenReady().then(() => {
 
   windowManager.create('login')
 
+  createTray()
   updateAllWindowsBg()
 
   nativeTheme.on('updated', updateAllWindowsBg)
@@ -339,7 +388,11 @@ app.whenReady().then(() => {
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  if (isQuitting || process.platform === 'darwin') return
+  // 不退出，保留托盘
+})
+
+app.on('before-quit', () => {
+  appTray?.destroy()
+  appTray = null
 })

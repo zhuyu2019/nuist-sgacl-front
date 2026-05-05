@@ -13,6 +13,12 @@
           @click="showSettings = true"
         />
         <NuistIconButton
+          :icon="isPinned ? 'ri:pushpin-2-fill' : 'ri:pushpin-2-line'"
+          class="window-control-btn"
+          :class="{ 'is-pinned': isPinned }"
+          @click="togglePin"
+        />
+        <NuistIconButton
           icon="ri-subtract-line"
           class="window-control-btn"
           @click="handleMinimize"
@@ -29,11 +35,13 @@
         <span class="text-sm text-g-600">{{ records.length }} 个下载记录</span>
         <ElButton v-if="records.length > 0" size="small" text @click="clearAll">清空记录</ElButton>
       </div>
-      <div v-if="records.length === 0" class="empty">
-        <ElEmpty description="暂无下载记录" />
-      </div>
-      <div v-else class="record-list">
-        <div v-for="item in records" :key="item.id" class="record-item">
+      <ElScrollbar class="download-scroll">
+        <div class="download-scroll-inner">
+          <div v-if="records.length === 0" class="empty">
+            <ElEmpty description="暂无下载记录" />
+          </div>
+          <div v-else class="record-list">
+          <div v-for="item in records" :key="item.id" class="record-item">
           <div class="record-left">
             <NuistSvgIcon
               :icon="getFileIcon(item.ext).icon"
@@ -75,7 +83,9 @@
             </div>
           </div>
         </div>
-      </div>
+        </div>
+        </div>
+      </ElScrollbar>
     </div>
 
     <ElDialog v-model="showSettings" title="下载设置" width="480px" :close-on-click-modal="false">
@@ -160,6 +170,21 @@ const formatBytes = (bytes: number): string => {
 }
 
 const clearAll = () => store.clearRecords()
+
+const isPinned = ref(false)
+
+const togglePin = () => {
+  window.api?.pinWindow()
+  isPinned.value = !isPinned.value
+}
+
+onMounted(() => {
+  window.api?.onPinChanged((pinned) => { isPinned.value = pinned })
+})
+
+onUnmounted(() => {
+  window.api?.removePinListeners()
+})
 
 const handleMinimize = () => window.api?.minimizeWindow()
 const handleClose = () => window.api?.closeWindow()
@@ -317,15 +342,26 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  overflow-y: auto;
+  overflow: hidden;
+
+  .download-scroll {
+    flex: 1;
+
+    :deep(.el-scrollbar__view) {
+      padding: 0;
+    }
+  }
+
+  .download-scroll-inner {
+    padding: 20px;
+  }
 }
 
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin: 16px 20px 0 24px;
 }
 
 .empty {
@@ -369,6 +405,7 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 500;
   color: var(--nuist-gray-900);
+  max-width: calc(100% - 20px);
 }
 
 .record-time {
@@ -441,21 +478,17 @@ onUnmounted(() => {
 
 .window-control-btn {
   margin-left: 2px;
-
-  &:hover :deep(.nuist-svg-icon) {
-    color: var(--el-color-primary);
-  }
 }
 
 .close-btn {
   &:hover {
-    background-color: var(--el-color-danger) !important;
-
-    :deep(.nuist-svg-icon) {
-      color: #fff !important;
-    }
+    background: var(--el-color-danger);
+    color: #fff;
+    :deep(.nuist-svg-icon) { color: #fff; }
   }
 }
+
+.is-pinned { color: var(--el-color-primary) !important; }
 
 .settings-form {
   display: flex;

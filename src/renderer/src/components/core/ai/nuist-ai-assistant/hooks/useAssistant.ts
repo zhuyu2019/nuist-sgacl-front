@@ -42,7 +42,40 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
     messages.value = []
     try {
       const res = await fetchGetMessages(convId)
-      messages.value = res.records || []
+      const grouped: any[] = []
+      let currentGroup: any = null
+      const records: any[] = (res as any).records || []
+      for (const m of records) {
+        if (m.role === 'user') {
+          currentGroup = null
+          grouped.push({ ...m, segments: [] })
+          continue
+        }
+        if (m.role === 'assistant') {
+          if (!currentGroup) {
+            currentGroup = {
+              id: m.id, role: 'assistant', content: '', thinkingContent: '',
+              showThinking: false, toolRounds: [], showToolCalls: false,
+              createdAt: m.createdAt, segments: []
+            }
+            grouped.push(currentGroup)
+          }
+          if (m.content) currentGroup.content = m.content
+          if (m.thinkingContent) currentGroup.thinkingContent += m.thinkingContent
+          if (m.toolCalls && typeof m.toolCalls === 'string') {
+            try {
+              const rawCalls: any[] = JSON.parse(m.toolCalls)
+              const calls = rawCalls.map((c: any) => {
+                let args = c.function?.arguments
+                if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
+                return { ...c, arguments: args || {} }
+              })
+              currentGroup.toolRounds.push({ calls })
+            } catch {}
+          }
+        }
+      }
+      messages.value = grouped
     } catch (error) {
       console.error('获取消息失败:', error)
     }

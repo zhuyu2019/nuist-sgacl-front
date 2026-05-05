@@ -8,6 +8,7 @@
     }"
   >
     <RouterView></RouterView>
+    <NuistGlobalComponent />
     <NuistResizeOverlay />
   </ElConfigProvider>
 </template>
@@ -15,6 +16,7 @@
 <script setup lang="ts">
 import { useUserStore } from './store/modules/user'
 import { useWindowSettingsStore } from './store/modules/windowSettings'
+import NuistGlobalComponent from './components/core/layouts/nuist-global-component/index.vue'
 import NuistResizeOverlay from './components/core/layouts/nuist-resize-overlay/index.vue'
 import zh from 'element-plus/es/locale/lang/zh-cn'
 import en from 'element-plus/es/locale/lang/en'

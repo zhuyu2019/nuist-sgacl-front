@@ -8,6 +8,12 @@
       <span class="title">{{ headerTitle }}</span>
       <div class="header-right">
         <NuistIconButton
+          :icon="isPinned ? 'ri:pushpin-2-fill' : 'ri:pushpin-2-line'"
+          class="window-control-btn"
+          :class="{ 'is-pinned': isPinned }"
+          @click="togglePin"
+        />
+        <NuistIconButton
           icon="ri-subtract-line"
           class="window-control-btn"
           @click="handleMinimize"
@@ -137,6 +143,21 @@ const handleAiInsert = (text: string) => {
 const handleAiPanelResize = (delta: number) => {
   aiPanelWidth.value = Math.max(20, Math.min(50, aiPanelWidth.value + delta))
 }
+
+const isPinned = ref(false)
+
+const togglePin = () => {
+  window.api?.pinWindow()
+  isPinned.value = !isPinned.value
+}
+
+onMounted(() => {
+  window.api?.onPinChanged((pinned) => { isPinned.value = pinned })
+})
+
+onUnmounted(() => {
+  window.api?.removePinListeners()
+})
 
 const handleMinimize = () => window.api?.minimizeWindow()
 const handleClose = () => {
@@ -319,18 +340,15 @@ onUnmounted(() => {
 }
 
 .window-control-btn {
-  &:hover :deep(.nuist-svg-icon) {
-    color: var(--el-color-primary);
-  }
 }
 
 .close-btn {
   &:hover {
-    background-color: var(--el-color-danger) !important;
-
-    :deep(.nuist-svg-icon) {
-      color: #fff !important;
-    }
+    background: var(--el-color-danger);
+    color: #fff;
+    :deep(.nuist-svg-icon) { color: #fff; }
   }
 }
+
+.is-pinned { color: var(--el-color-primary) !important; }
 </style>

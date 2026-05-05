@@ -23,11 +23,12 @@
         @delete="handleDeleteMessage"
       >
         <template #empty>
-          <ChatWelcome @select="handleSend" />
+          <ChatWelcome @select="handleSelectSuggestion" />
         </template>
       </AiMessageList>
 
       <AiInput
+        ref="inputRef"
         :disabled="isGenerating"
         :show-stop="isGenerating"
         @send="handleSend"
@@ -74,13 +75,6 @@
             :radius="10"
             :active="deepThinking"
             @click="deepThinking = !deepThinking"
-          />
-          <AiActionButton
-            icon="ri:attachment-line"
-            :size="28"
-            :icon-size="14"
-            shape="rounded"
-            :radius="10"
           />
         </template>
       </AiInput>
@@ -150,6 +144,7 @@ const {
   deleteMessage
 } = useChat('global', undefined, props.initialConvId)
 
+const inputRef = ref()
 const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(useAiSettingsStore().getContextSettings('global').defaultThinking)
 watch(() => useAiSettingsStore().getContextSettings('global').defaultThinking, (val) => { deepThinking.value = val })
@@ -178,7 +173,15 @@ const handleQuickAction = (key: string) => {
     keywords: '请提取以下内容的关键词：\n\n'
   }
   const prompt = prompts[key] || ''
-  handleSend(prompt + (selectedText.value || ''))
+  if (selectedText.value) {
+    handleSend(prompt + selectedText.value)
+  } else {
+    inputRef.value?.setText(prompt)
+  }
+}
+
+const handleSelectSuggestion = (text: string) => {
+  inputRef.value?.setText(text)
 }
 
 const handleNewConversation = async () => {

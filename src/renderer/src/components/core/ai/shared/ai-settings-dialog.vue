@@ -93,7 +93,8 @@ const TOOL_LIST = [
   { name: 'fetch_webpage', label: '获取网页', icon: 'global', category: 'utility' },
   { name: 'search_arxiv', label: '搜索论文', icon: 'book-open', category: 'paper' },
   { name: 'extract_pdf_text', label: '提取PDF', icon: 'file-pdf', category: 'paper' },
-  { name: 'paper_operation', label: '论文管理操作', icon: 'book-open', category: 'paper' }
+  { name: 'paper_operation', label: '论文管理操作', icon: 'book-open', category: 'paper' },
+  { name: 'fetch_paper_meta', label: '获取论文信息', icon: 'book-open', category: 'paper' }
 ]
 
 const props = defineProps<{
