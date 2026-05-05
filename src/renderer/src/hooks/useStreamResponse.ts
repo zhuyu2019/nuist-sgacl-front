@@ -52,6 +52,9 @@ export function useStreamResponse() {
       contextId?: string
       enableThinking?: boolean
       tools?: string[]
+      temperature?: number | null
+      maxHistoryRounds?: number
+      customPrompt?: string
     },
     callbacks: StreamCallbacks
   ) => {

@@ -69,7 +69,8 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
     text: string,
     selectedText?: string,
     action?: string,
-    onChunk?: (chunk: string) => void
+    onChunk?: (chunk: string) => void,
+    enableThinking?: boolean
   ) => {
     let convId = currentConvId.value
     if (!convId) {
@@ -93,9 +94,8 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
       conversationId: convId,
       role: 'assistant',
       content: '',
-      toolCalls: [],
-      toolRounds: [],
-      showToolCalls: true,
+      thinkingContent: '',
+      segments: [],
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, aiMsg]
@@ -112,9 +112,28 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         action,
         contextType,
         contextId,
+        enableThinking: enableThinking ?? ctxSettings.defaultThinking,
         tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
       {
+        onThinking: (thinking) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          const last = segs.length > 0 ? segs[segs.length - 1] : null
+          if (last && last.type === 'thinking') {
+            last.thinkingContent = (last.thinkingContent || '') + thinking
+          } else {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'thinking',
+              thinkingContent: thinking,
+              showThinking: true
+            })
+          }
+          msg.segments = [...segs]
+        },
         onChunk: (chunk) => {
           streamingChunkCount.value++
           if (isWaiting.value) isWaiting.value = false
@@ -130,8 +149,11 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
             const msg = messages.value[idx]
             msg.serverId = data.messageId || msg.serverId
             msg.conversationId = data.conversationId || convId
-            msg.showThinking = false
-            msg.showToolCalls = false
+            if (msg.segments) {
+              msg.segments = msg.segments.map((s: any) => ({
+                ...s, showThinking: false, showToolCalls: false
+              }))
+            }
           }
           streamingId.value = ''
           loading.value = false
@@ -148,30 +170,29 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         },
         onToolCalls: (calls) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx !== -1) {
-            const msg = messages.value[idx]
-            const existing = msg.toolCalls || []
-            const existingIds = new Set(existing.map((c: any) => c.id))
-            const newCalls = calls.filter((c: any) => !existingIds.has(c.id))
-            if (newCalls.length) {
-              msg.toolCalls = [...existing, ...newCalls]
-              msg.toolRounds = [...(msg.toolRounds || []), { calls: newCalls }]
-              msg.showToolCalls = true
-            }
-          }
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          segs.push({
+            _id: Date.now() + Math.random(),
+            type: 'tool',
+            calls: calls.map((c: any) => ({ ...c })),
+            showToolCalls: true
+          })
+          msg.segments = [...segs]
         },
         onToolResult: (result) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx !== -1) {
-            const msg = messages.value[idx]
-            const target = (msg.toolCalls || []).find((c: any) => c.id === result.id)
-            if (target) { target.result = result.content }
-            const rounds = msg.toolRounds || []
-            for (let i = rounds.length - 1; i >= 0; i--) {
-              const t = rounds[i].calls.find((c: any) => c.id === result.id)
-              if (t) { t.result = result.content; break }
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          for (let i = segs.length - 1; i >= 0; i--) {
+            if (segs[i].type === 'tool') {
+              const call = segs[i].calls?.find((c: any) => c.id === result.id)
+              if (call) { call.result = result.content; break }
             }
           }
+          msg.segments = [...segs]
         }
       }
     )

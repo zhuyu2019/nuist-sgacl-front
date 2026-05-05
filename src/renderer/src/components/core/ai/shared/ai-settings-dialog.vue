@@ -1,26 +1,21 @@
 <template>
-  <ElDialog v-model="dialogVisible" title="AI 设置" width="420px" @close="handleClose">
-    <div class="settings-layout">
-      <div class="settings-avatar">
-        <div class="relative w-[72px] h-[72px]">
-          <ElAvatar :size="72" :src="avatarPreview" class="cursor-pointer rounded-full" @click="triggerUpload" />
-          <div
-            class="absolute bottom-0 right-0 w-6 h-6 bg-primary rounded-full flex items-center justify-center cursor-pointer"
-            @click="triggerUpload"
-          >
-            <NuistSvgIcon icon="ri:camera-line" class="text-white text-xs" />
+  <ElDrawer v-model="drawerVisible" title="AI 设置" size="420px" @close="handleClose">
+    <div class="settings-body">
+      <ElScrollbar class="settings-scroll">
+        <div class="settings-avatar">
+          <div class="relative w-[72px] h-[72px]">
+            <ElAvatar :size="72" :src="avatarPreview" class="cursor-pointer rounded-full" @click="triggerUpload" />
+            <div
+              class="absolute bottom-0 right-0 w-6 h-6 bg-primary rounded-full flex items-center justify-center cursor-pointer"
+              @click="triggerUpload"
+            >
+              <NuistSvgIcon icon="ri:camera-line" class="text-white text-xs" />
+            </div>
           </div>
+          <input ref="fileInputRef" type="file" accept="image/*" style="display:none" @change="handleFileChange" />
         </div>
-        <input
-          ref="fileInputRef"
-          type="file"
-          accept="image/*"
-          style="display:none"
-          @change="handleFileChange"
-        />
-      </div>
-      <div class="settings-fields">
-        <ElForm label-width="75px">
+
+        <ElForm label-width="90px">
           <ElFormItem label="AI 名称">
             <ElInput v-model="form.name" placeholder="AI 助手" />
           </ElFormItem>
@@ -31,19 +26,24 @@
               <ElOption value="title" label="按标题" />
             </ElSelect>
           </ElFormItem>
-          <ElFormItem label=" " class="tools-item">
+          <ElFormItem label="思考模式">
+            <ElSwitch v-model="defaultThinking" />
+          </ElFormItem>
+          <ElFormItem label="温度">
+            <ElSlider v-model="localTemperature" :min="0" :max="2" :step="0.1" />
+          </ElFormItem>
+          <ElFormItem label="历史轮数">
+            <div class="number-with-hint">
+              <ElInputNumber v-model="maxHistoryRounds" :min="0" :max="50" :step="1" />
+              <span class="form-hint">0=全部</span>
+            </div>
+          </ElFormItem>
+          <ElFormItem label="工具调用">
             <div class="tools-control">
-              <label class="tools-header">
-                <ElSwitch v-model="toolsEnabled" />
-                <span>工具调用</span>
-              </label>
+              <ElSwitch v-model="toolsEnabled" />
               <div v-if="toolsEnabled" class="tools-list">
                 <ElCheckboxGroup v-model="allowedTools">
-                  <ElCheckbox
-                    v-for="tool in TOOL_LIST"
-                    :key="tool.name"
-                    :label="tool.name"
-                  >
+                  <ElCheckbox v-for="tool in TOOL_LIST" :key="tool.name" :label="tool.name">
                     <NuistSvgIcon :icon="'ri:' + tool.icon + '-line'" :size="14" class="tool-icon" :class="tool.category" />
                     <span>{{ tool.label }}</span>
                   </ElCheckbox>
@@ -51,14 +51,18 @@
               </div>
             </div>
           </ElFormItem>
+          <ElFormItem label="自定义提示">
+            <ElInput v-model="customPrompt" type="textarea" :rows="3" placeholder="在系统提示后追加的自定义指令…" />
+          </ElFormItem>
         </ElForm>
+      </ElScrollbar>
+
+      <div class="drawer-footer">
+        <ElButton @click="drawerVisible = false">取消</ElButton>
+        <ElButton type="primary" :loading="uploading" @click="handleSave">保存</ElButton>
       </div>
     </div>
-    <template #footer>
-      <ElButton @click="dialogVisible = false">取消</ElButton>
-      <ElButton type="primary" :loading="uploading" @click="handleSave">保存</ElButton>
-    </template>
-  </ElDialog>
+  </ElDrawer>
 </template>
 
 <script setup lang="ts">
@@ -88,23 +92,23 @@ const store = useAiSettingsStore()
 const fileInputRef = ref<HTMLInputElement>()
 const uploading = ref(false)
 
-const dialogVisible = computed({
+const drawerVisible = computed({
   get: () => props.visible,
   set: (val) => emit('update:visible', val)
 })
 
-const form = reactive({
-  name: '',
-  avatar: ''
-})
-
+const form = reactive({ name: '', avatar: '' })
 const avatarPreview = computed(() => form.avatar || aiDefaultAvatar)
 
 const sortOrder = ref(store.sortOrder)
 const toolsEnabled = ref(false)
 const allowedTools = ref<string[]>([])
+const defaultThinking = ref(false)
+const localTemperature = ref(1)
+const maxHistoryRounds = ref(0)
+const customPrompt = ref('')
 
-watch(dialogVisible, (val) => {
+watch(drawerVisible, (val) => {
   if (val && props.contextType) {
     const settings = store.getContextSettings(props.contextType)
     form.name = settings.name
@@ -112,18 +116,19 @@ watch(dialogVisible, (val) => {
     sortOrder.value = store.sortOrder
     toolsEnabled.value = settings.toolsEnabled
     allowedTools.value = [...(settings.allowedTools || [])]
+    defaultThinking.value = settings.defaultThinking
+    localTemperature.value = settings.temperature ?? 1
+    maxHistoryRounds.value = settings.maxHistoryRounds
+    customPrompt.value = settings.customPrompt
   }
 })
 
-const triggerUpload = () => {
-  fileInputRef.value?.click()
-}
+const triggerUpload = () => fileInputRef.value?.click()
 
 const handleFileChange = async (e: Event) => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-
   uploading.value = true
   try {
     const res = await uploadImage(file, 'avatar')
@@ -143,80 +148,101 @@ const handleSave = () => {
       name: form.name,
       avatar: form.avatar,
       toolsEnabled: toolsEnabled.value,
-      allowedTools: toolsEnabled.value ? allowedTools.value : []
+      allowedTools: toolsEnabled.value ? allowedTools.value : [],
+      defaultThinking: defaultThinking.value,
+      temperature: localTemperature.value === 1 ? null : localTemperature.value,
+      maxHistoryRounds: maxHistoryRounds.value,
+      customPrompt: customPrompt.value
     })
   }
   store.setSortOrder(sortOrder.value)
-  dialogVisible.value = false
+  drawerVisible.value = false
 }
 
-const handleClose = () => {
-  dialogVisible.value = false
-}
+const handleClose = () => { drawerVisible.value = false }
 </script>
 
 <style scoped lang="scss">
-.settings-layout {
+.settings-body {
   display: flex;
-  gap: 24px;
-  align-items: flex-start;
+  flex-direction: column;
+  height: 100%;
 
-  .settings-avatar {
-    flex-shrink: 0;
-    padding-top: 4px;
-  }
-
-  .settings-fields {
+  .settings-scroll {
     flex: 1;
-    min-width: 0;
+    padding: 0 20px 0 4px;
 
-    :deep(.tools-item) {
-      .el-form-item__label { display: none; }
-      .el-form-item__content { margin-left: 0 !important; }
-    }
-
-    .tools-control {
+    :deep(.el-scrollbar__view) {
       display: flex;
       flex-direction: column;
-      gap: 0;
+      gap: 20px;
+      padding: 4px 0;
+    }
+  }
 
-      .tools-header {
+  .settings-avatar {
+    display: flex;
+    justify-content: center;
+  }
+
+  .number-with-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+      white-space: nowrap;
+    }
+  }
+
+  .tools-control {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+
+    .tools-list {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--el-fill-color-lighter);
+      border-radius: 8px;
+      border: 1px solid var(--el-border-color-lighter);
+
+      .el-checkbox-group {
         display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        color: var(--el-text-color-primary);
-        cursor: pointer;
-        user-select: none;
-        padding: 2px 0;
+        flex-direction: column;
+        gap: 2px;
       }
 
-      .tools-list {
-        margin-top: 10px;
-        padding: 10px 12px;
-        background: var(--el-fill-color-lighter);
-        border-radius: 8px;
-        border: 1px solid var(--el-border-color-lighter);
-
-        .el-checkbox-group {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
+      .el-checkbox {
+        margin-right: 0;
+        height: 28px;
+        :deep(.el-checkbox__label) {
+          display: inline-flex;
+          align-items: center;
+          color: var(--el-text-color-secondary);
         }
-
-        .el-checkbox { margin-right: 0; height: 28px; }
-
-        .tool-icon {
-          vertical-align: middle;
-          margin-right: 4px;
-
-          &.notebook { color: #409eff; }
-          &.utility { color: #909399; }
-          &.paper { color: #67c23a; }
-          &.other { color: #e6a23c; }
+        :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
+          color: var(--el-text-color-secondary);
         }
+      }
+
+      .tool-icon {
+        font-size: 16.8px;
+        margin-right: 4px;
+        color: var(--el-text-color-secondary);
       }
     }
+  }
+
+  .drawer-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 }
 </style>

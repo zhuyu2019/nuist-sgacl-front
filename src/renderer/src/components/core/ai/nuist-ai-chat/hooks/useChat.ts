@@ -36,11 +36,40 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
     messagesLoading.value = true
     try {
       const res = await fetchGetMessages(convId)
-      messages.value = (res.records || []).map((m: any) => ({
-        ...m,
-        thinkingContent: m.thinkingContent || '',
-        showThinking: false
-      }))
+      const grouped: any[] = []
+      let currentGroup: any = null
+      const records: any[] = (res as any).records || []
+      for (const m of records) {
+        if (m.role === 'user') {
+          currentGroup = null
+          grouped.push({ ...m, segments: [] })
+          continue
+        }
+        if (m.role === 'assistant') {
+          if (!currentGroup) {
+            currentGroup = {
+              id: m.id, role: 'assistant', content: '', thinkingContent: '',
+              showThinking: false, toolRounds: [], showToolCalls: false,
+              createdAt: m.createdAt, segments: []
+            }
+            grouped.push(currentGroup)
+          }
+          if (m.content) currentGroup.content = m.content
+          if (m.thinkingContent) currentGroup.thinkingContent += m.thinkingContent
+          if (m.toolCalls && typeof m.toolCalls === 'string') {
+            try {
+              const rawCalls: any[] = JSON.parse(m.toolCalls)
+              const calls = rawCalls.map((c: any) => {
+                let args = c.function?.arguments
+                if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
+                return { ...c, arguments: args || {} }
+              })
+              currentGroup.toolRounds.push({ calls })
+            } catch {}
+          }
+        }
+      }
+      messages.value = grouped
     } catch (error) {
       console.error('获取消息失败:', error)
     } finally {
@@ -106,11 +135,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
       conversationId: convId,
       role: 'assistant',
       content: '',
-      thinkingContent: '',
-      showThinking: false,
-      toolCalls: [],
-      toolRounds: [],
-      showToolCalls: true,
+      segments: [],
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, aiMsg]
@@ -123,7 +148,10 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         message: text,
         contextType,
         contextId,
-        enableThinking,
+        enableThinking: enableThinking ?? ctxSettings.defaultThinking,
+        temperature: ctxSettings.temperature,
+        maxHistoryRounds: ctxSettings.maxHistoryRounds,
+        customPrompt: ctxSettings.customPrompt,
         tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
       },
       {
@@ -140,8 +168,13 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
             const msg = messages.value[idx]
             msg.serverId = data.messageId || msg.serverId
             msg.conversationId = data.conversationId || convId
-            msg.showThinking = false
-            msg.showToolCalls = false
+            if (msg.segments) {
+              msg.segments = msg.segments.map((s: any) => ({
+                ...s,
+                showThinking: false,
+                showToolCalls: false
+              }))
+            }
           }
           streamingId.value = ''
         },
@@ -155,37 +188,47 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         },
         onThinking: enableThinking ? (thinking) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx !== -1) {
-            messages.value[idx].thinkingContent += thinking
-            messages.value[idx].showThinking = true
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          const last = segs.length > 0 ? segs[segs.length - 1] : null
+          if (last && last.type === 'thinking') {
+            last.thinkingContent = (last.thinkingContent || '') + thinking
+          } else {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'thinking',
+              thinkingContent: thinking,
+              showThinking: true
+            })
           }
+          msg.segments = [...segs]
         } : undefined,
         onToolCalls: (calls) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx !== -1) {
-            const msg = messages.value[idx]
-            const existing = msg.toolCalls || []
-            const existingIds = new Set(existing.map((c: any) => c.id))
-            const newCalls = calls.filter((c: any) => !existingIds.has(c.id))
-            if (newCalls.length) {
-              msg.toolCalls = [...existing, ...newCalls]
-              msg.toolRounds = [...(msg.toolRounds || []), { calls: newCalls }]
-              msg.showToolCalls = true
-            }
-          }
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          segs.push({
+            _id: Date.now() + Math.random(),
+            type: 'tool',
+            calls: calls.map((c: any) => ({ ...c })),
+            showToolCalls: true
+          })
+          msg.segments = [...segs]
         },
         onToolResult: (result) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx !== -1) {
-            const msg = messages.value[idx]
-            const target = (msg.toolCalls || []).find((c: any) => c.id === result.id)
-            if (target) { target.result = result.content }
-            const rounds = msg.toolRounds || []
-            for (let i = rounds.length - 1; i >= 0; i--) {
-              const t = rounds[i].calls.find((c: any) => c.id === result.id)
-              if (t) { t.result = result.content; break }
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          for (let i = segs.length - 1; i >= 0; i--) {
+            if (segs[i].type === 'tool') {
+              const call = segs[i].calls?.find((c: any) => c.id === result.id)
+              if (call) { call.result = result.content; break }
             }
           }
+          msg.segments = [...segs]
         }
       }
     )

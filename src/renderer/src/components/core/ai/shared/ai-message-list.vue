@@ -33,72 +33,130 @@
         :key="msg.id"
         :class="['message-item', msg.role]"
       >
-        <ElAvatar :size="compact ? 28 : 36" :src="msg.role === 'assistant' ? aiAvatarSrc : userAvatar" />
-        <div class="message-content">
-          <div class="message-header">
-            <slot name="header" :message="msg">
-              <span class="sender">{{ msg.role === 'assistant' ? contextSettings.name : '我' }}</span>
-              <span class="time">{{ formatTime(msg.createdAt) }}</span>
-            </slot>
-          </div>
-          <slot name="thinking" :message="msg">
-            <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
-              <div class="thinking-header" @click="msg.showThinking = !msg.showThinking">
-                <NuistSvgIcon icon="ri:atom-line" :size="16" />
-                <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
-                <NuistSvgIcon :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-              </div>
-              <div v-show="msg.showThinking" class="thinking-content">{{ msg.thinkingContent }}</div>
+        <!-- user / assistant -->
+          <ElAvatar :size="compact ? 28 : 36" :src="msg.role === 'assistant' ? aiAvatarSrc : userAvatar" />
+          <div class="message-content">
+            <div class="message-header">
+              <slot name="header" :message="msg">
+                <span class="sender">{{ msg.role === 'assistant' ? contextSettings.name : '我' }}</span>
+                <span class="time">{{ formatTime(msg.createdAt) }}</span>
+              </slot>
             </div>
-          </slot>
-          <div v-if="msg.toolRounds?.length" class="tool-calls-card">
-            <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
-              <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
-              <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
-              <span class="header-status">{{ allDone(msg.toolRounds) ? '全部完成' : '执行中…' }}</span>
-              <NuistSvgIcon :icon="msg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-            </div>
-            <ElScrollbar v-show="msg.showToolCalls" class="card-body" max-height="420px">
-              <template v-for="(round, ri) in msg.toolRounds" :key="ri">
-                <div v-if="ri > 0" class="round-sep">
-                  <span class="sep-label">第{{ ri + 1 }}轮</span>
-                </div>
-                <div v-else class="round-first">
-                  <span class="sep-label">第1轮</span>
-                </div>
-                <div
-                  v-for="tc in round.calls"
-                  :key="tc.id"
-                  :class="['tool-call-row', tc.category || 'other']"
-                  @click="toggleExpand(tc)"
-                >
-                  <div class="row-main">
-                    <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
-                    <span class="tc-label">{{ tc.label || tc.name }}</span>
-                    <span v-if="Object.keys(tc.arguments).length" class="tc-args">
-                      <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
-                        {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
-                      </span>
-                    </span>
-                    <span class="spacer" />
-                    <span v-if="tc.result !== undefined" class="status">
-                      <span class="status-badge is-done">
-                        <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
-                      </span>
-                    </span>
-                    <span v-else class="status running">
-                      <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
-                    </span>
-                    <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
+            <!-- segments (streaming assistant message) -->
+            <template v-if="msg.segments?.length">
+              <template v-for="seg in msg.segments" :key="seg._id">
+                <div v-if="seg.type === 'thinking'" class="thinking-block">
+                  <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
+                    <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                    <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                    <NuistSvgIcon :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
                   </div>
-                  <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
-                    {{ tc.result }}
+                  <div v-show="seg.showThinking" class="thinking-content">{{ seg.thinkingContent }}</div>
+                </div>
+                <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
+                  <div class="card-header" @click="seg.showToolCalls = !seg.showToolCalls">
+                    <NuistSvgIcon icon="ri:tools-line" :size="16" />
+                    <span>工具调用</span>
+                    <span class="header-status">{{ seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…' }}</span>
+                    <NuistSvgIcon :icon="seg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+                  </div>
+                  <ElScrollbar v-show="seg.showToolCalls" class="card-body" max-height="420px">
+                    <div
+                      v-for="tc in seg.calls"
+                      :key="tc.id"
+                      :class="['tool-call-row', tc.category || 'other']"
+                      @click="toggleExpand(tc)"
+                    >
+                      <div class="row-main">
+                        <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
+                        <span class="tc-label">{{ tc.label || tc.name }}</span>
+                        <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                          <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                            {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                          </span>
+                        </span>
+                        <span class="spacer" />
+                        <span v-if="tc.result !== undefined" class="status">
+                          <span class="status-badge is-done">
+                            <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                          </span>
+                        </span>
+                        <span v-else class="status running">
+                          <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
+                        </span>
+                        <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
+                      </div>
+                      <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
+                        {{ tc.result }}
+                      </ElScrollbar>
+                    </div>
                   </ElScrollbar>
                 </div>
               </template>
-            </ElScrollbar>
-          </div>
-          <div class="message-bubble">
+            </template>
+
+            <!-- legacy: thinking + toolRounds (historical messages) -->
+            <template v-else>
+              <slot name="thinking" :message="msg">
+                <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
+                  <div class="thinking-header" @click="msg.showThinking = !msg.showThinking">
+                    <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                    <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                    <NuistSvgIcon :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+                  </div>
+                  <div v-show="msg.showThinking" class="thinking-content">{{ msg.thinkingContent }}</div>
+                </div>
+              </slot>
+              <div v-if="msg.toolRounds?.length" class="tool-calls-card">
+                <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
+                  <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
+                  <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
+                  <span class="header-status">{{ allDone(msg.toolRounds) ? '全部完成' : '执行中…' }}</span>
+                  <NuistSvgIcon :icon="msg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+                </div>
+                <ElScrollbar v-show="msg.showToolCalls" class="card-body" max-height="420px">
+                  <template v-for="(round, ri) in msg.toolRounds" :key="ri">
+                    <div v-if="ri > 0" class="round-sep">
+                      <span class="sep-label">第{{ ri + 1 }}轮</span>
+                    </div>
+                    <div v-else class="round-first">
+                      <span class="sep-label">第1轮</span>
+                    </div>
+                    <div
+                      v-for="tc in round.calls"
+                      :key="tc.id"
+                      :class="['tool-call-row', tc.category || 'other']"
+                      @click="toggleExpand(tc)"
+                    >
+                      <div class="row-main">
+                        <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
+                        <span class="tc-label">{{ tc.label || tc.name }}</span>
+                        <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                          <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                            {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                          </span>
+                        </span>
+                        <span class="spacer" />
+                        <span v-if="tc.result !== undefined" class="status">
+                          <span class="status-badge is-done">
+                            <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                          </span>
+                        </span>
+                        <span v-else class="status running">
+                          <ElIcon class="loading-icon" :size="14"><Loading /></ElIcon>
+                        </span>
+                        <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
+                      </div>
+                      <ElScrollbar v-if="tc._expanded && tc.result" class="row-result" max-height="120px">
+                        {{ tc.result }}
+                      </ElScrollbar>
+                    </div>
+                  </template>
+                </ElScrollbar>
+              </div>
+            </template>
+            <!-- 隐藏 tool-call-only 中间轮的空 bubble -->
+            <div v-if="msg.content || msg.role !== 'assistant' || !msg.toolCalls?.length" class="message-bubble">
             <div v-if="msg.role === 'assistant'" class="message-markdown">
               <template v-if="msg.id === streamingId && !msg.content">
                 <div class="message-text loading-text">
@@ -181,6 +239,17 @@ interface ToolCallItem {
 
 interface ToolRound {
   calls: ToolCallItem[]
+  thinkingContent?: string
+  showThinking?: boolean
+}
+
+interface Segment {
+  _id: number
+  type: 'thinking' | 'tool'
+  thinkingContent?: string
+  showThinking?: boolean
+  calls?: ToolCallItem[]
+  showToolCalls?: boolean
 }
 
 interface MessageItem {
@@ -188,6 +257,7 @@ interface MessageItem {
   role: 'user' | 'assistant'
   content?: string
   createdAt?: string
+  segments?: Segment[]
   thinkingContent?: string
   showThinking?: boolean
   toolCalls?: ToolCallItem[]
@@ -320,6 +390,12 @@ watch(
 
 watch(
   () => props.messages.map(m => m.thinkingContent),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.messages.map(m => m.segments?.map(s => s.thinkingContent)),
   () => scrollToBottom(true),
   { flush: 'post' }
 )

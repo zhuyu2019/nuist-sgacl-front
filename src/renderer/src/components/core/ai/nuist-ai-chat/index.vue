@@ -92,7 +92,7 @@
       @confirm="handleConfirmRename"
     />
 
-    <AiSettingsDialog v-model:visible="showSettingsDialog" context-type="ai-chat" />
+    <AiSettingsDialog v-model:visible="showSettingsDialog" context-type="global" />
   </div>
 </template>
 
@@ -108,6 +108,7 @@ import RenameDialog from './modules/rename-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import QuickActions from '@/components/core/ai/nuist-ai-assistant/modules/quick-actions.vue'
 import { useChat } from './hooks/useChat'
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import './styles/index.scss'
 
 setCustomComponents('chat', {
@@ -150,7 +151,7 @@ const {
 } = useChat('global', undefined, props.initialConvId)
 
 const attachments = ref<AttachmentFile[]>([])
-const deepThinking = ref(false)
+const deepThinking = ref(useAiSettingsStore().getContextSettings('global').defaultThinking)
 const renameDialogVisible = ref(false)
 const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)

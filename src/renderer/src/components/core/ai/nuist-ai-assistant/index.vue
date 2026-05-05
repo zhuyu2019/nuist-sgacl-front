@@ -98,6 +98,19 @@
           @action="handleQuickAction"
         />
       </template>
+      <template #append>
+        <AiActionButton
+          icon="ri:brain-line"
+          :text="deepThinking ? '深度思考中' : '深度思考'"
+          type="primary"
+          :size="28"
+          :icon-size="14"
+          shape="rounded"
+          :radius="10"
+          :active="deepThinking"
+          @click="deepThinking = !deepThinking"
+        />
+      </template>
     </AiInput>
     <AiSettingsDialog v-model:visible="showSettingsDialog" :context-type="props.contextType" />
   </div>
@@ -112,6 +125,7 @@ import AiInput from '@/components/core/ai/shared/ai-input.vue'
 import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import { useAssistant } from './hooks/useAssistant'
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import mittBus from '@/utils/sys/mittBus'
 import './styles/index.scss'
 
@@ -148,6 +162,7 @@ const ghostRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 const isHovering = ref(false)
 const showSettingsDialog = ref(false)
+const deepThinking = ref(useAiSettingsStore().getContextSettings(props.contextType).defaultThinking)
 let rafId: number | null = null
 
 const conversationTitle = computed(() => {
@@ -250,7 +265,7 @@ const handleQuickAction = (key: string) => {
 }
 
 const handleSend = async (text: string) => {
-  await sendMessage(text, props.selectedText)
+  await sendMessage(text, props.selectedText, undefined, undefined, deepThinking.value)
 }
 
 const handleRegenerate = async (msg: any) => {

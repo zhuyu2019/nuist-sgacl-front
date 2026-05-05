@@ -6,6 +6,10 @@ export interface AiContextSettings {
   name: string
   toolsEnabled: boolean
   allowedTools: string[]
+  defaultThinking: boolean
+  temperature: number | null
+  maxHistoryRounds: number
+  customPrompt: string
 }
 
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
@@ -14,7 +18,11 @@ const defaultSettings = (): AiContextSettings => ({
   avatar: '',
   name: 'AI 助手',
   toolsEnabled: false,
-  allowedTools: []
+  allowedTools: [],
+  defaultThinking: false,
+  temperature: null,
+  maxHistoryRounds: 0,
+  customPrompt: ''
 })
 
 export const useAiSettingsStore = defineStore(
@@ -41,6 +49,10 @@ export const useAiSettingsStore = defineStore(
       if (settings.name !== undefined) current.name = settings.name
       if (settings.toolsEnabled !== undefined) current.toolsEnabled = settings.toolsEnabled
       if (settings.allowedTools !== undefined) current.allowedTools = settings.allowedTools
+      if (settings.defaultThinking !== undefined) current.defaultThinking = settings.defaultThinking
+      if (settings.temperature !== undefined) current.temperature = settings.temperature
+      if (settings.maxHistoryRounds !== undefined) current.maxHistoryRounds = settings.maxHistoryRounds
+      if (settings.customPrompt !== undefined) current.customPrompt = settings.customPrompt
     }
 
     function setSortOrder(order: SortOrder) {
