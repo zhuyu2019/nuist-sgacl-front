@@ -724,4 +724,36 @@ declare namespace Api {
       size: number
     }
   }
+
+  namespace Knowledge {
+    interface KnowledgeItem {
+      id: number
+      name: string
+      description: string
+      status: number
+      chunkCount: number
+      createdAt: string
+      updatedAt: string
+    }
+
+    interface DocumentItem {
+      id: number
+      knowledgeId: number
+      sourceType: string
+      sourceId: number | null
+      title: string
+      chunkCount: number
+      fileUrl: string
+      fileName: string
+      status: number
+      createdAt: string
+    }
+
+    interface AvailableItem {
+      id: number
+      title: string
+      type: string
+      authors?: string
+    }
+  }
 }

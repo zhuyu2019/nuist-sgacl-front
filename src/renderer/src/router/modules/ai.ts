@@ -20,6 +20,17 @@ export const aiRoutes: AppRouteRecord = {
         keepAlive: true,
         roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
       }
+    },
+    {
+      path: 'knowledge',
+      name: 'AiKnowledge',
+      component: '/ai/knowledge',
+      meta: {
+        title: 'menus.ai.knowledge',
+        icon: 'ri:database-2-line',
+        keepAlive: true,
+        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+      }
     }
   ]
 }

@@ -12,6 +12,9 @@ export interface AiContextSettings {
   temperature: number | null
   maxHistoryRounds: number
   customPrompt: string
+  ragEnabled: boolean
+  ragKnowledgeId: number | undefined
+  ragTopK: number
 }
 
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
@@ -26,7 +29,10 @@ const defaultSettings = (): AiContextSettings => ({
   defaultThinking: false,
   temperature: null,
   maxHistoryRounds: 0,
-  customPrompt: ''
+  customPrompt: '',
+  ragEnabled: false,
+  ragKnowledgeId: undefined,
+  ragTopK: 5,
 })
 
 export const useAiSettingsStore = defineStore(
@@ -59,6 +65,9 @@ export const useAiSettingsStore = defineStore(
       if (settings.temperature !== undefined) current.temperature = settings.temperature
       if (settings.maxHistoryRounds !== undefined) current.maxHistoryRounds = settings.maxHistoryRounds
       if (settings.customPrompt !== undefined) current.customPrompt = settings.customPrompt
+      if (settings.ragEnabled !== undefined) current.ragEnabled = settings.ragEnabled
+      if (settings.ragKnowledgeId !== undefined) current.ragKnowledgeId = settings.ragKnowledgeId
+      if (settings.ragTopK !== undefined) current.ragTopK = settings.ragTopK
     }
 
     function setSortOrder(order: SortOrder) {

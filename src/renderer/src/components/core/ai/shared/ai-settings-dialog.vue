@@ -71,43 +71,26 @@
             </div>
           </div>
 
-          <ElFormItem label="工具调用">
-            <ElSwitch v-model="toolsEnabled" />
+          <ElFormItem label="知识库 RAG">
+            <ElSwitch v-model="ragEnabled" />
           </ElFormItem>
-          <div v-if="toolsEnabled" class="tools-list">
-            <div class="tool-group">
-              <div class="tool-group-label">主 Agent 工具列表</div>
-              <div class="agent-tools-area">
-                <ElCheckboxGroup v-model="allowedTools">
-                  <ElCheckbox v-for="tool in mainTools" :key="tool.name" :value="tool.name">
-                    <NuistSvgIcon :icon="'ri:' + tool.icon + '-line'" :size="14" class="tool-icon" :class="tool.category" />
-                    <span>{{ tool.label }}</span>
-                  </ElCheckbox>
-                </ElCheckboxGroup>
-              </div>
-            </div>
-            <div v-if="agentEnabled && enabledAgents.length" class="tool-group">
-              <div class="tool-group-label">子 Agent 工具</div>
-              <ElSelect v-model="selectedAgentView" style="width:100%; margin-bottom:8px" teleported>
+          <div v-if="ragEnabled" class="tools-list">
+            <div class="tool-group" style="margin-bottom:8px">
+              <div class="tool-group-label">关联知识库</div>
+              <ElSelect v-model="ragKnowledgeId" placeholder="选择知识库" style="width:100%" teleported>
                 <ElOption
-                  v-for="agent in enabledAgentList"
-                  :key="agent.name"
-                  :value="agent.name"
-                  :label="agent.label"
+                  v-for="kb in kbList"
+                  :key="kb.id"
+                  :value="kb.id"
+                  :label="kb.name"
                 />
               </ElSelect>
-              <div class="agent-tools-area">
-                <ElCheckboxGroup v-model="agentToolsMap[selectedAgentView]">
-                  <ElCheckbox v-for="tool in currentAgentSubTools" :key="tool.name" :value="tool.name">
-                    <NuistSvgIcon :icon="'ri:' + tool.icon + '-line'" :size="14" class="tool-icon" :class="tool.category" />
-                    <span>{{ tool.label }}</span>
-                  </ElCheckbox>
-                </ElCheckboxGroup>
-              </div>
+            </div>
+            <div class="tool-group" style="margin-bottom:0">
+              <div class="tool-group-label">检索条数 (Top-K)</div>
+              <ElInputNumber v-model="ragTopK" :min="1" :max="20" :step="1" style="width:100%" />
             </div>
           </div>
-
-
 
           <ElFormItem label="网络代理">
             <ElSwitch v-model="proxyEnabled" />
@@ -144,6 +127,7 @@
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import { uploadImage } from '@/api/upload'
 import { fetchGetToolList, fetchGetAvailableKeys } from '@/api/ai-chat'
+import { fetchKnowledgeList } from '@/api/knowledge'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import aiDefaultAvatar from '@/assets/images/avatar/avatar10.webp'
 
@@ -180,6 +164,11 @@ const maxHistoryRounds = ref(0)
 const proxyEnabled = ref(false)
 const proxyUrl = ref('http://127.0.0.1:7890')
 const proxyTools = ref<string[]>([])
+
+const ragEnabled = ref(false)
+const ragKnowledgeId = ref<number | undefined>(undefined)
+const ragTopK = ref(5)
+const kbList = ref<Api.Knowledge.KnowledgeItem[]>([])
 
 const toolList = ref<Api.AiManage.ToolItem[]>([])
 const availableKeys = ref<Api.AiManage.AvailableKeyItem[]>([])
@@ -257,6 +246,11 @@ watch(drawerVisible, (val) => {
     }).catch(() => {
       availableKeys.value = []
     })
+    fetchKnowledgeList().then((res) => {
+      kbList.value = res.records || []
+    }).catch(() => {
+      kbList.value = []
+    })
   }
   if (val && props.contextType) {
     const settings = store.getContextSettings(props.contextType)
@@ -273,6 +267,9 @@ watch(drawerVisible, (val) => {
     proxyUrl.value = store.proxyUrl
     proxyTools.value = [...(store.proxyTools || [])]
     enabledAgents.value = [...(settings.enabledAgents || [])]
+    ragEnabled.value = settings.ragEnabled ?? false
+    ragKnowledgeId.value = settings.ragKnowledgeId
+    ragTopK.value = settings.ragTopK ?? 5
     const savedAgentTools = settings.agentTools || {}
     for (const key of Object.keys(savedAgentTools)) {
       agentToolsMap[key] = [...savedAgentTools[key]]
@@ -321,7 +318,10 @@ const handleSave = () => {
       agentTools: toolsEnabled.value && agentEnabled.value ? finalAgentTools : {},
       defaultThinking: defaultThinking.value,
       temperature: localTemperature.value === 1 ? null : localTemperature.value,
-      maxHistoryRounds: maxHistoryRounds.value
+      maxHistoryRounds: maxHistoryRounds.value,
+      ragEnabled: ragEnabled.value,
+      ragKnowledgeId: ragKnowledgeId.value,
+      ragTopK: ragTopK.value,
     })
   }
   store.setSortOrder(sortOrder.value)

@@ -323,7 +323,8 @@
     },
     "ai": {
       "title": "AI Management",
-      "apiKey": "API Key Management"
+      "apiKey": "API Key Management",
+      "knowledge": "Knowledge Base"
     }
   },
   "table": {

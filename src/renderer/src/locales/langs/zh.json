@@ -322,7 +322,8 @@
     },
     "ai": {
       "title": "AI 管理",
-      "apiKey": "API Key 管理"
+      "apiKey": "API Key 管理",
+      "knowledge": "知识库管理"
     }
   },
   "table": {

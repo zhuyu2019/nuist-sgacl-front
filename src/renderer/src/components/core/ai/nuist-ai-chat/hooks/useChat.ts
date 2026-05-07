@@ -224,7 +224,10 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         agentKeys: aiSettings.agentKeys,
         tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : [],
         enabledAgents: ctxSettings.toolsEnabled ? ctxSettings.enabledAgents : [],
-        agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {}
+        agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {},
+        ragEnabled: ctxSettings.ragEnabled,
+        ragKnowledgeId: ctxSettings.ragKnowledgeId,
+        ragTopK: ctxSettings.ragTopK
       },
       {
         onChunk: (chunk) => {

@@ -88,6 +88,9 @@ export function useStreamResponse() {
       agentKeys?: Record<string, string>
       enabledAgents?: string[]
       agentTools?: Record<string, string[]>
+      ragEnabled?: boolean
+      ragKnowledgeId?: number
+      ragTopK?: number
     },
     callbacks: StreamCallbacks
   ) => {
