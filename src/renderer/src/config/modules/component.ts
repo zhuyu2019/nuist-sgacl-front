@@ -92,7 +92,10 @@ export interface GlobalComponentConfig {
  * @returns 已启用的组件配置列表
  */
 export const getEnabledGlobalComponents = () => {
-  return globalComponentsConfig.filter((config) => config.enabled !== false)
+  const result = globalComponentsConfig.filter((config) => config.enabled !== false)
+  const searchCount = result.filter(c => c.key === 'global-search').length
+  if (searchCount > 1) console.warn('[GS] getEnabledGlobalComponents has', searchCount, 'global-search entries!')
+  return result
 }
 
 /**

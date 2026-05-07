@@ -61,6 +61,11 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
             grouped.push(currentGroup)
           }
           if (m.content) currentGroup.content = m.content
+          if (m.tokens) currentGroup.total_tokens = m.tokens
+          if (m.promptTokens) currentGroup.prompt_tokens = m.promptTokens
+          if (m.completionTokens) currentGroup.completion_tokens = m.completionTokens
+          if (m.reasoningTokens) currentGroup.reasoning_tokens = m.reasoningTokens
+          if (m.durationMs) currentGroup.duration_ms = m.durationMs
           if (m.thinkingContent) currentGroup.thinkingContent += m.thinkingContent
           if (m.toolCalls && typeof m.toolCalls === 'string') {
             try {

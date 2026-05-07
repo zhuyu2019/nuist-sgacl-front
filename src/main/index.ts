@@ -266,6 +266,14 @@ function registerWindowIpc(): void {
     windowManager.create('login')
   })
 
+  ipcMain.on('navigate-main', (_event, path: string) => {
+    const mainWin = windowManager.getSingle('main')
+    if (mainWin) {
+      mainWin.webContents.send('main-navigate', path)
+      mainWin.focus()
+    }
+  })
+
   ipcMain.on('window-minimize', () => {
     const win = BrowserWindow.getFocusedWindow()
     win?.minimize()
@@ -280,13 +288,9 @@ function registerWindowIpc(): void {
     }
   })
 
-  ipcMain.on('window-close', () => {
-    const win = BrowserWindow.getFocusedWindow()
-    if (!win) return
-    const winType = windowManager.getType(win)
-    if (winType === 'main') {
-      win.hide()
-    } else {
+  ipcMain.on('window-close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (win) {
       win.close()
     }
   })

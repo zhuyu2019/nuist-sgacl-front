@@ -24,6 +24,9 @@ interface Api {
   maximizeWindow: () => void
   closeWindow: () => void
   pinWindow: () => Promise<boolean | null>
+  navigateMain: (path: string) => void
+  onNavigateMain: (callback: (path: string) => void) => void
+  removeNavigateMainListeners: () => void
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
   updateMaxInstances: (type: string, count: number) => void

@@ -14,7 +14,8 @@
     <NuistLineChart v-if="chartData.length > 0" height="calc(100% - 60px)"
       :data="chartData" :xAxisData="xAxisLabels"
       :showLegend="true" :showAxisLabel="true"
-      :showAxisLine="false" :showSplitLine="true" />
+      :showAxisLine="false" :showSplitLine="true"
+      :colors="['#409EFF', '#67C23A', '#B37FEB']" />
     <ElEmpty v-else description="暂无数据" :image-size="100" />
   </div>
 </template>

@@ -61,7 +61,7 @@ export const useUserStore = defineStore(
     // 用户信息
     const info = ref<Partial<Api.Auth.UserInfo>>({})
     // 搜索历史记录
-    const searchHistory = ref<AppRouteRecord[]>([])
+    const searchHistory = ref<any[]>([])
     // 访问令牌
     const accessToken = ref('')
     // 刷新令牌
@@ -103,7 +103,7 @@ export const useUserStore = defineStore(
      * 设置搜索历史
      * @param list 搜索历史列表
      */
-    const setSearchHistory = (list: AppRouteRecord[]) => {
+    const setSearchHistory = (list: any[]) => {
       searchHistory.value = list
     }
 

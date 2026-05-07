@@ -650,6 +650,7 @@ declare namespace Api {
     interface AvailableKeyItem {
       id: string
       providerName: string
+      displayName?: string
       model: string
       isDefault: number
     }

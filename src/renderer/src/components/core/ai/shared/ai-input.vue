@@ -31,7 +31,7 @@
             <ElDropdown trigger="click" placement="top-start" @command="(id: string) => selectedKeyId = id">
               <AiActionButton
                 :icon="currentKey?.providerName === 'OpenAI' ? 'ri:openai-line' : 'ri:key-2-line'"
-                :text="currentKey?.model || '选择Key'"
+                :text="currentKey?.displayName || currentKey?.model || '选择Key'"
                 :bordered="true"
                 :size="26"
                 :icon-size="13"
@@ -47,8 +47,7 @@
                     :class="{ 'is-active': key.id === selectedKeyId }"
                   >
                     <div class="key-option">
-                      <span class="key-name">{{ key.providerName || '未命名' }}</span>
-                      <span class="key-model">{{ key.model }}</span>
+                      <span class="key-name">{{ key.displayName || key.providerName || '未命名' }}</span>
                     </div>
                   </ElDropdownItem>
                   <ElDropdownItem v-if="keys.length === 0" disabled>

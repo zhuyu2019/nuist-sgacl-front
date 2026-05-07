@@ -65,7 +65,7 @@
                   v-for="key in availableKeys"
                   :key="key.id"
                   :value="key.id"
-                  :label="key.providerName + ' - ' + key.model"
+                  :label="key.displayName || key.providerName"
                 />
               </ElSelect>
             </div>

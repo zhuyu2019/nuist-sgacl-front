@@ -8,6 +8,13 @@ const api = {
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
   closeWindow: () => ipcRenderer.send('window-close'),
   pinWindow: () => ipcRenderer.invoke('window-pin'),
+  navigateMain: (path: string) => ipcRenderer.send('navigate-main', path),
+  onNavigateMain: (callback: (path: string) => void) => {
+    ipcRenderer.on('main-navigate', (_event, path) => callback(path))
+  },
+  removeNavigateMainListeners: () => {
+    ipcRenderer.removeAllListeners('main-navigate')
+  },
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) =>
     ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId, convId),
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) =>

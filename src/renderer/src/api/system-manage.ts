@@ -134,7 +134,7 @@ export function fetchGetMenuTree() {
 // 获取前端路由菜单（用于侧边栏）
 export function fetchGetMenuList() {
   return request.get<AppRouteRecord[]>({
-    url: '/api/v3/system/menus'
+    url: '/api/menu/list'
   })
 }
 

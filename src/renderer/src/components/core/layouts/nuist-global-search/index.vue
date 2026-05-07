@@ -1,12 +1,13 @@
 <template>
   <div class="layout-search">
     <ElDialog
+      v-if="showSearchDialog"
       v-model="showSearchDialog"
       width="620"
       :show-close="false"
       :lock-scroll="false"
       modal-class="search-modal"
-      @close="closeSearchDialog"
+      @close="resetSearch"
     >
       <ElInput
         v-model.trim="searchVal"
@@ -22,9 +23,9 @@
           </div>
         </template>
       </ElInput>
-      <ElScrollbar class="mt-5" max-height="420px" always>
+      <ElScrollbar ref="scrollbarRef" class="mt-5" max-height="420px" always>
         <div v-if="searchVal && results.pages.length" class="result-group">
-          <p class="group-title">📄 页面</p>
+          <p class="group-title">页面</p>
           <div v-for="(item, index) in results.pages" :key="'p-' + index"
             class="result-item"
             :class="{ highlighted: highlightedGroup === 'pages' && highlightedIndex === index }"
@@ -34,7 +35,7 @@
         </div>
 
         <div v-if="searchVal && results.papers.length" class="result-group">
-          <p class="group-title">📝 论文</p>
+          <p class="group-title">论文</p>
           <div v-for="(item, index) in results.papers" :key="'pp-' + index"
             class="result-item"
             :class="{ highlighted: highlightedGroup === 'papers' && highlightedIndex === index }"
@@ -47,7 +48,7 @@
         </div>
 
         <div v-if="searchVal && results.notebooks.length" class="result-group">
-          <p class="group-title">📓 笔记库</p>
+          <p class="group-title">笔记库</p>
           <div v-for="(item, index) in results.notebooks" :key="'nb-' + index"
             class="result-item"
             :class="{ highlighted: highlightedGroup === 'notebooks' && highlightedIndex === index }"
@@ -61,7 +62,7 @@
         </div>
 
         <div v-if="searchVal && results.conversations.length" class="result-group">
-          <p class="group-title">💬 AI 会话</p>
+          <p class="group-title">AI 会话</p>
           <div v-for="(item, index) in results.conversations" :key="'cv-' + index"
             class="result-item"
             :class="{ highlighted: highlightedGroup === 'conversations' && highlightedIndex === index }"
@@ -75,15 +76,28 @@
         </div>
 
         <div v-if="!searchVal && historyResult.length > 0">
-          <p class="text-xs text-g-500 mb-2">{{ $t('search.historyTitle') }}</p>
-          <div v-for="(item, index) in historyResult" :key="'h-' + index"
-            class="result-item"
-            :class="{ highlighted: !searchVal && historyHIndex === index }"
-            @click="searchGoPage(item)"
-            @mouseenter="!isKeyboardNavigating && (historyHIndex = index)"
-          >
-            <span class="truncate">{{ formatMenuTitle(item.meta.title) }}</span>
-            <NuistSvgIcon icon="ri:close-line" class="text-g-400 shrink-0 ml-auto" @click.stop="deleteHistory(index)" />
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-xs text-g-500">{{ $t('search.historyTitle') }}</p>
+            <span class="text-xs text-g-400 cursor-pointer hover:text-red-400 transition-colors" @click="clearHistory">清除全部</span>
+          </div>
+          <div class="w-full">
+            <div v-for="(item, index) in historyResult" :key="'h-' + index"
+              class="history-item"
+              :class="{ highlighted: historyHIndex === index }"
+              @click="goHistoryItem(item)"
+              @mouseenter="!isKeyboardNavigating && (historyHIndex = index)"
+            >
+              <NuistSvgIcon v-if="item._type === 'page' && item.meta?.icon" :icon="item.meta.icon" :size="16" class="shrink-0" />
+              <NuistSvgIcon v-else-if="item._type === 'paper'" icon="ri:file-pdf-2-line" :size="16" class="shrink-0 text-red-400" />
+              <NuistSvgIcon v-else-if="item._type === 'notebook'" icon="ri:book-open-line" :size="16" class="shrink-0 text-blue-400" />
+              <NuistSvgIcon v-else-if="item._type === 'conversation'" :icon="contextIcon(item.contextType)" :size="16" class="shrink-0" />
+              <span class="truncate max-w-[80%] ml-1">{{ item._type === 'page' ? formatMenuTitle(item.meta?.title) : item.title }}</span>
+              <span class="text-xs shrink-0 ml-auto mr-3" :class="historyHIndex === index ? 'text-white/60' : 'text-g-400'">{{ typeLabel(item._type) }}</span>
+              <div class="history-del-btn"
+                @click.stop="deleteHistory(index)">
+                <NuistSvgIcon icon="ri:close-large-fill" class="text-xs" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -127,6 +141,7 @@ import { fetchGetConversations } from '@/api/ai-chat'
 
 defineOptions({ name: 'NuistGlobalSearch' })
 
+let _nextId = 0
 const router = useRouter()
 
 const userStore = useUserStore()
@@ -135,9 +150,16 @@ const { menuList } = storeToRefs(useMenuStore())
 const showSearchDialog = ref(false)
 const searchVal = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const scrollbarRef = ref<any>(null)
 const isKeyboardNavigating = ref(false)
 const historyMaxLength = 10
 const { searchHistory: historyResult } = storeToRefs(userStore)
+const instanceId = ref(++_nextId)
+
+const isChildWindow = computed(() => {
+  const path = router.currentRoute.value.path
+  return ['/note-editor', '/pdf-reader', '/ai-assistant', '/download'].some(p => path.startsWith(p))
+})
 
 interface SearchResults {
   pages: AppRouteRecord[]
@@ -167,12 +189,15 @@ const flatList = computed(() => {
 })
 
 onMounted(() => {
+  console.log('[GS] mounted instanceId:', instanceId.value)
   mittBus.on('openSearchDialog', openSearchDialog)
   document.addEventListener('keydown', handleKeydown)
+  window.api?.onNavigateMain((path) => { router.push(path) })
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', handleKeydown)
+  window.api?.removeNavigateMainListeners()
 })
 
 const handleKeydown = (event: KeyboardEvent) => {
@@ -181,6 +206,12 @@ const handleKeydown = (event: KeyboardEvent) => {
 
   if (isCommandKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
+    if ((window as any).__gsOpen) {
+      console.log('[GS] Ctrl+K blocked by global flag, instanceId:', instanceId.value)
+      return
+    }
+    console.log('[GS] Ctrl+K open, instanceId:', instanceId.value)
+    ;(window as any).__gsOpen = true
     showSearchDialog.value = true
     focusInput()
   }
@@ -298,26 +329,62 @@ const contextLabel = (type?: string) => {
   return labels[type || ''] || 'AI 对话'
 }
 
+const typeLabel = (type?: string) => {
+  const labels: Record<string, string> = { 'page': '页面', 'paper': '论文', 'notebook': '笔记库', 'conversation': '对话' }
+  return labels[type || ''] || ''
+}
+
 const highlightPrevious = () => {
   isKeyboardNavigating.value = true
-  const flat = flatList.value
-  if (flat.length === 0) return
-  const currentIdx = flat.findIndex(f => f.group === highlightedGroup.value && f.index === highlightedIndex.value)
-  const prevIdx = (currentIdx - 1 + flat.length) % flat.length
-  highlightedGroup.value = flat[prevIdx].group
-  highlightedIndex.value = flat[prevIdx].index
+  if (searchVal.value) {
+    const flat = flatList.value
+    if (flat.length === 0) return
+    const currentIdx = flat.findIndex(f => f.group === highlightedGroup.value && f.index === highlightedIndex.value)
+    const prevIdx = (currentIdx - 1 + flat.length) % flat.length
+    highlightedGroup.value = flat[prevIdx].group
+    highlightedIndex.value = flat[prevIdx].index
+  } else {
+    if (historyResult.value.length === 0) return
+    historyHIndex.value = (historyHIndex.value - 1 + historyResult.value.length) % historyResult.value.length
+    scrollToHistoryItem()
+  }
   setTimeout(() => { isKeyboardNavigating.value = false }, 100)
 }
 
 const highlightNext = () => {
   isKeyboardNavigating.value = true
-  const flat = flatList.value
-  if (flat.length === 0) return
-  const currentIdx = flat.findIndex(f => f.group === highlightedGroup.value && f.index === highlightedIndex.value)
-  const nextIdx = (currentIdx + 1) % flat.length
-  highlightedGroup.value = flat[nextIdx].group
-  highlightedIndex.value = flat[nextIdx].index
+  if (searchVal.value) {
+    const flat = flatList.value
+    if (flat.length === 0) return
+    const currentIdx = flat.findIndex(f => f.group === highlightedGroup.value && f.index === highlightedIndex.value)
+    const nextIdx = (currentIdx + 1) % flat.length
+    highlightedGroup.value = flat[nextIdx].group
+    highlightedIndex.value = flat[nextIdx].index
+  } else {
+    if (historyResult.value.length === 0) return
+    historyHIndex.value = (historyHIndex.value + 1) % historyResult.value.length
+    scrollToHistoryItem()
+  }
   setTimeout(() => { isKeyboardNavigating.value = false }, 100)
+}
+
+const scrollToHistoryItem = () => {
+  nextTick(() => {
+    const wrap = scrollbarRef.value?.wrapRef as HTMLElement | undefined
+    if (!wrap) return
+    const items = wrap.querySelectorAll('.history-item')
+    if (!items[historyHIndex.value]) return
+    const el = items[historyHIndex.value] as HTMLElement
+    const itemTop = el.offsetTop
+    const itemBottom = itemTop + el.offsetHeight
+    const scrollTop = wrap.scrollTop
+    const containerHeight = wrap.clientHeight
+    if (itemTop < scrollTop) {
+      wrap.scrollTop = itemTop
+    } else if (itemBottom > scrollTop + containerHeight) {
+      wrap.scrollTop = itemBottom - containerHeight
+    }
+  })
 }
 
 const selectHighlighted = () => {
@@ -329,7 +396,7 @@ const selectHighlighted = () => {
     else if (item.group === 'notebooks') goNotebook(item.item)
     else if (item.group === 'conversations') goConversation(item.item)
   } else if (historyResult.value.length) {
-    searchGoPage(historyResult.value[historyHIndex.value])
+    goHistoryItem(historyResult.value[historyHIndex.value])
   }
 }
 
@@ -340,73 +407,123 @@ const getHighlightedItem = () => {
 }
 
 const goPage = (item: AppRouteRecord) => {
-  showSearchDialog.value = false
-  addHistory(item)
-  if (item.path) router.push(item.path)
   resetSearch()
+  showSearchDialog.value = false
+  addHistory({ _type: 'page', ...item })
+  if (isChildWindow.value) {
+    window.api?.navigateMain(item.path)
+  } else {
+    if (item.path) router.push(item.path)
+  }
 }
 
 const goPaper = (item: any) => {
-  showSearchDialog.value = false
   resetSearch()
-  if (!item.pdfUrl) {
-    ElMessage.warning('该论文暂无 PDF 文件')
-    return
-  }
-  window.api?.openPdfReader(item.pdfUrl, item.title || item.pdfName, String(item.id))
+  showSearchDialog.value = false
+  addHistory({ _type: 'paper', title: item.title, id: item.id, pdfUrl: item.pdfUrl })
+  setTimeout(() => {
+    if (!item.pdfUrl) {
+      ElMessage.warning('该论文暂无 PDF 文件')
+      return
+    }
+    window.api?.openPdfReader(item.pdfUrl, item.title || item.pdfName, String(item.id))
+  }, 300)
 }
 
 const goNotebook = (item: { notebook: any; matchedNoteId?: string }) => {
-  showSearchDialog.value = false
   resetSearch()
-  const notebookId = item.notebook.id
-  const noteId = item.matchedNoteId
-  if (noteId) {
-    window.api?.openNoteEditor(notebookId, noteId)
-  } else {
-    window.api?.openNoteEditor(notebookId)
-  }
+  showSearchDialog.value = false
+  addHistory({ _type: 'notebook', title: item.notebook.name, id: item.notebook.id, noteId: item.matchedNoteId })
+  setTimeout(() => {
+    const notebookId = item.notebook.id
+    const noteId = item.matchedNoteId
+    if (noteId) {
+      window.api?.openNoteEditor(notebookId, noteId)
+    } else {
+      window.api?.openNoteEditor(notebookId)
+    }
+  }, 300)
 }
 
 const goConversation = (item: any) => {
-  showSearchDialog.value = false
   resetSearch()
-  if (item.contextType === 'pdf') {
+  showSearchDialog.value = false
+  addHistory({ _type: 'conversation', title: item.title || '新对话', id: item.id, contextType: item.contextType, pdfUrl: item.pdfUrl, paperTitle: item.paperTitle, paperId: item.paperId, contextId: item.contextId })
+  setTimeout(() => {
+    if (item.contextType === 'pdf') {
+      if (item.pdfUrl) {
+        window.api?.openPdfReader(item.pdfUrl, item.paperTitle || item.title, item.paperId, item.id)
+      } else {
+        ElMessage.warning('该论文暂无 PDF 文件')
+      }
+    } else if (item.contextType === 'markdown') {
+      window.api?.openNoteEditor(item.contextId || '', item.id)
+    } else {
+      window.api?.openAiAssistant(item.id)
+    }
+  }, 300)
+}
+
+const goHistoryItem = (item: any) => {
+  if (item._type === 'page') {
+    if (item.path) {
+      resetSearch()
+      showSearchDialog.value = false
+      if (isChildWindow.value) {
+        window.api?.navigateMain(item.path)
+      } else {
+        router.push(item.path)
+      }
+    }
+  } else if (item._type === 'paper') {
     if (item.pdfUrl) {
-      window.api?.openPdfReader(item.pdfUrl, item.paperTitle || item.title, item.paperId, item.id)
+      resetSearch()
+      showSearchDialog.value = false
+      setTimeout(() => {
+        window.api?.openPdfReader(item.pdfUrl, item.title, String(item.id))
+      }, 300)
     } else {
       ElMessage.warning('该论文暂无 PDF 文件')
     }
-  } else if (item.contextType === 'markdown') {
-    window.api?.openNoteEditor(item.contextId || '', item.id)
-  } else {
-    window.api?.openAiAssistant(item.id)
+  } else if (item._type === 'notebook') {
+    resetSearch()
+    showSearchDialog.value = false
+    setTimeout(() => {
+      if (item.noteId) window.api?.openNoteEditor(item.id, item.noteId)
+      else window.api?.openNoteEditor(item.id)
+    }, 300)
+  } else if (item._type === 'conversation') {
+    resetSearch()
+    showSearchDialog.value = false
+    setTimeout(() => {
+      if (item.contextType === 'pdf' && item.pdfUrl) {
+        window.api?.openPdfReader(item.pdfUrl, item.paperTitle || item.title, item.paperId, item.id)
+      } else if (item.contextType === 'markdown') {
+        window.api?.openNoteEditor(item.contextId || '', item.id)
+      } else {
+        window.api?.openAiAssistant(item.id)
+      }
+    }, 300)
   }
 }
 
-const searchGoPage = (item: AppRouteRecord) => {
-  showSearchDialog.value = false
-  addHistory(item)
-  if (item.path) router.push(item.path)
-  resetSearch()
-}
-
 const resetSearch = () => {
+  ;(window as any).__gsOpen = false
   searchVal.value = ''
   results.value = { pages: [], papers: [], notebooks: [], conversations: [] }
   highlightedIndex.value = 0
   historyHIndex.value = 0
 }
 
-const addHistory = (item: AppRouteRecord) => {
-  const itemKey = item.path || String(item.meta.link || '')
-  const idx = historyResult.value.findIndex((h: AppRouteRecord) => (h.path || String(h.meta.link || '')) === itemKey)
+const addHistory = (item: any) => {
+  const itemKey = item._type + ':' + (item.id || item.path || '')
+  const idx = historyResult.value.findIndex((h: any) => {
+    const hKey = h._type + ':' + (h.id || h.path || '')
+    return hKey === itemKey
+  })
   if (idx !== -1) historyResult.value.splice(idx, 1)
   else if (historyResult.value.length >= historyMaxLength) historyResult.value.pop()
-  const cleaned = { ...item }
-  delete cleaned.children
-  delete cleaned.meta.authList
-  historyResult.value.unshift(cleaned)
+  historyResult.value.unshift(item)
   userStore.setSearchHistory(historyResult.value)
 }
 
@@ -415,13 +532,17 @@ const deleteHistory = (index: number) => {
   userStore.setSearchHistory(historyResult.value)
 }
 
-const openSearchDialog = () => {
-  showSearchDialog.value = true
-  focusInput()
+const clearHistory = () => {
+  historyResult.value = []
+  userStore.setSearchHistory([])
 }
 
-const closeSearchDialog = () => {
-  resetSearch()
+const openSearchDialog = () => {
+  console.log('[GS] openSearchDialog via mittBus, instanceId:', instanceId.value, 'globalFlag:', (window as any).__gsOpen)
+  if ((window as any).__gsOpen) return
+  ;(window as any).__gsOpen = true
+  showSearchDialog.value = true
+  focusInput()
 }
 </script>
 
@@ -476,7 +597,15 @@ const closeSearchDialog = () => {
     &.highlighted {
       background: var(--el-color-primary-light-8) !important;
       color: var(--el-color-primary);
+      :deep(.text-g-400), .text-xs, .text-g-300, .text-g-500 {
+        color: var(--el-color-primary) !important;
+        opacity: 0.7;
+      }
+      .history-del { opacity: 1; color: var(--el-color-primary) !important; }
     }
+    .history-del { opacity: 0; transition: opacity 0.15s, color 0.15s; }
+    &:hover .history-del { opacity: 0.4; }
+    &:hover .history-del:hover { opacity: 1; color: var(--el-color-danger) !important; }
   }
 }
 
@@ -493,5 +622,52 @@ const closeSearchDialog = () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+
+  &:hover {
+    background: var(--el-color-primary-light-8);
+  }
+
+  &.highlighted {
+    background: var(--el-color-primary);
+    color: #fff;
+
+    .history-del-btn {
+      color: rgba(255, 255, 255, 0.6);
+      &:hover { color: #fff; background: rgba(255,255,255,0.15); }
+    }
+  }
+}
+
+.history-del-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+
+  &:hover {
+    color: var(--el-color-danger);
+    background: var(--el-fill-color);
+  }
 }
 </style>
