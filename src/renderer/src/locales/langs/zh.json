@@ -230,7 +230,8 @@
       "console": "工作台",
       "analysis": "分析页",
       "ecommerce": "电子商务",
-      "studystats": "学习统计"
+      "studystats": "学习统计",
+      "tokenstats": "Token 统计"
     },
     "widgets": {
       "title": "组件中心",

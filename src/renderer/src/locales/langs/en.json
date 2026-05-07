@@ -230,7 +230,8 @@
       "console": "Console",
       "analysis": "Analysis",
       "ecommerce": "Ecommerce",
-      "studystats": "Study Stats"
+      "studystats": "Study Stats",
+      "tokenstats": "Token Stats"
     },
     "widgets": {
       "title": "Components",

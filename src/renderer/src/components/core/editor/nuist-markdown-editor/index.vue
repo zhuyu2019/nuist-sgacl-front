@@ -16,7 +16,6 @@
       </div>
       <template v-else>
         <EditorToolbar
-          v-if="!isReadMode"
           class="editor-toolbar"
           :current-notebook-id="notebookId"
           :is-read-mode="isReadMode"
@@ -218,7 +217,11 @@ const handleInsertTable = (table: string) => {
 }
 
 const handleOutlineNavigate = (heading: { level: number; text: string; line: number }) => {
-  editorRef.value?.scrollToLine(heading.line)
+  if (isReadMode.value) {
+    previewRef.value?.scrollToHeading(heading)
+  } else {
+    editorRef.value?.scrollToLine(heading.line)
+  }
 }
 
 const insertText = (text: string) => {

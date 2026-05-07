@@ -6,6 +6,8 @@ export interface AiContextSettings {
   name: string
   toolsEnabled: boolean
   allowedTools: string[]
+  enabledAgents: string[]
+  agentTools: Record<string, string[]>
   defaultThinking: boolean
   temperature: number | null
   maxHistoryRounds: number
@@ -19,6 +21,8 @@ const defaultSettings = (): AiContextSettings => ({
   name: 'AI 助手',
   toolsEnabled: false,
   allowedTools: [],
+  enabledAgents: [],
+  agentTools: {},
   defaultThinking: false,
   temperature: null,
   maxHistoryRounds: 0,
@@ -34,6 +38,7 @@ export const useAiSettingsStore = defineStore(
     const proxyEnabled = ref(false)
     const proxyUrl = ref('http://127.0.0.1:7890')
     const proxyTools = ref<string[]>([])
+    const agentKeys = ref<Record<string, string>>({})
 
     function getContextSettings(contextType: string): AiContextSettings {
       if (!contexts.value[contextType]) {
@@ -48,6 +53,8 @@ export const useAiSettingsStore = defineStore(
       if (settings.name !== undefined) current.name = settings.name
       if (settings.toolsEnabled !== undefined) current.toolsEnabled = settings.toolsEnabled
       if (settings.allowedTools !== undefined) current.allowedTools = settings.allowedTools
+      if (settings.enabledAgents !== undefined) current.enabledAgents = settings.enabledAgents
+      if (settings.agentTools !== undefined) current.agentTools = settings.agentTools
       if (settings.defaultThinking !== undefined) current.defaultThinking = settings.defaultThinking
       if (settings.temperature !== undefined) current.temperature = settings.temperature
       if (settings.maxHistoryRounds !== undefined) current.maxHistoryRounds = settings.maxHistoryRounds
@@ -64,7 +71,15 @@ export const useAiSettingsStore = defineStore(
       proxyTools.value = tools
     }
 
-    return { contexts, sortOrder, proxyEnabled, proxyUrl, proxyTools, getContextSettings, updateContextSettings, setSortOrder, setProxy }
+    function setAgentKey(agentName: string, keyId: string) {
+      agentKeys.value[agentName] = keyId
+    }
+
+    function setAgentKeys(keys: Record<string, string>) {
+      agentKeys.value = { ...keys }
+    }
+
+    return { contexts, sortOrder, proxyEnabled, proxyUrl, proxyTools, agentKeys, getContextSettings, updateContextSettings, setSortOrder, setProxy, setAgentKey, setAgentKeys }
   },
   {
     persist: {

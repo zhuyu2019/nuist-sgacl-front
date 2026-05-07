@@ -557,6 +557,7 @@ declare namespace Api {
       id: string
       providerId: string
       providerName?: string
+      displayName?: string
       model?: string
       supportImage: number
       supportVideo: number
@@ -576,6 +577,7 @@ declare namespace Api {
     interface ApiKeyCreate {
       providerId: string
       apiKey: string
+      displayName?: string
       model?: string
       supportImage?: number
       supportVideo?: number
@@ -588,6 +590,7 @@ declare namespace Api {
     interface ApiKeyUpdate {
       providerId?: string
       apiKey?: string
+      displayName?: string
       model?: string
       supportImage?: number
       supportVideo?: number
@@ -632,6 +635,92 @@ declare namespace Api {
         totalPages?: number
       }
       selectedText?: string
+    }
+
+    interface ToolItem {
+      name: string
+      label: string
+      icon: string
+      category: string
+      needs_network: boolean
+      is_agent: boolean
+      sub_tools?: string[]
+    }
+
+    interface AvailableKeyItem {
+      id: string
+      providerName: string
+      model: string
+      isDefault: number
+    }
+
+    interface AgentMessage {
+      role: 'user' | 'assistant' | 'tool'
+      content?: string
+      reasoning_content?: string
+      tool_calls?: { id: string; function: { name: string; arguments: string } }[]
+    }
+
+    interface ToolCallDetail {
+      name: string
+      arguments: Record<string, any>
+      duration: number
+    }
+
+    interface TokenUsage {
+      total_tokens: number
+      prompt_tokens: number
+      completion_tokens: number
+      reasoning_tokens: number
+    }
+
+    interface TokenDailyItem {
+      statDate: string
+      promptTokens: number
+      completionTokens: number
+      reasoningTokens: number
+      totalTokens: number
+      durationMs: number
+      messageCount: number
+    }
+
+    interface TokenSummary {
+      totalTokens: number
+      promptTokens: number
+      completionTokens: number
+      reasoningTokens: number
+      totalDurationMs: number
+      conversationCount: number
+      avgDailyTokens: number
+      avgPerConversation: number
+    }
+
+    interface TokenConversationItem {
+      conversationId: string
+      title: string
+      totalTokens: number
+      reasoningTokens: number
+      durationMs: number
+      messageCount: number
+      createdAt: string
+    }
+
+    interface TokenByKeyItem {
+      apiKeyId: number
+      keyName: string
+      promptTokens: number
+      completionTokens: number
+      reasoningTokens: number
+      totalTokens: number
+      durationMs: number
+      messageCount: number
+    }
+
+    interface TokenConversationResponse {
+      records: TokenConversationItem[]
+      total: number
+      current: number
+      size: number
     }
   }
 }

@@ -149,7 +149,10 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         proxyEnabled: aiSettings.proxyEnabled,
         proxyUrl: aiSettings.proxyUrl,
         proxyTools: aiSettings.proxyTools,
-        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
+        agentKeys: aiSettings.agentKeys,
+        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : [],
+        enabledAgents: ctxSettings.toolsEnabled ? ctxSettings.enabledAgents : [],
+        agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {}
       },
       {
         onThinking: (thinking) => {
@@ -187,7 +190,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
             msg.conversationId = data.conversationId || convId
             if (msg.segments) {
               msg.segments = msg.segments.map((s: any) => ({
-                ...s, showThinking: false, showToolCalls: false
+                ...s, showThinking: false, showToolCalls: false, showAgentDetail: false
               }))
             }
           }
@@ -209,12 +212,32 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
-          segs.push({
-            _id: Date.now() + Math.random(),
-            type: 'tool',
-            calls: calls.map((c: any) => ({ ...c })),
-            showToolCalls: true
-          })
+
+          const toolCalls = calls.filter((c: any) => c.category !== 'agent')
+          const agentCalls = calls.filter((c: any) => c.category === 'agent')
+
+          if (toolCalls.length) {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'tool',
+              calls: toolCalls.map((c: any) => ({ ...c })),
+              showToolCalls: true
+            })
+          }
+
+          for (const ac of agentCalls) {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'agent',
+              agentName: ac.name,
+              label: ac.label,
+              icon: ac.icon,
+              result: '',
+              agentMessages: [],
+              showAgentDetail: true
+            })
+          }
+
           msg.segments = [...segs]
         },
         onToolResult: (result) => {
@@ -222,6 +245,26 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
+
+          if (result.is_agent) {
+            for (let i = segs.length - 1; i >= 0; i--) {
+              if (segs[i].type === 'agent' && segs[i].agentName === result.agent_name) {
+                segs[i] = {
+                  ...segs[i],
+                  result: result.content,
+                  agentMessages: result.agent_messages,
+                  thinkingTime: result.thinking_time,
+                  totalTime: result.total_time,
+                  toolCallsDetail: result.tool_calls_detail,
+                  tokenUsage: result.token_usage
+                }
+                break
+              }
+            }
+            msg.segments = [...segs]
+            return
+          }
+
           for (let i = segs.length - 1; i >= 0; i--) {
             if (segs[i].type === 'tool') {
               const call = segs[i].calls?.find((c: any) => c.id === result.id)
@@ -229,6 +272,57 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
             }
           }
           msg.segments = [...segs]
+        },
+        onAgentChunk: (ac: any) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          const agentSeg = segs.find((s: any) => s.type === 'agent' && s.agentName === ac.agent_name)
+          if (!agentSeg) return
+          const ams = agentSeg.agentMessages || []
+
+          if (ac.type === 'thinking') {
+            const last = ams.length > 0 ? ams[ams.length - 1] : null
+            if (last && last.role === 'assistant' && last.reasoning_content !== undefined) {
+              last.reasoning_content = (last.reasoning_content || '') + ac.data
+            } else {
+              ams.push({ role: 'assistant', reasoning_content: ac.data, content: '' })
+            }
+          } else if (ac.type === 'assistant_msg') {
+            const last = ams.length > 0 ? ams[ams.length - 1] : null
+            if (last && last.role === 'assistant' && !last.content && last.reasoning_content !== undefined) {
+              Object.assign(last, ac.data)
+            } else {
+              ams.push(ac.data)
+            }
+          } else if (ac.type === 'tool_calls') {
+            if (ams.length > 0) {
+              const last = ams[ams.length - 1]
+              if (last.role === 'assistant' && !last.tool_calls) {
+                last.tool_calls = ac.data
+              }
+            }
+          } else if (ac.type === 'tool_result') {
+            ams.push({
+              role: 'tool',
+              tool_call_id: ac.data.id || ac.data.name,
+              content: ac.data.content
+            })
+          }
+
+          agentSeg.agentMessages = [...ams]
+          msg.segments = [...segs]
+        },
+        onUsage: (usage) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          msg.total_tokens = usage.total_tokens
+          msg.prompt_tokens = usage.prompt_tokens
+          msg.completion_tokens = usage.completion_tokens
+          msg.reasoning_tokens = usage.reasoning_tokens
+          msg.duration_ms = usage.duration_ms
         }
       }
     )

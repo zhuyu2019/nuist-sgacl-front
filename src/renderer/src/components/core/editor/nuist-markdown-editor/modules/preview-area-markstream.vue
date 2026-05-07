@@ -126,7 +126,19 @@ onUnmounted(() => {
   }
 })
 
-defineExpose({ setScrollRatio })
+const scrollToHeading = (heading: { text: string }) => {
+  const wrap = scrollbarRef.value?.$refs.wrapRef as HTMLElement | undefined
+  if (!wrap) return
+  const allHeadings = wrap.querySelectorAll('h1, h2, h3, h4, h5, h6')
+  for (const h of allHeadings) {
+    if (h.textContent?.trim() === heading.text.trim()) {
+      h.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      break
+    }
+  }
+}
+
+defineExpose({ setScrollRatio, scrollToHeading })
 </script>
 
 <style scoped lang="scss">

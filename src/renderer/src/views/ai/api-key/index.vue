@@ -178,6 +178,13 @@ const { columns: providerColumns, columnChecks: providerColumnChecks } = useTabl
 
 const { columns: keyColumns, columnChecks: keyColumnChecks } = useTableColumns(() => [
   {
+    prop: 'displayName',
+    label: '显示名称',
+    minWidth: 140,
+    align: 'center',
+    formatter: (row: ApiKeyItem) => row.displayName || row.model || '-'
+  },
+  {
     prop: 'model',
     label: '模型',
     minWidth: 160,
@@ -211,18 +218,17 @@ const { columns: keyColumns, columnChecks: keyColumnChecks } = useTableColumns((
     formatter: (row: ApiKeyItem) => {
       const buttons: VNode[] = []
 
+      buttons.push(
+        h(NuistButtonTable, {
+          type: 'edit',
+          onClick: () => showKeyDialog('edit', row)
+        })
+      )
+
       if (row.isDefault !== 1) {
         buttons.push(
           h(NuistButtonTable, {
-            type: 'edit',
-            title: '编辑',
-            onClick: () => showKeyDialog('edit', row)
-          })
-        )
-        buttons.push(
-          h(NuistButtonTable, {
             type: 'setDefault',
-            title: '设为默认',
             onClick: () => handleSetDefault(row)
           })
         )

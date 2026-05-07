@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <ElScrollbar ref="scrollbarRef" class="ai-message-list markstream-vue" :class="{ compact }">
     <div v-if="loading && messages.length === 0" class="messages-loading">
       <slot name="skeleton">
@@ -28,159 +28,225 @@
     </div>
 
     <TransitionGroup v-else name="message" tag="div" class="messages-inner">
-      <div
-        v-for="msg in messages"
-        :key="msg.id"
-        :class="['message-item', msg.role]"
-      >
+      <div v-for="msg in messages" :key="msg.id" :class="['message-item', msg.role]">
         <!-- user / assistant -->
-          <ElAvatar :size="compact ? 28 : 36" :src="msg.role === 'assistant' ? aiAvatarSrc : userAvatar" />
-          <div class="message-content">
-            <div class="message-header">
-              <slot name="header" :message="msg">
-                <span class="sender">{{ msg.role === 'assistant' ? contextSettings.name : '我' }}</span>
-                <span class="time">{{ formatTime(msg.createdAt) }}</span>
-              </slot>
-            </div>
-            <!-- segments (streaming assistant message) -->
-            <template v-if="msg.segments?.length">
-              <template v-for="seg in msg.segments" :key="seg._id">
-                <div v-if="seg.type === 'thinking'" class="thinking-block">
-                  <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
-                    <NuistSvgIcon icon="ri:atom-line" :size="16" />
-                    <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
-                    <NuistSvgIcon :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-                  </div>
-                  <ElScrollbar v-show="seg.showThinking" class="thinking-content" max-height="300px">{{ seg.thinkingContent }}</ElScrollbar>
+        <ElAvatar
+          :size="compact ? 28 : 36"
+          :src="msg.role === 'assistant' ? aiAvatarSrc : userAvatar"
+        />
+        <div class="message-content">
+          <div class="message-header">
+            <slot name="header" :message="msg">
+              <span class="sender">{{
+                msg.role === 'assistant' ? contextSettings.name : '我'
+              }}</span>
+              <span class="time">{{ formatTime(msg.createdAt) }}</span>
+            </slot>
+          </div>
+          <!-- segments (streaming assistant message) -->
+          <template v-if="msg.segments?.length">
+            <template v-for="seg in msg.segments" :key="seg._id">
+              <div v-if="seg.type === 'thinking'" class="thinking-block">
+                <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
+                  <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                  <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                  <NuistSvgIcon
+                    :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                    :size="16"
+                  />
                 </div>
-                <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
-                  <div class="card-header" @click="seg.showToolCalls = !seg.showToolCalls">
-                    <NuistSvgIcon icon="ri:tools-line" :size="16" />
-                    <span>工具调用</span>
-                    <span class="header-status">{{ seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…' }}</span>
-                    <NuistSvgIcon :icon="seg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-                  </div>
-                  <ElScrollbar v-show="seg.showToolCalls" class="card-body" max-height="420px">
-                    <div
-                      v-for="tc in seg.calls"
-                      :key="tc.id"
-                      :class="['tool-call-row', tc.category || 'other']"
-                      @click="toggleExpand(tc)"
-                    >
-                      <div class="row-main">
-                        <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
-                        <span class="tc-label">{{ tc.label || tc.name }}</span>
-                        <span v-if="Object.keys(tc.arguments).length" class="tc-args">
-                          <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
-                            {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
-                          </span>
-                        </span>
-                        <span class="spacer" />
-                        <span v-if="tc.result !== undefined" class="status">
-                          <span class="status-badge is-done">
-                            <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
-                          </span>
-                        </span>
-                        <span v-else class="status running">
-                          <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
-                        </span>
-                        <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
-                      </div>
-<div v-if="tc._expanded && tc.result" class="row-result-wrapper">
-  <ElScrollbar class="row-result" max-height="120px" @click.stop>
-    {{ tc.result }}
-  </ElScrollbar>
-  <AiActionButton
-    icon="ri:file-copy-line"
-    :size="22"
-    :icon-size="12"
-    :bordered="false"
-    shape="rounded"
-    :radius="4"
-    class="copy-result-btn"
-    @click.stop="handleCopy(tc.result || '')"
-  />
-</div>
-                    </div>
-                  </ElScrollbar>
-                </div>
-              </template>
-            </template>
-
-          <!-- legacy: thinking + toolRounds (historical messages) -->
-            <template v-else>
-              <slot name="thinking" :message="msg">
-                <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
-                  <div class="thinking-header" @click="msg.showThinking = !msg.showThinking">
-                    <NuistSvgIcon icon="ri:atom-line" :size="16" />
-                    <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
-                    <NuistSvgIcon :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-                  </div>
-                  <ElScrollbar v-show="msg.showThinking" class="thinking-content" max-height="300px">{{ msg.thinkingContent }}</ElScrollbar>
-                </div>
-              </slot>
-              <div v-if="msg.toolRounds?.length" class="tool-calls-card">
-                <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
-                  <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
-                  <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
-                  <span class="header-status">{{ allDone(msg.toolRounds) ? '全部完成' : '执行中…' }}</span>
-                  <NuistSvgIcon :icon="msg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
-                </div>
-                <ElScrollbar v-show="msg.showToolCalls" class="card-body" max-height="420px">
-                  <template v-for="(round, ri) in msg.toolRounds" :key="ri">
-                    <div v-if="ri > 0" class="round-sep">
-                      <span class="sep-label">第{{ ri + 1 }}轮</span>
-                    </div>
-                    <div v-else class="round-first">
-                      <span class="sep-label">第1轮</span>
-                    </div>
-                    <div
-                      v-for="tc in round.calls"
-                      :key="tc.id"
-                      :class="['tool-call-row', tc.category || 'other']"
-                      @click="toggleExpand(tc)"
-                    >
-                      <div class="row-main">
-                        <NuistSvgIcon :icon="'ri:' + (tc.icon || 'tools') + '-line'" :size="14" :class="['tool-icon', tc.category || 'other']" />
-                        <span class="tc-label">{{ tc.label || tc.name }}</span>
-                        <span v-if="Object.keys(tc.arguments).length" class="tc-args">
-                          <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
-                            {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
-                          </span>
-                        </span>
-                        <span class="spacer" />
-                        <span v-if="tc.result !== undefined" class="status">
-                          <span class="status-badge is-done">
-                            <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
-                          </span>
-                        </span>
-                        <span v-else class="status running">
-                          <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
-                        </span>
-                        <NuistSvgIcon v-if="tc.result" :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" class="expand-icon" />
-                      </div>
-<div v-if="tc._expanded && tc.result" class="row-result-wrapper">
-  <ElScrollbar class="row-result" max-height="120px" @click.stop>
-    {{ tc.result }}
-  </ElScrollbar>
-  <AiActionButton
-    icon="ri:file-copy-line"
-    :size="22"
-    :icon-size="12"
-    :bordered="false"
-    shape="rounded"
-    :radius="4"
-    class="copy-result-btn"
-    @click.stop="handleCopy(tc.result || '')"
-  />
-</div>
-                    </div>
+                <ElScrollbar
+                  v-show="seg.showThinking"
+                  class="thinking-content"
+                  max-height="300px"
+                  >{{ seg.thinkingContent }}</ElScrollbar
+                >
+              </div>
+              <div v-else-if="seg.type === 'agent'" class="agent-block">
+                <div class="agent-block-header" @click="seg.showAgentDetail = !seg.showAgentDetail">
+                  <NuistSvgIcon icon="ri:robot-line" :size="16" />
+                  <span class="agent-block-label">{{ seg.label || seg.agentName }}</span>
+                  <span v-if="seg.totalTime" class="agent-block-stat">{{ seg.totalTime }}s</span>
+                  <template v-if="seg.tokenUsage?.total_tokens">
+                    <span class="token-item token-prompt">输入：{{ seg.tokenUsage.prompt_tokens }}</span>
+                    <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning">思考：{{ seg.tokenUsage.reasoning_tokens }}</span>
+                    <span class="token-item token-completion">输出：{{ Math.max(0, (seg.tokenUsage.completion_tokens || 0) - (seg.tokenUsage.reasoning_tokens || 0)) }}</span>
+                    <span class="token-item token-total">总消耗：{{ seg.tokenUsage.total_tokens }}</span>
                   </template>
+                  <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
+                  <NuistSvgIcon :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+                </div>
+                <ElScrollbar v-if="seg.showAgentDetail && seg.agentMessages?.length" class="agent-block-body" max-height="400px">
+                  <NuistAgentChain :messages="seg.agentMessages || []" :tool-calls-detail="seg.toolCallsDetail" />
+                </ElScrollbar>
+              </div>
+              <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
+                <div class="card-header" @click="seg.showToolCalls = !seg.showToolCalls">
+                  <NuistSvgIcon icon="ri:tools-line" :size="16" />
+                  <span>工具调用</span>
+                  <span class="header-status">{{
+                    seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…'
+                  }}</span>
+                  <NuistSvgIcon
+                    :icon="seg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                    :size="16"
+                  />
+                </div>
+                <ElScrollbar v-show="seg.showToolCalls" class="card-body" max-height="420px">
+                  <div
+                    v-for="tc in seg.calls"
+                    :key="tc.id"
+                    :class="['tool-call-row', tc.category || 'other']"
+                    @click="toggleExpand(tc)"
+                  >
+                    <div class="row-main">
+                      <NuistSvgIcon
+                        :icon="'ri:' + (tc.icon || 'tools') + '-line'"
+                        :size="14"
+                        :class="['tool-icon', tc.category || 'other']"
+                      />
+                      <span class="tc-label">{{ tc.label || tc.name }}</span>
+                      <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                        <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                          {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                        </span>
+                      </span>
+                      <span class="spacer" />
+                      <span v-if="tc.result !== undefined" class="status">
+                        <span class="status-badge is-done">
+                          <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                        </span>
+                      </span>
+                      <span v-else class="status running">
+                        <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
+                      </span>
+                      <NuistSvgIcon
+                        v-if="tc.result"
+                        :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                        :size="16"
+                        class="expand-icon"
+                      />
+                    </div>
+                    <div v-if="tc._expanded && tc.result" class="row-result-wrapper">
+                      <ElScrollbar class="row-result" max-height="120px" @click.stop>
+                        {{ tc.result }}
+                      </ElScrollbar>
+                      <AiActionButton
+                        icon="ri:file-copy-line"
+                        :size="22"
+                        :icon-size="12"
+                        :bordered="false"
+                        shape="rounded"
+                        :radius="4"
+                        class="copy-result-btn"
+                        @click.stop="handleCopy(tc.result || '')"
+                      />
+                    </div>
+                  </div>
                 </ElScrollbar>
               </div>
             </template>
-            <!-- 隐藏 tool-call-only 中间轮的空 bubble -->
-            <div v-if="msg.content || msg.role !== 'assistant' || !msg.toolCalls?.length" class="message-bubble">
+          </template>
+
+          <!-- legacy: thinking + toolRounds (historical messages) -->
+          <template v-else>
+            <slot name="thinking" :message="msg">
+              <div v-if="msg.thinkingContent && msg.role === 'assistant'" class="thinking-block">
+                <div class="thinking-header" @click="msg.showThinking = !msg.showThinking">
+                  <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                  <span>{{ msg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                  <NuistSvgIcon
+                    :icon="msg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                    :size="16"
+                  />
+                </div>
+                <ElScrollbar
+                  v-show="msg.showThinking"
+                  class="thinking-content"
+                  max-height="300px"
+                  >{{ msg.thinkingContent }}</ElScrollbar
+                >
+              </div>
+            </slot>
+            <div v-if="msg.toolRounds?.length" class="tool-calls-card">
+              <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
+                <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
+                <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
+                <span class="header-status">{{
+                  allDone(msg.toolRounds) ? '全部完成' : '执行中…'
+                }}</span>
+                <NuistSvgIcon
+                  :icon="msg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                  :size="16"
+                />
+              </div>
+              <ElScrollbar v-show="msg.showToolCalls" class="card-body" max-height="420px">
+                <template v-for="(round, ri) in msg.toolRounds" :key="ri">
+                  <div v-if="ri > 0" class="round-sep">
+                    <span class="sep-label">第{{ ri + 1 }}轮</span>
+                  </div>
+                  <div v-else class="round-first">
+                    <span class="sep-label">第1轮</span>
+                  </div>
+                  <div
+                    v-for="tc in round.calls"
+                    :key="tc.id"
+                    :class="['tool-call-row', tc.category || 'other']"
+                    @click="toggleExpand(tc)"
+                  >
+                    <div class="row-main">
+                      <NuistSvgIcon
+                        :icon="'ri:' + (tc.icon || 'tools') + '-line'"
+                        :size="14"
+                        :class="['tool-icon', tc.category || 'other']"
+                      />
+                      <span class="tc-label">{{ tc.label || tc.name }}</span>
+                      <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                        <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                          {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                        </span>
+                      </span>
+                      <span class="spacer" />
+                      <span v-if="tc.result !== undefined" class="status">
+                        <span class="status-badge is-done">
+                          <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                        </span>
+                      </span>
+                      <span v-else class="status running">
+                        <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
+                      </span>
+                      <NuistSvgIcon
+                        v-if="tc.result"
+                        :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                        :size="16"
+                        class="expand-icon"
+                      />
+                    </div>
+                    <div v-if="tc._expanded && tc.result" class="row-result-wrapper">
+                      <ElScrollbar class="row-result" max-height="120px" @click.stop>
+                        {{ tc.result }}
+                      </ElScrollbar>
+                      <AiActionButton
+                        icon="ri:file-copy-line"
+                        :size="22"
+                        :icon-size="12"
+                        :bordered="false"
+                        shape="rounded"
+                        :radius="4"
+                        class="copy-result-btn"
+                        @click.stop="handleCopy(tc.result || '')"
+                      />
+                    </div>
+                  </div>
+                </template>
+              </ElScrollbar>
+            </div>
+          </template>
+          <!-- 隐藏 tool-call-only 中间轮的空 bubble -->
+          <div
+            v-if="msg.content || msg.role !== 'assistant' || !msg.toolCalls?.length"
+            class="message-bubble"
+          >
             <div v-if="msg.role === 'assistant'" class="message-markdown">
               <template v-if="msg.id === streamingId && !msg.content">
                 <div class="message-text loading-text">
@@ -190,7 +256,6 @@
               </template>
               <template v-else>
                 <MarkdownRender :content="msg.content || ''" :custom-id="customId" />
-
               </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
@@ -229,6 +294,13 @@
                 @click="$emit('delete', msg)"
               />
             </slot>
+            <div v-if="msg.total_tokens || msg.duration_ms" class="message-footer">
+              <span v-if="msg.prompt_tokens !== undefined" class="token-item token-prompt">输入：{{ msg.prompt_tokens }}</span>
+              <span v-if="msg.reasoning_tokens" class="token-item token-reasoning">思考：{{ msg.reasoning_tokens }}</span>
+              <span v-if="msg.completion_tokens !== undefined" class="token-item token-completion">输出：{{ Math.max(0, msg.completion_tokens - (msg.reasoning_tokens || 0)) }}</span>
+              <span class="token-item token-total">总消耗：{{ msg.total_tokens }}</span>
+              <span v-if="msg.duration_ms" class="token-item token-duration">耗时：{{ formatDuration(msg.duration_ms) }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -268,11 +340,25 @@ interface ToolRound {
 
 interface Segment {
   _id: number
-  type: 'thinking' | 'tool'
+  type: 'thinking' | 'tool' | 'agent'
   thinkingContent?: string
   showThinking?: boolean
   calls?: ToolCallItem[]
   showToolCalls?: boolean
+  // Agent 相关
+  agentName?: string
+  label?: string
+  icon?: string
+  result?: string
+  agentMessages?: Api.AiManage.AgentMessage[]
+  thinkingTime?: number
+  totalTime?: number
+  toolCallsDetail?: Api.AiManage.ToolCallDetail[]
+  tokenUsage?: Api.AiManage.TokenUsage
+  showAgentDetail?: boolean
+  prompt_tokens?: number
+  completion_tokens?: number
+  reasoning_tokens?: number
 }
 
 interface MessageItem {
@@ -286,6 +372,11 @@ interface MessageItem {
   toolCalls?: ToolCallItem[]
   toolRounds?: ToolRound[]
   showToolCalls?: boolean
+  total_tokens?: number
+  prompt_tokens?: number
+  completion_tokens?: number
+  reasoning_tokens?: number
+  duration_ms?: number
 }
 
 const props = defineProps<{
@@ -319,6 +410,15 @@ const contextSettings = computed(() => {
 
 const aiAvatarSrc = computed(() => contextSettings.value.avatar || aiAvatar)
 
+const formatDuration = (ms: number): string => {
+  if (!ms) return ''
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  const rs = s % 60
+  return `${m}分${rs}s`
+}
+
 const formatTime = (time?: string): string => {
   if (!time) return ''
   const date = new Date(time)
@@ -348,7 +448,12 @@ const handleExport = async (msg: MessageItem) => {
   try {
     const now = new Date()
     const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`
-    const title = (props.conversationTitle || msg.content.slice(0, 50).replace(/[\n\r]/g, ' ').trim()) + `-${dateStr}`
+    const title =
+      (props.conversationTitle ||
+        msg.content
+          .slice(0, 50)
+          .replace(/[\n\r]/g, ' ')
+          .trim()) + `-${dateStr}`
     const res = await fetchExportAiMessage(msg.content, title)
     const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
     window.api?.openDownloadWindow(base + res.url, res.name)
@@ -380,7 +485,7 @@ const totalCalls = (rounds: ToolRound[]): number => {
 }
 
 const allDone = (rounds: ToolRound[]): boolean => {
-  return rounds.every(r => r.calls.every(c => c.result !== undefined))
+  return rounds.every((r) => r.calls.every((c) => c.result !== undefined))
 }
 
 const toggleExpand = (tc: ToolCallItem) => {
@@ -405,24 +510,32 @@ const scrollToBottom = (force = false) => {
   })
 }
 
-watch(() => props.messages.length, () => scrollToBottom(true), { flush: 'post' })
-
-watch(() => props.streamingChunkCount, () => scrollToBottom(true), { flush: 'post' })
-
 watch(
-  () => props.messages.map(m => m.content),
+  () => props.messages.length,
   () => scrollToBottom(true),
   { flush: 'post' }
 )
 
 watch(
-  () => props.messages.map(m => m.thinkingContent),
+  () => props.streamingChunkCount,
   () => scrollToBottom(true),
   { flush: 'post' }
 )
 
 watch(
-  () => props.messages.map(m => m.segments?.map(s => s.thinkingContent)),
+  () => props.messages.map((m) => m.content),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.messages.map((m) => m.thinkingContent),
+  () => scrollToBottom(true),
+  { flush: 'post' }
+)
+
+watch(
+  () => props.messages.map((m) => m.segments?.map((s) => s.thinkingContent)),
   () => scrollToBottom(true),
   { flush: 'post' }
 )
@@ -460,38 +573,68 @@ watch(
       margin-bottom: 24px;
       animation: slideIn 0.4s ease backwards;
 
-      &:nth-child(1) { animation-delay: 0s; }
-      &:nth-child(2) { animation-delay: 0.1s; }
+      &:nth-child(1) {
+        animation-delay: 0s;
+      }
+      &:nth-child(2) {
+        animation-delay: 0.1s;
+      }
 
       &.user {
         flex-direction: row-reverse;
-        .skeleton-content { align-items: flex-end; }
+        .skeleton-content {
+          align-items: flex-end;
+        }
       }
 
       .skeleton-avatar {
-        width: 36px; height: 36px;
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
-        background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+        background: linear-gradient(
+          90deg,
+          var(--el-fill-color) 25%,
+          var(--el-fill-color-light) 50%,
+          var(--el-fill-color) 75%
+        );
         background-size: 200% 100%;
         animation: shimmer 1.5s infinite;
       }
 
       .skeleton-content {
-        display: flex; flex-direction: column; gap: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
 
         .skeleton-header {
-          width: 60px; height: 12px; border-radius: 6px;
-          background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+          width: 60px;
+          height: 12px;
+          border-radius: 6px;
+          background: linear-gradient(
+            90deg,
+            var(--el-fill-color) 25%,
+            var(--el-fill-color-light) 50%,
+            var(--el-fill-color) 75%
+          );
           background-size: 200% 100%;
           animation: shimmer 1.5s infinite;
         }
 
         .skeleton-bubble {
-          width: 200px; height: 16px; border-radius: 8px;
-          background: linear-gradient(90deg, var(--el-fill-color) 25%, var(--el-fill-color-light) 50%, var(--el-fill-color) 75%);
+          width: 200px;
+          height: 16px;
+          border-radius: 8px;
+          background: linear-gradient(
+            90deg,
+            var(--el-fill-color) 25%,
+            var(--el-fill-color-light) 50%,
+            var(--el-fill-color) 75%
+          );
           background-size: 200% 100%;
           animation: shimmer 1.5s infinite;
-          &.short { width: 120px; }
+          &.short {
+            width: 120px;
+          }
         }
       }
     }
@@ -506,7 +649,9 @@ watch(
     height: 100%;
     gap: 12px;
     color: var(--el-text-color-placeholder);
-    p { font-size: 13px; }
+    p {
+      font-size: 13px;
+    }
   }
 
   .messages-inner {
@@ -523,12 +668,16 @@ watch(
 
     &.user {
       flex-direction: row-reverse;
-      .message-header { flex-direction: row-reverse; }
+      .message-header {
+        flex-direction: row-reverse;
+      }
       .message-bubble {
         background: var(--el-color-primary-light-8);
         border-radius: 12px 4px 12px 12px;
       }
-      .message-actions { justify-content: flex-end; }
+      .message-actions {
+        justify-content: flex-end;
+      }
     }
 
     &.assistant {
@@ -547,8 +696,15 @@ watch(
         gap: 8px;
         margin-bottom: 6px;
 
-        .sender { font-size: 12px; font-weight: 500; color: var(--el-text-color-secondary); }
-        .time { font-size: 11px; color: var(--el-text-color-placeholder); }
+        .sender {
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--el-text-color-secondary);
+        }
+        .time {
+          font-size: 11px;
+          color: var(--el-text-color-placeholder);
+        }
       }
 
       .message-bubble {
@@ -562,13 +718,20 @@ watch(
         }
 
         .loading-text {
-          display: flex; align-items: center; gap: 8px;
-          color: var(--el-text-color-secondary); font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          color: var(--el-text-color-secondary);
+          font-size: 13px;
         }
 
-        .loading-icon { animation: spin 1s linear infinite; }
+        .loading-icon {
+          animation: spin 1s linear infinite;
+        }
 
-        .message-markdown { word-break: break-word; }
+        .message-markdown {
+          word-break: break-word;
+        }
       }
 
       .thinking-block {
@@ -623,7 +786,9 @@ watch(
           border-bottom: 1px solid var(--el-border-color-lighter);
           user-select: none;
 
-          &:hover { background: var(--el-fill-color); }
+          &:hover {
+            background: var(--el-fill-color);
+          }
 
           .header-status {
             margin-left: auto;
@@ -704,10 +869,18 @@ watch(
             .tool-icon {
               flex-shrink: 0;
 
-              &.notebook { color: #409eff; }
-              &.paper { color: #67c23a; }
-              &.utility { color: #909399; }
-              &.other { color: #e6a23c; }
+              &.notebook {
+                color: #409eff;
+              }
+              &.paper {
+                color: #67c23a;
+              }
+              &.utility {
+                color: #909399;
+              }
+              &.other {
+                color: #e6a23c;
+              }
             }
 
             .tc-label {
@@ -726,11 +899,17 @@ watch(
 
               .arg {
                 white-space: nowrap;
-                em { font-style: normal; color: var(--el-text-color-regular); }
+                em {
+                  font-style: normal;
+                  color: var(--el-text-color-regular);
+                }
               }
             }
 
-            .spacer { flex: 1; min-width: 8px; }
+            .spacer {
+              flex: 1;
+              min-width: 8px;
+            }
 
             .status {
               display: flex;
@@ -754,7 +933,9 @@ watch(
 
               &.running {
                 color: var(--el-color-warning);
-        .loading-icon { animation: spin 1s linear infinite !important; }
+                .loading-icon {
+                  animation: spin 1s linear infinite !important;
+                }
               }
             }
 
@@ -778,7 +959,7 @@ watch(
                 border-radius: 6px;
                 white-space: pre-wrap;
                 word-break: break-word;
-                box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
+                box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
 
                 :deep(.el-scrollbar__wrap) {
                   max-height: 120px;
@@ -801,38 +982,153 @@ watch(
         }
       }
 
+      .agent-block {
+        margin-bottom: 8px;
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: 8px;
+        overflow: hidden;
+
+        .agent-block-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 12px;
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          background: var(--el-fill-color-light);
+          border-bottom: 1px solid var(--el-border-color-lighter);
+          user-select: none;
+
+          &:hover { background: var(--el-fill-color); }
+
+          .agent-block-label { flex: 0 0 auto; }
+          .agent-block-stat {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--el-text-color-placeholder);
+          }
+          .header-status {
+            margin-left: auto;
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--el-text-color-placeholder);
+          }
+        }
+
+        .agent-block-body {
+          background: var(--el-fill-color-lighter);
+
+          :deep(.el-scrollbar__wrap) {
+            max-height: 400px;
+          }
+
+          :deep(.el-scrollbar__view) {
+            padding: 10px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--el-text-color-secondary);
+            white-space: pre-wrap;
+            word-break: break-word;
+          }
+        }
+
+      }
+
       .message-actions {
-        display: flex; gap: 8px; margin-top: 8px;
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+
+        .message-footer {
+          margin-left: auto;
+          display: flex;
+          gap: 6px;
+          font-size: 11px;
+          color: var(--el-text-color-placeholder);
+          align-items: center;
+        }
+        .token-item {
+          font-size: 11px;
+          white-space: nowrap;
+        }
+        .token-prompt { color: var(--el-color-primary); }
+        .token-reasoning { color: #b37feb; }
+        .token-completion { color: var(--el-color-success); }
+        .token-total { color: var(--el-text-color-primary); font-weight: 500; }
+        .token-duration { color: var(--el-text-color-secondary); }
       }
     }
   }
 
   &.compact {
-    .messages-inner { padding: 12px; }
+    .messages-inner {
+      padding: 12px;
+    }
     .message-item {
       gap: 8px;
       margin-bottom: 16px;
       .message-content {
         max-width: 85%;
-        .message-header { gap: 6px; margin-bottom: 4px; }
-        .message-bubble { padding: 8px 12px; font-size: 13px; line-height: 1.5; }
+        .message-header {
+          gap: 6px;
+          margin-bottom: 4px;
+        }
+        .message-bubble {
+          padding: 8px 12px;
+          font-size: 13px;
+          line-height: 1.5;
+        }
       }
     }
   }
 }
 
-@keyframes blink { 50% { opacity: 0; } }
-@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes slideIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
-.message-enter-active { animation: slideIn 0.3s ease; }
-.message-leave-active { animation: slideIn 0.2s ease reverse; }
+.message-enter-active {
+  animation: slideIn 0.3s ease;
+}
+.message-leave-active {
+  animation: slideIn 0.2s ease reverse;
+}
 </style>

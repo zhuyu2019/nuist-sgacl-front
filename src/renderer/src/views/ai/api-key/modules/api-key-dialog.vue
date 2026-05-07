@@ -28,7 +28,12 @@
           type="password"
           show-password
           placeholder="请输入API Key"
+          :disabled="type === 'edit'"
         />
+      </ElFormItem>
+
+      <ElFormItem label="显示名称" prop="displayName">
+        <ElInput v-model="form.displayName" placeholder="不填默认使用模型名称" />
       </ElFormItem>
 
       <ElFormItem label="模型" prop="model">
@@ -98,6 +103,7 @@ const formRef = ref()
 const form = reactive({
   providerId: undefined as string | undefined,
   apiKey: '',
+  displayName: '',
   model: '',
   supportImage: false,
   supportVideo: false,
@@ -107,10 +113,12 @@ const form = reactive({
   isDefault: false
 })
 
-const rules = {
+const rules = computed(() => ({
   providerId: [{ required: true, message: '请选择AI提供商', trigger: 'change' }],
-  apiKey: [{ required: true, message: '请输入API Key', trigger: 'blur' }]
-}
+  apiKey: props.type === 'add'
+    ? [{ required: true, message: '请输入API Key', trigger: 'blur' }]
+    : []
+}))
 
 const handleOpened = async () => {
   try {
@@ -122,6 +130,7 @@ const handleOpened = async () => {
 
   if (props.type === 'edit' && props.rowData) {
     form.providerId = props.rowData.providerId
+    form.displayName = props.rowData.displayName || ''
     form.model = props.rowData.model || ''
     form.supportImage = props.rowData.supportImage === 1
     form.supportVideo = props.rowData.supportVideo === 1
@@ -144,6 +153,7 @@ watch(
     if (!val) {
       form.providerId = undefined
       form.apiKey = ''
+      form.displayName = ''
       form.model = ''
       form.supportImage = false
       form.supportVideo = false
@@ -164,6 +174,7 @@ const handleSubmit = async () => {
     const params = {
       providerId: form.providerId!,
       apiKey: form.apiKey,
+      displayName: form.displayName || undefined,
       model: form.model || undefined,
       supportImage: form.supportImage ? 1 : 0,
       supportVideo: form.supportVideo ? 1 : 0,

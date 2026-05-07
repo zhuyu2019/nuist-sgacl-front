@@ -119,3 +119,47 @@ export function fetchExportAiMessage(content: string, title?: string) {
     params: { content, title }
   })
 }
+
+// ==================== Token 统计 ====================
+
+export function fetchGetTokenDailyStats(days?: number) {
+  return request.get<Api.AiManage.TokenDailyItem[]>({
+    url: '/api/ai/token-stats/daily',
+    params: { days }
+  })
+}
+
+export function fetchGetTokenSummary(days?: number) {
+  return request.get<Api.AiManage.TokenSummary>({
+    url: '/api/ai/token-stats/summary',
+    params: { days }
+  })
+}
+
+export function fetchGetTokenStatsByKey(days?: number) {
+  return request.get<Api.AiManage.TokenByKeyItem[]>({
+    url: '/api/ai/token-stats/by-key',
+    params: { days }
+  })
+}
+
+export function fetchGetTokenConversations(params?: { days?: number; current?: number; size?: number }) {
+  return request.get<Api.AiManage.TokenConversationResponse>({
+    url: '/api/ai/token-stats/conversations',
+    params
+  })
+}
+
+export function fetchGetToolList() {
+  return request.get<Api.AiManage.ToolItem[]>({
+    url: '/api/ai/tools'
+  })
+}
+
+// ==================== 子Agent ====================
+
+export function fetchGetAvailableKeys() {
+  return request.get<Api.AiManage.AvailableKeyItem[]>({
+    url: '/api/ai/available-keys'
+  })
+}

@@ -45,6 +45,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           grouped.push({ ...m, segments: [] })
           continue
         }
+        if (m.parentId) continue  // 子Agent消息由父消息的 agent segment 渲染
         if (m.role === 'assistant') {
           if (!currentGroup) {
             currentGroup = {
@@ -55,16 +56,81 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
             grouped.push(currentGroup)
           }
           if (m.content) currentGroup.content = m.content
-          if (m.thinkingContent) currentGroup.thinkingContent += m.thinkingContent
+          if (m.tokens) currentGroup.total_tokens = m.tokens
+          if (m.promptTokens) currentGroup.prompt_tokens = m.promptTokens
+          if (m.completionTokens) currentGroup.completion_tokens = m.completionTokens
+          if (m.reasoningTokens) currentGroup.reasoning_tokens = m.reasoningTokens
+          if (m.durationMs) currentGroup.duration_ms = m.durationMs
+
+          const hasAgentSeg = currentGroup.segments?.some((s: any) => s.type === 'agent')
+
+          if (m.thinkingContent) {
+            if (hasAgentSeg) {
+              currentGroup.segments.push({
+                _id: Date.now() + Math.random(),
+                type: 'thinking',
+                thinkingContent: m.thinkingContent,
+                showThinking: false
+              })
+            } else {
+              const existing = currentGroup.segments[0]
+              if (existing?.type === 'thinking') {
+                existing.thinkingContent = (existing.thinkingContent || '') + '\n\n' + m.thinkingContent
+              } else {
+                currentGroup.segments.unshift({
+                  _id: Date.now() + Math.random(),
+                  type: 'thinking',
+                  thinkingContent: m.thinkingContent,
+                  showThinking: false
+                })
+              }
+            }
+          }
+
           if (m.toolCalls && typeof m.toolCalls === 'string') {
             try {
               const rawCalls: any[] = JSON.parse(m.toolCalls)
-              const calls = rawCalls.map((c: any) => {
-                let args = c.function?.arguments
-                if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
-                return { ...c, arguments: args || {} }
-              })
-              currentGroup.toolRounds.push({ calls })
+
+              const toolCalls = rawCalls.filter((c: any) => !c.is_agent)
+              const agentCalls = rawCalls.filter((c: any) => c.is_agent)
+
+              if (toolCalls.length) {
+                const calls = toolCalls.map((c: any) => {
+                  let args = c.function?.arguments
+                  if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
+                  return { ...c, arguments: args || {} }
+                })
+                currentGroup.toolRounds.push({ calls })
+              }
+
+              for (const ac of agentCalls) {
+                const childMsg = records.find((r: any) => r.parentId === m.id)
+                let agentMessages: any[] = []
+                let tokenUsage: any = null
+                let totalTime = 0
+                if (childMsg?.toolCalls) {
+                  try { agentMessages = JSON.parse(childMsg.toolCalls) } catch {}
+                  tokenUsage = {
+                    total_tokens: childMsg.tokens || 0,
+                    prompt_tokens: childMsg.promptTokens || 0,
+                    completion_tokens: childMsg.completionTokens || 0,
+                    reasoning_tokens: childMsg.reasoningTokens || 0
+                  }
+                  totalTime = (childMsg.durationMs || 0) / 1000
+                }
+                currentGroup.segments.push({
+                  _id: Date.now() + Math.random(),
+                  type: 'agent',
+                  agentName: ac.agent_name,
+                  label: ac.label || ac.agent_name,
+                  icon: ac.icon || 'robot',
+                  result: ac.result || '',
+                  agentMessages,
+                  tokenUsage,
+                  totalTime,
+                  showAgentDetail: false
+                })
+              }
             } catch {}
           }
         }
@@ -155,7 +221,10 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         proxyEnabled: aiSettings.proxyEnabled,
         proxyUrl: aiSettings.proxyUrl,
         proxyTools: aiSettings.proxyTools,
-        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : []
+        agentKeys: aiSettings.agentKeys,
+        tools: ctxSettings.toolsEnabled ? ctxSettings.allowedTools : [],
+        enabledAgents: ctxSettings.toolsEnabled ? ctxSettings.enabledAgents : [],
+        agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {}
       },
       {
         onChunk: (chunk) => {
@@ -175,7 +244,8 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
               msg.segments = msg.segments.map((s: any) => ({
                 ...s,
                 showThinking: false,
-                showToolCalls: false
+                showToolCalls: false,
+                showAgentDetail: false
               }))
             }
           }
@@ -212,25 +282,133 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
-          segs.push({
-            _id: Date.now() + Math.random(),
-            type: 'tool',
-            calls: calls.map((c: any) => ({ ...c })),
-            showToolCalls: true
-          })
+
+          const toolCalls = calls.filter((c: any) => c.category !== 'agent')
+          const agentCalls = calls.filter((c: any) => c.category === 'agent')
+
+          if (toolCalls.length) {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'tool',
+              calls: toolCalls.map((c: any) => ({ ...c })),
+              showToolCalls: true
+            })
+          }
+
+          for (const ac of agentCalls) {
+            segs.push({
+              _id: Date.now() + Math.random(),
+              type: 'agent',
+              agentName: ac.name,
+              label: ac.label,
+              icon: ac.icon,
+              result: '',
+              agentMessages: [],
+              showAgentDetail: true
+            })
+          }
+
           msg.segments = [...segs]
         },
-        onToolResult: (result) => {
+        onToolResult: (result: any) => {
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
+
+          if (result.is_agent) {
+            for (let i = segs.length - 1; i >= 0; i--) {
+              if (segs[i].type === 'agent' && segs[i].agentName === result.agent_name) {
+                segs[i] = {
+                  ...segs[i],
+                  result: result.content,
+                  agentMessages: result.agent_messages,
+                  thinkingTime: result.thinking_time,
+                  totalTime: result.total_time,
+                  toolCallsDetail: result.tool_calls_detail,
+                  tokenUsage: result.token_usage
+                }
+                break
+              }
+            }
+            msg.segments = [...segs]
+            return
+          }
+
           for (let i = segs.length - 1; i >= 0; i--) {
             if (segs[i].type === 'tool') {
               const call = segs[i].calls?.find((c: any) => c.id === result.id)
-              if (call) { call.result = result.content; break }
+              if (call) {
+                call.result = result.content
+                break
+              }
             }
           }
+          msg.segments = [...segs]
+        },
+        onUsage: (usage) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          msg.total_tokens = usage.total_tokens
+          msg.prompt_tokens = usage.prompt_tokens
+          msg.completion_tokens = usage.completion_tokens
+          msg.reasoning_tokens = usage.reasoning_tokens
+          msg.duration_ms = usage.duration_ms
+        },
+        onAgentChunk: (ac) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+          let agentSeg = segs.find((s: any) => s.type === 'agent' && s.agentName === ac.agent_name)
+
+          if (!agentSeg) {
+            agentSeg = {
+              _id: Date.now() + Math.random(),
+              type: 'agent',
+              agentName: ac.agent_name,
+              label: ac.agent_name,
+              icon: 'robot',
+              result: '',
+              agentMessages: [],
+              showAgentDetail: true
+            }
+            segs.push(agentSeg)
+          }
+
+          const ams = agentSeg.agentMessages || []
+
+          if (ac.type === 'thinking') {
+            const last = ams.length > 0 ? ams[ams.length - 1] : null
+            if (last && last.role === 'assistant' && last.reasoning_content !== undefined) {
+              last.reasoning_content = (last.reasoning_content || '') + ac.data
+            } else {
+              ams.push({ role: 'assistant', reasoning_content: ac.data, content: '' })
+            }
+          } else if (ac.type === 'assistant_msg') {
+            const last = ams.length > 0 ? ams[ams.length - 1] : null
+            if (last && last.role === 'assistant' && !last.content && last.reasoning_content !== undefined) {
+              Object.assign(last, ac.data)
+            } else {
+              ams.push(ac.data)
+            }
+          } else if (ac.type === 'tool_calls') {
+            if (ams.length > 0) {
+              const last = ams[ams.length - 1]
+              if (last.role === 'assistant' && !last.tool_calls) {
+                last.tool_calls = ac.data
+              }
+            }
+          } else if (ac.type === 'tool_result') {
+            ams.push({
+              role: 'tool',
+              tool_call_id: ac.data.id || ac.data.name,
+              content: ac.data.content
+            })
+          }
+
+          agentSeg.agentMessages = [...ams]
           msg.segments = [...segs]
         }
       }

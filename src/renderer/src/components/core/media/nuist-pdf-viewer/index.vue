@@ -10,7 +10,6 @@
 
       <div class="flex-1 flex flex-col overflow-hidden relative">
         <Toolbar
-          v-if="!isReadMode"
           :toolbar-config="toolbarConfig"
           :is-read-mode="isReadMode"
           :current-url="props.pdfFileUrl"

@@ -32,12 +32,22 @@ export const dashboardRoutes: AppRouteRecord = {
       }
     },
     {
-      path: 'ecommerce',
-      name: 'Ecommerce',
-      component: '/dashboard/ecommerce',
+      path: 'study-stats',
+      name: 'StudyStats',
+      component: '/dashboard/study-stats',
       meta: {
-        title: 'menus.dashboard.ecommerce',
-        icon: 'ri:bar-chart-box-line',
+        title: 'menus.dashboard.studystats',
+        icon: 'ri:bar-chart-2-line',
+        keepAlive: false
+      }
+    },
+    {
+      path: 'token-stats',
+      name: 'TokenStats',
+      component: '/dashboard/token-stats',
+      meta: {
+        title: 'menus.dashboard.tokenstats',
+        icon: 'ri:coin-line',
         keepAlive: false
       }
     }

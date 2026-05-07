@@ -3,6 +3,9 @@ import { useUserStore } from '@/store/modules/user'
 interface ToolCallInfo {
   id: string
   name: string
+  label?: string
+  icon?: string
+  category?: string
   arguments: Record<string, any>
 }
 
@@ -10,15 +13,39 @@ interface ToolResultInfo {
   id: string
   name: string
   content: string
+  is_agent?: boolean
+  agent_name?: string
+  agent_messages?: any[]
+  thinking_time?: number
+  total_time?: number
+  tool_calls_detail?: any[]
+  token_usage?: any
+}
+
+interface UsageInfo {
+  prompt_tokens: number
+  completion_tokens: number
+  reasoning_tokens: number
+  total_tokens: number
+  duration_ms: number
+}
+
+interface AgentChunkInfo {
+  call_id: string
+  agent_name: string
+  type: string
+  data: any
 }
 
 interface StreamCallbacks {
   onChunk: (chunk: string) => void
-  onDone: (data: { conversationId: string; messageId: string }) => void
+  onDone: (data: { conversationId: string; messageId: string; usage?: UsageInfo }) => void
   onError: (error: string) => void
   onThinking?: (chunk: string) => void
   onToolCalls?: (calls: ToolCallInfo[]) => void
   onToolResult?: (result: ToolResultInfo) => void
+  onUsage?: (usage: UsageInfo) => void
+  onAgentChunk?: (chunk: AgentChunkInfo) => void
 }
 
 export function useStreamResponse() {
@@ -58,10 +85,13 @@ export function useStreamResponse() {
       proxyEnabled?: boolean
       proxyUrl?: string
       proxyTools?: string[]
+      agentKeys?: Record<string, string>
+      enabledAgents?: string[]
+      agentTools?: Record<string, string[]>
     },
     callbacks: StreamCallbacks
   ) => {
-    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult } = callbacks
+    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult, onUsage, onAgentChunk } = callbacks
     isGenerating.value = true
 
     try {
@@ -123,11 +153,19 @@ export function useStreamResponse() {
 
               if (data.done) {
                 hasDone = true
+                if (data.usage && onUsage) {
+                  onUsage(data.usage)
+                }
                 onDone({
                   conversationId: data.conversationId || request.conversationId || '',
-                  messageId: data.messageId
+                  messageId: data.messageId,
+                  usage: data.usage
                 })
                 return
+              }
+
+              if (data.usage && onUsage) {
+                onUsage(data.usage)
               }
 
               if (data.tool_calls && onToolCalls) {
@@ -144,6 +182,14 @@ export function useStreamResponse() {
 
               if (data.content) {
                 onChunk(data.content)
+              }
+
+              if (data.usage && onUsage) {
+                onUsage(data.usage)
+              }
+
+              if (data.agent_chunk && onAgentChunk) {
+                onAgentChunk(data.agent_chunk)
               }
             } catch {
               // JSON 解析失败，忽略

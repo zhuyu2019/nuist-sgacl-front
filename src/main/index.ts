@@ -262,7 +262,7 @@ function registerWindowIpc(): void {
   })
 
   ipcMain.on('logout', () => {
-    windowManager.closeByType('main')
+    windowManager.closeAll()
     windowManager.create('login')
   })
 
@@ -291,13 +291,15 @@ function registerWindowIpc(): void {
     }
   })
 
-  ipcMain.on('window-pin', () => {
-    const win = BrowserWindow.getFocusedWindow()
+  ipcMain.handle('window-pin', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
     if (win) {
-      const isPinned = win.isAlwaysOnTop()
-      win.setAlwaysOnTop(!isPinned)
-      win.webContents.send('pin-changed', !isPinned)
+      const before = win.isAlwaysOnTop()
+      win.setAlwaysOnTop(!before, 'screen-saver')
+      const after = win.isAlwaysOnTop()
+      return after
     }
+    return null
   })
 
   ipcMain.handle('update-max-instances', (_, type: string, count: number) => {

@@ -9,11 +9,7 @@ export function useScrollSync(
 ) {
   const isScrolling = ref(false)
 
-  const handleEditorScroll = (scrollTop: number, scrollHeight: number, firstVisibleLine?: number) => {
-    if (firstVisibleLine !== undefined && showOutline.value) {
-      outlinePanelRef.value?.setActiveByLine(firstVisibleLine)
-    }
-
+  const handleEditorScroll = (scrollTop: number, scrollHeight: number) => {
     if (!syncScroll.value) return
     if (isScrolling.value) return
     if (scrollHeight <= 0) return
@@ -28,6 +24,10 @@ export function useScrollSync(
   }
 
   const handlePreviewScroll = (scrollTop: number, scrollHeight: number) => {
+    if (showOutline.value) {
+      outlinePanelRef.value?.setActiveByScrollTop(scrollTop)
+    }
+
     if (!syncScroll.value) return
     if (isScrolling.value) return
     if (scrollHeight <= 0) return

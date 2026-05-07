@@ -9,82 +9,67 @@
       @wheel.prevent="handleWheel"
     >
       <div class="view-controls flex items-center space-x-2">
-        <!-- 左侧：菜单和历史 -->
-        <el-tooltip content="菜单" placement="bottom" effect="light" :show-after="500">
-          <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
-            <NuistIconButton icon="ri:menu-line" />
+        <!-- 左侧：编辑工具（阅读模式下隐藏） -->
+        <template v-if="!isReadMode">
+          <el-tooltip content="菜单" placement="bottom" effect="light" :show-after="500">
+            <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+              <NuistIconButton icon="ri:apps-line" />
+            </ElDropdown>
+          </el-tooltip>
+
+          <el-tooltip content="历史记录" placement="bottom" effect="light" :show-after="500">
+            <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
+              <NuistIconButton icon="ri:history-line" />
             <template #dropdown>
               <ElDropdownMenu>
-                <ElDropdownItem command="export">
-                  <div class="flex items-center gap-2">
-                    <NuistSvgIcon icon="ri:upload-2-line" />
-                    <span>导出</span>
-                  </div>
-                </ElDropdownItem>
-                <ElDropdownItem command="download">
-                  <div class="flex items-center gap-2">
-                    <NuistSvgIcon icon="ri:download-2-line" />
-                    <span>下载</span>
-                  </div>
+                <template v-if="historyRecords.length > 0">
+                  <ElDropdownItem
+                    v-for="item in historyRecords"
+                    :key="item.url"
+                    :command="'history:' + item.url"
+                  >
+                    <div class="flex items-center gap-2 max-w-56">
+                      <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
+                      <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>
+                      <span class="text-xs text-g-500 shrink-0 ml-auto">{{
+                        formatTime(item.timestamp)
+                      }}</span>
+                    </div>
+                  </ElDropdownItem>
+                </template>
+                <ElDropdownItem v-else disabled>
+                  <span class="text-g-400 text-xs">暂无历史记录</span>
                 </ElDropdownItem>
               </ElDropdownMenu>
             </template>
           </ElDropdown>
-        </el-tooltip>
+          </el-tooltip>
 
-        <el-tooltip content="历史记录" placement="bottom" effect="light" :show-after="500">
-          <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
-            <NuistIconButton icon="ri:history-line" />
-          <template #dropdown>
-            <ElDropdownMenu>
-              <template v-if="historyRecords.length > 0">
-                <ElDropdownItem
-                  v-for="item in historyRecords"
-                  :key="item.url"
-                  :command="'history:' + item.url"
-                >
-                  <div class="flex items-center gap-2 max-w-56">
-                    <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
-                    <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>
-                    <span class="text-xs text-g-500 shrink-0 ml-auto">{{
-                      formatTime(item.timestamp)
-                    }}</span>
-                  </div>
-                </ElDropdownItem>
-              </template>
-              <ElDropdownItem v-else disabled>
-                <span class="text-g-400 text-xs">暂无历史记录</span>
-              </ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
-        </el-tooltip>
+          <el-divider direction="vertical" class="mx-2 border-g-300" />
 
-        <el-divider direction="vertical" class="mx-2 border-g-300" />
+          <el-tooltip content="拖拽模式" placement="bottom" effect="light" :show-after="500">
+            <NuistIconButton
+              icon="ri:hand"
+              :class="cursorMode === 'pan' ? 'is-active' : ''"
+              @click="setPanMode"
+            />
+          </el-tooltip>
+          <el-tooltip content="选择模式" placement="bottom" effect="light" :show-after="500">
+            <NuistIconButton
+              icon="ri:cursor-line"
+              :class="cursorMode === 'select' ? 'is-active' : ''"
+              @click="setSelectMode"
+            />
+          </el-tooltip>
 
-        <!-- 中间：模式控制 -->
-        <el-tooltip content="拖拽模式" placement="bottom" effect="light" :show-after="500">
-          <NuistIconButton
-            icon="ri:hand"
-            :class="cursorMode === 'pan' ? 'is-active' : ''"
-            @click="setPanMode"
-          />
-        </el-tooltip>
-        <el-tooltip content="选择模式" placement="bottom" effect="light" :show-after="500">
-          <NuistIconButton
-            icon="ri:cursor-line"
-            :class="cursorMode === 'select' ? 'is-active' : ''"
-            @click="setSelectMode"
-          />
-        </el-tooltip>
+          <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
+            <NuistIconButton icon="ri:menu-3-line" @click="emit('toggleSidebarPanel')"></NuistIconButton>
+          </el-tooltip>
 
-        <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
-          <NuistIconButton icon="ri:menu-line" @click="emit('toggleSidebarPanel')"></NuistIconButton>
-        </el-tooltip>
+          <el-divider direction="vertical" class="mx-2 border-g-300" />
+        </template>
 
-        <el-divider direction="vertical" class="mx-2 border-g-300" />
-
-        <!-- 缩放控制 -->
+        <!-- 缩放控制（阅读模式也保留） -->
         <div v-if="toolbarConfig.isShowZoomControls" class="flex items-center gap-2">
           <ElSlider
             v-model="scaleValue"
@@ -111,7 +96,7 @@
         </div>
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
-        <!-- 页码 -->
+        <!-- 页码（阅读模式也保留） -->
         <div class="page-info flex items-center text-sm text-g-600">
           <ElInput
             v-if="totalPages > 0"
@@ -138,7 +123,7 @@
 
         <el-divider direction="vertical" class="mx-2 border-g-300" />
 
-        <!-- 右侧：阅读模式和设置 -->
+        <!-- 右侧：阅读模式和设置（始终可见） -->
         <el-tooltip
           :content="isReadMode ? '编辑模式' : '阅读模式'"
           placement="bottom"

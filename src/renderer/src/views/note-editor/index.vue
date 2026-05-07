@@ -146,18 +146,12 @@ const handleAiPanelResize = (delta: number) => {
 
 const isPinned = ref(false)
 
-const togglePin = () => {
-  window.api?.pinWindow()
-  isPinned.value = !isPinned.value
+const togglePin = async () => {
+  const result = await window.api?.pinWindow()
+  if (result !== null && result !== undefined) {
+    isPinned.value = result
+  }
 }
-
-onMounted(() => {
-  window.api?.onPinChanged((pinned) => { isPinned.value = pinned })
-})
-
-onUnmounted(() => {
-  window.api?.removePinListeners()
-})
 
 const handleMinimize = () => window.api?.minimizeWindow()
 const handleClose = () => {

@@ -337,7 +337,7 @@ export function useMonacoEditor(
 
   const scrollToLine = (lineNumber: number) => {
     if (!editorRef.value) return
-    editorRef.value.revealLineInCenter(lineNumber + 1)
+    editorRef.value.revealLineNearTop(lineNumber + 1)
     editorRef.value.setPosition({ lineNumber: lineNumber + 1, column: 1 })
     editorRef.value.focus()
   }

@@ -79,7 +79,29 @@ const setActiveByLine = (line: number) => {
   activeIndex.value = index
 }
 
-defineExpose({ headings, setActiveByLine })
+const setActiveByScrollTop = (scrollTop: number) => {
+  const previewEl = document.querySelector('.preview-container .markstream-vue')
+  if (!previewEl) return
+
+  const headingEls = previewEl.querySelectorAll('h1, h2, h3, h4, h5, h6')
+  const containerRect = previewEl.closest('.preview-scrollbar')?.getBoundingClientRect()
+  if (!containerRect) return
+
+  let idx = -1
+  for (let i = 0; i < headingEls.length; i++) {
+    const elTop = headingEls[i].getBoundingClientRect().top - containerRect.top
+    if (elTop <= scrollTop + 50) {
+      idx = i
+    } else {
+      break
+    }
+  }
+  if (idx >= 0 && idx < headings.value.length) {
+    activeIndex.value = idx
+  }
+}
+
+defineExpose({ headings, setActiveByLine, setActiveByScrollTop })
 </script>
 
 <style scoped lang="scss">

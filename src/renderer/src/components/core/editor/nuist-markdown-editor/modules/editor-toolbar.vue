@@ -7,156 +7,158 @@
       @wheel.prevent="handleWheel"
     >
       <div class="toolbar-inner p-1.5">
-        <!-- 左侧：菜单和历史 -->
-        <ElTooltip content="菜单" placement="bottom" :show-after="500">
-          <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
-            <NuistIconButton icon="ri:menu-line" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <ElDropdownItem command="exportMd">
-                  <div class="flex items-center gap-2">
-                    <NuistSvgIcon icon="ri:file-text-line" />
-                    <span>导出 Markdown</span>
-                  </div>
-                </ElDropdownItem>
-                <ElDropdownItem command="exportNotebook">
-                  <div class="flex items-center gap-2">
-                    <NuistSvgIcon icon="ri:folder-download-line" />
-                    <span>导出笔记库</span>
-                  </div>
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
-        </ElTooltip>
-
-        <ElTooltip content="历史记录" placement="bottom" :show-after="500">
-          <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
-            <NuistIconButton icon="ri:history-line" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <template v-if="filteredRecords.length > 0">
-                  <ElDropdownItem
-                    v-for="item in filteredRecords"
-                    :key="item.notebookId"
-                    :command="'history:' + item.notebookId"
-                  >
-                    <div class="flex items-center gap-2 max-w-56">
-                      <NuistSvgIcon icon="ri:book-open-line" class="text-primary shrink-0" />
-                      <span class="truncate text-xs">{{ item.name || '未命名笔记库' }}</span>
-                      <span class="text-xs text-g-500 shrink-0 ml-auto">{{
-                        formatTime(item.timestamp)
-                      }}</span>
+        <!-- 编辑工具（阅读模式下隐藏） -->
+        <template v-if="!isReadMode">
+          <!-- 左侧：菜单和历史 -->
+          <ElTooltip content="菜单" placement="bottom" :show-after="500">
+            <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
+              <NuistIconButton icon="ri:apps-line" />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem command="exportMd">
+                    <div class="flex items-center gap-2">
+                      <NuistSvgIcon icon="ri:file-text-line" />
+                      <span>导出 Markdown</span>
                     </div>
                   </ElDropdownItem>
-                </template>
-                <ElDropdownItem v-else disabled>
-                  <span class="text-g-400 text-xs">暂无历史记录</span>
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
-        </ElTooltip>
+                  <ElDropdownItem command="exportNotebook">
+                    <div class="flex items-center gap-2">
+                      <NuistSvgIcon icon="ri:folder-download-line" />
+                      <span>导出笔记库</span>
+                    </div>
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
+          </ElTooltip>
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="历史记录" placement="bottom" :show-after="500">
+            <ElDropdown trigger="click" placement="bottom-start" @command="handleCommand">
+              <NuistIconButton icon="ri:history-line" />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <template v-if="filteredRecords.length > 0">
+                    <ElDropdownItem
+                      v-for="item in filteredRecords"
+                      :key="item.notebookId"
+                      :command="'history:' + item.notebookId"
+                    >
+                      <div class="flex items-center gap-2 max-w-56">
+                        <NuistSvgIcon icon="ri:book-open-line" class="text-primary shrink-0" />
+                        <span class="truncate text-xs">{{ item.name || '未命名笔记库' }}</span>
+                        <span class="text-xs text-g-500 shrink-0 ml-auto">{{
+                          formatTime(item.timestamp)
+                        }}</span>
+                      </div>
+                    </ElDropdownItem>
+                  </template>
+                  <ElDropdownItem v-else disabled>
+                    <span class="text-g-400 text-xs">暂无历史记录</span>
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
+          </ElTooltip>
 
-        <!-- 编辑工具 -->
-        <ElTooltip content="撤销 (Ctrl+Z)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:arrow-go-back-line" @click="handleCommand('undo')" />
-        </ElTooltip>
-        <ElTooltip content="重做 (Ctrl+Y)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:arrow-go-forward-line" @click="handleCommand('redo')" />
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="撤销 (Ctrl+Z)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:arrow-go-back-line" @click="handleCommand('undo')" />
+          </ElTooltip>
+          <ElTooltip content="重做 (Ctrl+Y)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:arrow-go-forward-line" @click="handleCommand('redo')" />
+          </ElTooltip>
 
-        <ElTooltip content="加粗 (Ctrl+B)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:bold" @click="handleCommand('bold')" />
-        </ElTooltip>
-        <ElTooltip content="斜体 (Ctrl+I)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:italic" @click="handleCommand('italic')" />
-        </ElTooltip>
-        <ElTooltip content="删除线" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:strikethrough" @click="handleCommand('strikethrough')" />
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="加粗 (Ctrl+B)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:bold" @click="handleCommand('bold')" />
+          </ElTooltip>
+          <ElTooltip content="斜体 (Ctrl+I)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:italic" @click="handleCommand('italic')" />
+          </ElTooltip>
+          <ElTooltip content="删除线" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:strikethrough" @click="handleCommand('strikethrough')" />
+          </ElTooltip>
 
-        <ElTooltip content="标题 (Ctrl+1/2/3)" placement="bottom" :show-after="500">
-          <ElDropdown trigger="click" @command="handleCommand">
-            <NuistIconButton icon="ri:heading" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <ElDropdownItem v-for="i in 6" :key="i" :command="`heading${i}`">
-                  H{{ i }} 标题
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="标题 (Ctrl+1/2/3)" placement="bottom" :show-after="500">
+            <ElDropdown trigger="click" @command="handleCommand">
+              <NuistIconButton icon="ri:heading" />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem v-for="i in 6" :key="i" :command="`heading${i}`">
+                    H{{ i }} 标题
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
+          </ElTooltip>
 
-        <ElTooltip content="无序列表 (Ctrl+U)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:list-unordered" @click="handleCommand('ul')" />
-        </ElTooltip>
-        <ElTooltip content="有序列表 (Ctrl+Shift+U)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:list-ordered" @click="handleCommand('ol')" />
-        </ElTooltip>
-        <ElTooltip content="任务列表 (Ctrl+Alt+U)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:checkbox-line" @click="handleCommand('tasklist')" />
-        </ElTooltip>
-        <ElTooltip content="引用 (Ctrl+Q)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:double-quotes-l" @click="handleCommand('quote')" />
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="无序列表 (Ctrl+U)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:list-unordered" @click="handleCommand('ul')" />
+          </ElTooltip>
+          <ElTooltip content="有序列表 (Ctrl+Shift+U)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:list-ordered" @click="handleCommand('ol')" />
+          </ElTooltip>
+          <ElTooltip content="任务列表 (Ctrl+Alt+U)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:checkbox-line" @click="handleCommand('tasklist')" />
+          </ElTooltip>
+          <ElTooltip content="引用 (Ctrl+Q)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:double-quotes-l" @click="handleCommand('quote')" />
+          </ElTooltip>
 
-        <ElTooltip content="分隔线 (Ctrl+Shift+-)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:subtract-line" @click="handleCommand('hr')" />
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="分隔线 (Ctrl+Shift+-)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:subtract-line" @click="handleCommand('hr')" />
+          </ElTooltip>
 
-        <ElTooltip content="代码块 (Ctrl+Shift+`)" placement="bottom" :show-after="500">
-          <ElDropdown trigger="click" @command="handleCommand">
-            <NuistIconButton icon="ri:code-line" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <ElDropdownItem command="code-javascript">JavaScript</ElDropdownItem>
-                <ElDropdownItem command="code-typescript">TypeScript</ElDropdownItem>
-                <ElDropdownItem command="code-python">Python</ElDropdownItem>
-                <ElDropdownItem command="code-java">Java</ElDropdownItem>
-                <ElDropdownItem command="code-go">Go</ElDropdownItem>
-                <ElDropdownItem command="code-rust">Rust</ElDropdownItem>
-                <ElDropdownItem command="code-cpp">C++</ElDropdownItem>
-                <ElDropdownItem command="code-html">HTML</ElDropdownItem>
-                <ElDropdownItem command="code-css">CSS</ElDropdownItem>
-                <ElDropdownItem command="code-sql">SQL</ElDropdownItem>
-                <ElDropdownItem command="code-shell">Shell</ElDropdownItem>
-                <ElDropdownItem command="code-json">JSON</ElDropdownItem>
-                <ElDropdownItem command="code-yaml">YAML</ElDropdownItem>
-                <ElDropdownItem command="code-plain">纯文本</ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
-        </ElTooltip>
-        <ElTooltip content="链接 (Ctrl+K)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:link" @click="handleCommand('link')" />
-        </ElTooltip>
-        <ElTooltip content="图片 (Ctrl+Shift+I)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:image-line" @click="handleCommand('image')" />
-        </ElTooltip>
-        <ElTooltip content="表格 (Ctrl+Shift+T)" placement="bottom" :show-after="500">
-          <NuistIconButton icon="ri:table-line" @click="handleCommand('table')" />
-        </ElTooltip>
+          <ElDivider direction="vertical" />
 
-        <ElDivider direction="vertical" />
+          <ElTooltip content="代码块 (Ctrl+Shift+`)" placement="bottom" :show-after="500">
+            <ElDropdown trigger="click" @command="handleCommand">
+              <NuistIconButton icon="ri:code-line" />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem command="code-javascript">JavaScript</ElDropdownItem>
+                  <ElDropdownItem command="code-typescript">TypeScript</ElDropdownItem>
+                  <ElDropdownItem command="code-python">Python</ElDropdownItem>
+                  <ElDropdownItem command="code-java">Java</ElDropdownItem>
+                  <ElDropdownItem command="code-go">Go</ElDropdownItem>
+                  <ElDropdownItem command="code-rust">Rust</ElDropdownItem>
+                  <ElDropdownItem command="code-cpp">C++</ElDropdownItem>
+                  <ElDropdownItem command="code-html">HTML</ElDropdownItem>
+                  <ElDropdownItem command="code-css">CSS</ElDropdownItem>
+                  <ElDropdownItem command="code-sql">SQL</ElDropdownItem>
+                  <ElDropdownItem command="code-shell">Shell</ElDropdownItem>
+                  <ElDropdownItem command="code-json">JSON</ElDropdownItem>
+                  <ElDropdownItem command="code-yaml">YAML</ElDropdownItem>
+                  <ElDropdownItem command="code-plain">纯文本</ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
+          </ElTooltip>
+          <ElTooltip content="链接 (Ctrl+K)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:link" @click="handleCommand('link')" />
+          </ElTooltip>
+          <ElTooltip content="图片 (Ctrl+Shift+I)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:image-line" @click="handleCommand('image')" />
+          </ElTooltip>
+          <ElTooltip content="表格 (Ctrl+Shift+T)" placement="bottom" :show-after="500">
+            <NuistIconButton icon="ri:table-line" @click="handleCommand('table')" />
+          </ElTooltip>
 
-        <!-- 右侧：视图和设置 -->
+          <ElDivider direction="vertical" />
+        </template>
+
+        <!-- 视图和设置（始终可见） -->
         <ElTooltip content="目录" placement="bottom" :show-after="500">
           <NuistIconButton
-            icon="ri:list-ordered"
+            icon="ri:menu-3-line"
             :class="{ 'is-active': showOutline }"
             @click="emit('toggleOutline')"
           />
