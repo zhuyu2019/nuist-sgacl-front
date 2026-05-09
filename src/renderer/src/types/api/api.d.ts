@@ -233,6 +233,13 @@ declare namespace Api {
       pdfUrl?: string
       pdfName?: string
       keywords?: string
+      volume?: string
+      issue?: string
+      pages?: string
+      publisher?: string
+      bibType?: string
+      abstract?: string
+      url?: string
       tags?: Api.TagItem[]
       createTime?: string
       updateTime?: string
@@ -265,6 +272,23 @@ declare namespace Api {
       doi?: string
       publishYear?: number
       keywords?: string
+      volume?: string
+      issue?: string
+      pages?: string
+      publisher?: string
+      bibType?: string
+    }
+
+    /** 引用结果 */
+    interface CitationResult {
+      format: string
+      text: string
+      bibtex: string
+    }
+
+    /** 批量引用结果 */
+    interface BatchCitationResult {
+      items: { id: string; text: string; bibtex: string }[]
     }
   }
 

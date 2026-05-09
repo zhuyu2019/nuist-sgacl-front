@@ -14,6 +14,7 @@
         <template #left>
           <ElSpace wrap>
             <ElButton @click="showDialog('add')" v-ripple>新增论文</ElButton>
+            <ElButton v-if="selectedRows.length > 0" @click="handleBatchExport">导出选中 ({{ selectedRows.length }})</ElButton>
           </ElSpace>
         </template>
       </NuistTableHeader>
@@ -37,6 +38,12 @@
         :paper-data="currentPaperData"
         @submit="handleDialogSubmit"
       />
+
+      <!-- 引用弹窗 -->
+      <CitationDialog v-model:visible="citationVisible" :paper-id="citationPaperId" />
+
+      <!-- 详情弹窗 -->
+      <PaperDetailDialog v-model:visible="detailVisible" :paper-id="detailPaperId" />
     </ElCard>
   </div>
 </template>
@@ -47,9 +54,11 @@ import { useTable } from '@/hooks/core/useTable'
 import { fetchGetPaperList, fetchDeletePaper } from '@/api/paper-manage'
 import PaperSearch from './modules/paper-search.vue'
 import PaperDialog from './modules/paper-dialog.vue'
+import CitationDialog from './modules/citation-dialog.vue'
+import PaperDetailDialog from './modules/paper-detail-dialog.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { DialogType } from '@/types'
-import { fetchUpdatePaper } from '@/api/paper-manage'
+import { fetchUpdatePaper, fetchBatchExportBib } from '@/api/paper-manage'
 
 defineOptions({ name: 'PaperManage' })
 
@@ -62,6 +71,10 @@ const currentPaperData = ref<Partial<PaperListItem>>({})
 
 // 选中行
 const selectedRows = ref<PaperListItem[]>([])
+const citationVisible = ref(false)
+const citationPaperId = ref('')
+const detailVisible = ref(false)
+const detailPaperId = ref('')
 
 // 搜索表单
 const searchForm = ref({
@@ -146,41 +159,26 @@ const {
       {
         prop: 'title',
         label: '论文标题',
-        minWidth: 200,
+        minWidth: 320,
         align: 'center',
-        showOverflowTooltip: true
+        showOverflowTooltip: true,
+        formatter: (row: PaperListItem) =>
+          h('span', {
+            class: 'cursor-pointer text-primary hover:underline',
+            onClick: () => { detailPaperId.value = row.id; detailVisible.value = true }
+          }, row.title || '-')
       },
       {
         prop: 'authors',
         label: '作者',
-        minWidth: 150,
+        minWidth: 220,
         align: 'center',
         showOverflowTooltip: true
-      },
-      {
-        prop: 'journal',
-        label: '期刊',
-        minWidth: 150,
-        align: 'center',
-        showOverflowTooltip: true
-      },
-      {
-        prop: 'doi',
-        label: 'DOI',
-        minWidth: 150,
-        align: 'center',
-        showOverflowTooltip: true
-      },
-      {
-        prop: 'publishYear',
-        label: '发表年份',
-        width: 100,
-        align: 'center'
       },
       {
         prop: 'tags',
         label: '标签',
-        minWidth: 180,
+        minWidth: 420,
         align: 'center',
         formatter: (row: PaperListItem) =>
           h('div', { class: 'flex flex-wrap gap-1 justify-center' }, [
@@ -209,15 +207,60 @@ const {
           ])
       },
       {
+        prop: 'journal',
+        label: '期刊',
+        minWidth: 150,
+        align: 'center',
+        showOverflowTooltip: true
+      },
+      {
+        prop: 'doi',
+        label: 'DOI',
+        minWidth: 150,
+        align: 'center',
+        showOverflowTooltip: true
+      },
+      {
+        prop: 'publishYear',
+        label: '发表年份',
+        minWidth: 100,
+        align: 'center'
+      },
+      {
+        prop: 'volume',
+        label: '卷号',
+        minWidth: 80,
+        align: 'center'
+      },
+      {
+        prop: 'issue',
+        label: '期号',
+        minWidth: 80,
+        align: 'center'
+      },
+      {
+        prop: 'pages',
+        label: '页码',
+        minWidth: 100,
+        align: 'center'
+      },
+      {
+        prop: 'publisher',
+        label: '出版社',
+        minWidth: 150,
+        align: 'center',
+        showOverflowTooltip: true
+      },
+      {
         prop: 'createTime',
         label: '创建时间',
-        width: 170,
+        minWidth: 170,
         align: 'center'
       },
       {
         prop: 'operation',
         label: '操作',
-        width: 280,
+        minWidth: 340,
         align: 'center',
         fixed: 'right',
         formatter: (row) =>
@@ -243,6 +286,13 @@ const {
                     a.click()
                   }
                 }),
+              h(NuistButtonTable, {
+                icon: 'ri:file-text-line',
+                buttonBgColor: 'rgba(128, 128, 128, 0.12)',
+                iconColor: '#808080',
+                tooltip: '引用',
+                onClick: () => showCitation(row)
+              }),
               h(NuistButtonTable, {
                 type: 'edit',
                 onClick: () => showDialog('edit', row)
@@ -321,6 +371,22 @@ const handleDialogSubmit = async () => {
  */
 const handleSelectionChange = (selection: PaperListItem[]): void => {
   selectedRows.value = selection
-  console.log('选中行数据:', selectedRows.value)
+}
+
+const showCitation = (row: PaperListItem) => {
+  citationPaperId.value = row.id
+  citationVisible.value = true
+}
+
+const handleBatchExport = async () => {
+  if (selectedRows.value.length === 0) return
+  try {
+    const res = await fetchBatchExportBib(selectedRows.value.map(r => r.id))
+    const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+    window.api?.openDownloadWindow(`${baseUrl}${res.url}`, res.name)
+    ElMessage.success('导出成功')
+  } catch {
+    ElMessage.error('导出失败')
+  }
 }
 </script>

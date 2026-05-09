@@ -74,6 +74,44 @@
         <ElInput v-model="formData.keywords" placeholder="请输入关键词，多个用逗号分隔" />
       </ElFormItem>
 
+      <!-- 卷号 + 期号 + 页码 -->
+      <ElRow :gutter="20">
+        <ElCol :span="8">
+          <ElFormItem label="卷号">
+            <ElInput v-model="formData.volume" placeholder="卷号" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="8">
+          <ElFormItem label="期号">
+            <ElInput v-model="formData.issue" placeholder="期号" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="8">
+          <ElFormItem label="页码">
+            <ElInput v-model="formData.pages" placeholder="如 1-10" />
+          </ElFormItem>
+        </ElCol>
+      </ElRow>
+
+      <!-- 出版社 + 原文链接 -->
+      <ElRow :gutter="20">
+        <ElCol :span="12">
+          <ElFormItem label="出版社">
+            <ElInput v-model="formData.publisher" placeholder="请输入出版社" />
+          </ElFormItem>
+        </ElCol>
+        <ElCol :span="12">
+          <ElFormItem label="原文链接">
+            <ElInput v-model="formData.url" placeholder="请输入原文链接" />
+          </ElFormItem>
+        </ElCol>
+      </ElRow>
+
+      <!-- 摘要 -->
+      <ElFormItem label="摘要">
+        <ElInput v-model="formData.abstract" type="textarea" :rows="4" placeholder="请输入摘要" />
+      </ElFormItem>
+
     </ElForm>
 
     <template #footer>
@@ -131,7 +169,13 @@ const formData = reactive({
   publishYear: undefined as number | undefined,
   pdfUrl: '',
   pdfName: '',
-  keywords: ''
+  keywords: '',
+  volume: '',
+  issue: '',
+  pages: '',
+  publisher: '',
+  url: '',
+  abstract: ''
 })
 
 const titlePlaceholder = computed(() => {
@@ -155,7 +199,13 @@ const initFormData = () => {
     publishYear: isEdit && row ? row.publishYear : undefined,
     pdfUrl: isEdit && row ? row.pdfUrl || '' : '',
     pdfName: isEdit && row ? row.pdfName || '' : '',
-    keywords: isEdit && row ? row.keywords || '' : ''
+    keywords: isEdit && row ? row.keywords || '' : '',
+    volume: isEdit && row ? row.volume || '' : '',
+    issue: isEdit && row ? row.issue || '' : '',
+    pages: isEdit && row ? row.pages || '' : '',
+    publisher: isEdit && row ? row.publisher || '' : '',
+    url: isEdit && row ? row.url || '' : '',
+    abstract: isEdit && row ? row.abstract || '' : ''
   })
 
   fileList.value = []
@@ -244,6 +294,10 @@ const handleParse = async () => {
     if (res.doi) formData.doi = res.doi
     if (res.publishYear) formData.publishYear = res.publishYear
     if (res.keywords) formData.keywords = res.keywords
+    if (res.volume) formData.volume = res.volume
+    if (res.issue) formData.issue = res.issue
+    if (res.pages) formData.pages = res.pages
+    if (res.publisher) formData.publisher = res.publisher
 
     ElMessage.success('解析成功')
   } catch (error) {
@@ -269,7 +323,13 @@ const handleSubmit = async () => {
       publishYear: formData.publishYear,
       pdfUrl: formData.pdfUrl,
       pdfName: formData.pdfName,
-      keywords: formData.keywords
+      keywords: formData.keywords,
+      volume: formData.volume || undefined,
+      issue: formData.issue || undefined,
+      pages: formData.pages || undefined,
+      publisher: formData.publisher || undefined,
+      url: formData.url || undefined,
+      abstract: formData.abstract || undefined
     }
 
     let paperId: string | undefined

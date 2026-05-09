@@ -102,3 +102,44 @@ export function fetchParsePaper(params: Api.PaperManage.PaperParseParams) {
     params
   })
 }
+
+/** 获取单篇引用 */
+export function fetchCitation(paperId: string, format = 'gb7714') {
+  return request.get<Api.PaperManage.CitationResult>({
+    url: `/api/paper/${paperId}/citation`,
+    params: { format }
+  })
+}
+
+/** 批量获取引用 */
+export function fetchBatchCitations(paperIds: string[], format = 'gb7714') {
+  return request.post<Api.PaperManage.BatchCitationResult>({
+    url: '/api/paper/citations',
+    params: { paper_ids: paperIds, format }
+  })
+}
+
+/** 下载单篇 .bib 文件（返回下载 URL） */
+export function fetchExportBib(paperId: string) {
+  return request.get<{ url: string; name: string }>({
+    url: `/api/paper/${paperId}/export-bib`
+  })
+}
+
+/** 批量下载 .bib 文件（返回下载 URL） */
+export function fetchBatchExportBib(paperIds: string[]) {
+  return request.post<{ url: string; name: string }>({
+    url: '/api/paper/export-bib',
+    params: { paper_ids: paperIds }
+  })
+}
+
+/** 下载 Blob 为文件 */
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
