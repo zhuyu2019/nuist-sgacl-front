@@ -58,6 +58,13 @@
       />
     </div>
     <EditorSettingsDialog v-model:visible="showSettingsDialog" />
+
+    <NuistExportProgress
+      v-model="exportVisible"
+      :progress="exportProgress"
+      :message="exportMessage"
+      :error="exportError"
+    />
   </div>
 </template>
 
@@ -76,6 +83,9 @@ import {
 import { useNotebookHistoryStore } from '@/store/modules/notebookHistory'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 import { useStudyTimer } from '@/hooks/useStudyTimer'
+import { fetchTaskStatus } from '@/api/knowledge'
+import { useTaskStore } from '@/store/modules/task'
+import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
 
 defineOptions({ name: 'NoteEditor' })
 
@@ -164,8 +174,52 @@ const handleMaximize = () => {
   isMaximized.value = !isMaximized.value
 }
 
+const taskStore = useTaskStore()
+const exportVisible = ref(false)
+const exportProgress = ref(0)
+const exportMessage = ref('')
+const exportError = ref(false)
+
 const getExportBaseUrl = () => {
   return import.meta.env.VITE_API_PROXY_URL || window.location.origin
+}
+
+function startExport(taskId: string) {
+  exportVisible.value = true
+  exportProgress.value = 0
+  exportMessage.value = '正在请求…'
+  exportError.value = false
+
+  taskStore.subscribe(taskId)
+
+  const stopWatch = watch(
+    () => taskStore.getTask(taskId),
+    (p) => {
+      if (!p) return
+      exportProgress.value = p.progress ?? 0
+      exportMessage.value = p.message ?? ''
+      if (p.state === 'SUCCESS') {
+        exportProgress.value = 100
+        exportMessage.value = '导出完成'
+        stopWatch()
+        fetchTaskStatus(taskId).then((d: any) => {
+          if (d?.download_token) {
+            window.api?.openDownloadWindow(
+              `${getExportBaseUrl()}/api/notebook/download/${d.download_token}`,
+              d.filename || 'export.zip'
+            )
+          }
+        })
+        // setTimeout(() => { exportVisible.value = false }, 2000)
+      } else if (p.state === 'FAILURE') {
+        exportMessage.value = p.message || '导出失败'
+        exportError.value = true
+        stopWatch()
+        // setTimeout(() => { exportVisible.value = false }, 2000)
+      }
+    },
+    { immediate: true }
+  )
 }
 
 const exportMarkdown = async () => {
@@ -175,8 +229,7 @@ const exportMarkdown = async () => {
   }
   try {
     const res = await fetchExportNote(currentNoteInfo.value.id)
-    const base = getExportBaseUrl()
-    window.api?.openDownloadWindow(base + res.url, res.name)
+    startExport(res.taskId)
   } catch (error) {
     console.error('导出失败:', error)
     ElMessage.error('导出失败')
@@ -194,8 +247,7 @@ const exportNotebook = async () => {
     }
 
     const res = await fetchExportNotebook(notebookId.value)
-    const base = getExportBaseUrl()
-    window.api?.openDownloadWindow(base + res.url, res.name)
+    startExport(res.taskId)
   } catch (error) {
     console.error('导出笔记库失败:', error)
     ElMessage.error('导出失败')
@@ -345,4 +397,5 @@ onUnmounted(() => {
 }
 
 .is-pinned { color: var(--el-color-primary) !important; }
+
 </style>

@@ -727,33 +727,57 @@ declare namespace Api {
 
   namespace Knowledge {
     interface KnowledgeItem {
-      id: number
+      id: string
       name: string
+      category: string
       description: string
       status: number
       chunkCount: number
+      chunkSize: number | null
+      chunkOverlap: number | null
       createdAt: string
       updatedAt: string
     }
 
     interface DocumentItem {
-      id: number
-      knowledgeId: number
+      id: string
+      knowledgeId: string
       sourceType: string
-      sourceId: number | null
+      sourceId: string | null
       title: string
       chunkCount: number
       fileUrl: string
       fileName: string
       status: number
+      progress: number
+      progressMessage: string
+      taskId: string
       createdAt: string
     }
 
+    interface UploadResult {
+      id: string
+      taskId: string
+      knowledgeId: string
+      title: string
+      status: number
+      progress: number
+      progressMessage: string
+    }
+
     interface AvailableItem {
-      id: number
+      id: string
       title: string
       type: string
       authors?: string
+    }
+
+    interface RetrieveTestResult {
+      text: string
+      score: number
+      chunk_index: number
+      title: string
+      doc_id: string
     }
   }
 }

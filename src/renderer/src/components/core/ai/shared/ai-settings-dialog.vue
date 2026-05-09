@@ -71,6 +71,23 @@
             </div>
           </div>
 
+          <ElFormItem label="启用工具">
+            <ElSwitch v-model="toolsEnabled" />
+          </ElFormItem>
+          <div v-if="toolsEnabled" class="tools-list">
+            <div class="tool-group" style="margin-bottom:0">
+              <div class="tool-group-label">选择工具</div>
+              <div class="agent-tools-area">
+                <ElCheckboxGroup v-model="allowedTools">
+                  <ElCheckbox v-for="t in mainTools" :key="t.name" :value="t.name">
+                    <NuistSvgIcon :icon="'ri:' + t.icon + '-line'" :size="14" class="tool-icon" />
+                    <span>{{ t.label }}</span>
+                  </ElCheckbox>
+                </ElCheckboxGroup>
+              </div>
+            </div>
+          </div>
+
           <ElFormItem label="知识库 RAG">
             <ElSwitch v-model="ragEnabled" />
           </ElFormItem>
@@ -90,6 +107,13 @@
               <div class="tool-group-label">检索条数 (Top-K)</div>
               <ElInputNumber v-model="ragTopK" :min="1" :max="20" :step="1" style="width:100%" />
             </div>
+            <div class="tool-group" style="margin-bottom:0;margin-top:12px">
+              <div class="tool-group-label">最小相似度 ({{ ragMinScore }})</div>
+              <ElSlider v-model="ragMinScore" :min="0" :max="1" :step="0.05" />
+            </div>
+            <ElButton type="primary" size="small" plain style="margin-top:12px;width:100%" @click="handleTestRetrieval" :disabled="!ragKnowledgeId">
+              测试检索
+            </ElButton>
           </div>
 
           <ElFormItem label="网络代理">
@@ -121,13 +145,32 @@
       </div>
     </div>
   </ElDrawer>
+<ElDialog v-model="testDialogVisible" title="检索测试" width="600px" append-to-body destroy-on-close>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <ElInput v-model="testQuery" placeholder="输入测试查询文字..." @keyup.enter="doRetrieveTest" />
+      <ElButton type="primary" :loading="testLoading" @click="doRetrieveTest">检索</ElButton>
+    </div>
+    <div v-if="testResults.length === 0 && !testLoading" style="color:#999;text-align:center;padding:32px">
+      输入查询文字后点击"检索"
+    </div>
+    <ElScrollbar max-height="400px">
+      <div v-for="(item, idx) in testResults" :key="idx" class="test-retrieval-item">
+        <div class="test-retrieval-header">
+          <span class="test-retrieval-title">{{ item.title }}</span>
+          <ElTag :type="scoreTagType(item.score)" size="small">{{ (item.score * 100).toFixed(1) }}%</ElTag>
+        </div>
+        <ElScrollbar max-height="80px" class="test-retrieval-text"><div>{{ item.text }}</div></ElScrollbar>
+        <div class="test-retrieval-meta">分块 #{{ item.chunk_index }} · 文档ID: {{ item.doc_id }}</div>
+      </div>
+    </ElScrollbar>
+  </ElDialog>
 </template>
 
 <script setup lang="ts">
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import { uploadImage } from '@/api/upload'
 import { fetchGetToolList, fetchGetAvailableKeys } from '@/api/ai-chat'
-import { fetchKnowledgeList } from '@/api/knowledge'
+import { fetchKnowledgeList, fetchRetrieveTest } from '@/api/knowledge'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import aiDefaultAvatar from '@/assets/images/avatar/avatar10.webp'
 
@@ -166,8 +209,9 @@ const proxyUrl = ref('http://127.0.0.1:7890')
 const proxyTools = ref<string[]>([])
 
 const ragEnabled = ref(false)
-const ragKnowledgeId = ref<number | undefined>(undefined)
+const ragKnowledgeId = ref<string | number | undefined>(undefined)
 const ragTopK = ref(5)
+const ragMinScore = ref(0.65)
 const kbList = ref<Api.Knowledge.KnowledgeItem[]>([])
 
 const toolList = ref<Api.AiManage.ToolItem[]>([])
@@ -248,6 +292,9 @@ watch(drawerVisible, (val) => {
     })
     fetchKnowledgeList().then((res) => {
       kbList.value = res.records || []
+      if (ragKnowledgeId.value && !kbList.value.some((kb) => String(kb.id) === String(ragKnowledgeId.value))) {
+        ragKnowledgeId.value = undefined
+      }
     }).catch(() => {
       kbList.value = []
     })
@@ -268,8 +315,9 @@ watch(drawerVisible, (val) => {
     proxyTools.value = [...(store.proxyTools || [])]
     enabledAgents.value = [...(settings.enabledAgents || [])]
     ragEnabled.value = settings.ragEnabled ?? false
-    ragKnowledgeId.value = settings.ragKnowledgeId
+    ragKnowledgeId.value = settings.ragKnowledgeId != null ? String(settings.ragKnowledgeId) : undefined
     ragTopK.value = settings.ragTopK ?? 5
+    ragMinScore.value = settings.ragMinScore ?? 0.65
     const savedAgentTools = settings.agentTools || {}
     for (const key of Object.keys(savedAgentTools)) {
       agentToolsMap[key] = [...savedAgentTools[key]]
@@ -322,6 +370,7 @@ const handleSave = () => {
       ragEnabled: ragEnabled.value,
       ragKnowledgeId: ragKnowledgeId.value,
       ragTopK: ragTopK.value,
+      ragMinScore: ragMinScore.value,
     })
   }
   store.setSortOrder(sortOrder.value)
@@ -335,6 +384,42 @@ const handleSave = () => {
 }
 
 const handleClose = () => { drawerVisible.value = false }
+
+const testDialogVisible = ref(false)
+const testQuery = ref('')
+const testLoading = ref(false)
+const testResults = ref<Api.Knowledge.RetrieveTestResult[]>([])
+
+const scoreTagType = (score: number) => {
+  if (score >= 0.8) return 'success'
+  if (score >= 0.7) return 'warning'
+  return 'danger'
+}
+
+const handleTestRetrieval = () => {
+  testQuery.value = ''
+  testResults.value = []
+  testDialogVisible.value = true
+}
+
+const doRetrieveTest = async () => {
+  if (!testQuery.value.trim()) return
+  if (!ragKnowledgeId.value) return
+
+  testLoading.value = true
+  try {
+    const res = await fetchRetrieveTest(ragKnowledgeId.value, {
+      query: testQuery.value.trim(),
+      top_k: ragTopK.value,
+      min_score: ragMinScore.value,
+    })
+    testResults.value = res || []
+  } catch {
+    testResults.value = []
+  } finally {
+    testLoading.value = false
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -462,6 +547,48 @@ const handleClose = () => { drawerVisible.value = false }
   }
 
 
+}
+
+.test-retrieval-item {
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.test-retrieval-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.test-retrieval-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  margin-right: 8px;
+}
+
+.test-retrieval-text {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  line-height: 1.6;
+  word-break: break-all;
+
+  :deep(.el-scrollbar__view) {
+    padding: 0 4px 0 0;
+  }
+}
+
+.test-retrieval-meta {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  margin-top: 6px;
 }
 
 .drawer-footer {

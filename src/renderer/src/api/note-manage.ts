@@ -103,7 +103,7 @@ export function fetchDeleteNote(noteId: string) {
  * 导出单篇笔记（生成临时文件）
  */
 export function fetchExportNote(noteId: string) {
-  return request.post<{ url: string; name: string }>({
+  return request.post<{ taskId: string }>({
     url: `/api/notebook/note/${noteId}/export`
   })
 }
@@ -112,7 +112,7 @@ export function fetchExportNote(noteId: string) {
  * 导出笔记库（生成临时 ZIP 文件）
  */
 export function fetchExportNotebook(notebookId: string) {
-  return request.post<{ url: string; name: string }>({
+  return request.post<{ taskId: string }>({
     url: `/api/notebook/${notebookId}/export`
   })
 }

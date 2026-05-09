@@ -49,8 +49,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         if (m.role === 'assistant') {
           if (!currentGroup) {
             currentGroup = {
-              id: m.id, role: 'assistant', content: '', thinkingContent: '',
-              showThinking: false, toolRounds: [], showToolCalls: false,
+              id: m.id, role: 'assistant', content: '',
               createdAt: m.createdAt, segments: []
             }
             grouped.push(currentGroup)
@@ -61,6 +60,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           if (m.completionTokens) currentGroup.completion_tokens = m.completionTokens
           if (m.reasoningTokens) currentGroup.reasoning_tokens = m.reasoningTokens
           if (m.durationMs) currentGroup.duration_ms = m.durationMs
+          if (m.citations) currentGroup.citations = m.citations
 
           const hasAgentSeg = currentGroup.segments?.some((s: any) => s.type === 'agent')
 
@@ -73,17 +73,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
                 showThinking: false
               })
             } else {
-              const existing = currentGroup.segments[0]
-              if (existing?.type === 'thinking') {
-                existing.thinkingContent = (existing.thinkingContent || '') + '\n\n' + m.thinkingContent
-              } else {
-                currentGroup.segments.unshift({
-                  _id: Date.now() + Math.random(),
-                  type: 'thinking',
-                  thinkingContent: m.thinkingContent,
-                  showThinking: false
-                })
-              }
+              currentGroup.segments.push({
+                _id: Date.now() + Math.random(),
+                type: 'thinking',
+                thinkingContent: m.thinkingContent,
+                showThinking: false
+              })
             }
           }
 
@@ -100,7 +95,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
                   if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
                   return { ...c, arguments: args || {} }
                 })
-                currentGroup.toolRounds.push({ calls })
+                currentGroup.segments.push({
+                  _id: Date.now() + Math.random(),
+                  type: 'tool',
+                  calls,
+                  showToolCalls: false
+                })
               }
 
               for (const ac of agentCalls) {
@@ -201,6 +201,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
       conversationId: convId,
       role: 'assistant',
       content: '',
+      citations: [],
       segments: [],
       createdAt: new Date().toISOString()
     }
@@ -227,7 +228,8 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {},
         ragEnabled: ctxSettings.ragEnabled,
         ragKnowledgeId: ctxSettings.ragKnowledgeId,
-        ragTopK: ctxSettings.ragTopK
+        ragTopK: ctxSettings.ragTopK,
+        ragMinScore: ctxSettings.ragMinScore,
       },
       {
         onChunk: (chunk) => {
@@ -235,6 +237,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           const idx = messages.value.findIndex(m => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].content += chunk
+          }
+        },
+        onCitations: (citations) => {
+          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          if (idx !== -1) {
+            messages.value[idx].citations = citations
           }
         },
         onDone: (data) => {

@@ -37,6 +37,14 @@ interface AgentChunkInfo {
   data: any
 }
 
+interface CitationInfo {
+  index: number
+  title: string
+  doc_id: string
+  chunk_index: number
+  kb_id: string
+}
+
 interface StreamCallbacks {
   onChunk: (chunk: string) => void
   onDone: (data: { conversationId: string; messageId: string; usage?: UsageInfo }) => void
@@ -46,6 +54,7 @@ interface StreamCallbacks {
   onToolResult?: (result: ToolResultInfo) => void
   onUsage?: (usage: UsageInfo) => void
   onAgentChunk?: (chunk: AgentChunkInfo) => void
+  onCitations?: (citations: CitationInfo[]) => void
 }
 
 export function useStreamResponse() {
@@ -89,12 +98,13 @@ export function useStreamResponse() {
       enabledAgents?: string[]
       agentTools?: Record<string, string[]>
       ragEnabled?: boolean
-      ragKnowledgeId?: number
+      ragKnowledgeId?: string | number
       ragTopK?: number
+      ragMinScore?: number
     },
     callbacks: StreamCallbacks
   ) => {
-    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult, onUsage, onAgentChunk } = callbacks
+    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult, onUsage, onAgentChunk, onCitations } = callbacks
     isGenerating.value = true
 
     try {
@@ -126,6 +136,7 @@ export function useStreamResponse() {
       const decoder = new TextDecoder()
       let buffer = ''
       let hasDone = false
+      let currentEvent = ''
 
       while (true) {
         const { done, value } = await reader.read()
@@ -142,7 +153,7 @@ export function useStreamResponse() {
         let eventData = ''
         for (const line of lines) {
           if (line.startsWith('event: ')) {
-            continue
+            currentEvent = line.slice(7)
           } else if (line.startsWith('data: ')) {
             eventData = line.slice(6)
           } else if (line === '' && eventData) {
@@ -165,10 +176,6 @@ export function useStreamResponse() {
                   usage: data.usage
                 })
                 return
-              }
-
-              if (data.usage && onUsage) {
-                onUsage(data.usage)
               }
 
               if (data.tool_calls && onToolCalls) {
@@ -194,10 +201,16 @@ export function useStreamResponse() {
               if (data.agent_chunk && onAgentChunk) {
                 onAgentChunk(data.agent_chunk)
               }
+
+              if (currentEvent === 'citations' && onCitations && Array.isArray(data)) {
+                console.warn('[sse] citations event received', data.length, 'items')
+                onCitations(data)
+              }
             } catch {
               // JSON 解析失败，忽略
             }
             eventData = ''
+            currentEvent = ''
           }
         }
       }

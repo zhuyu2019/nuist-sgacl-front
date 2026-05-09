@@ -9,7 +9,7 @@
             @refresh="loadKnowledgeBases"
           >
             <template #left>
-              <ElButton v-ripple @click="showKbDialog('add')">新建知识库</ElButton>
+              <ElButton v-ripple @click="showKbDialog('add')">{{ t('knowledge.createKb') }}</ElButton>
             </template>
           </NuistTableHeader>
 
@@ -19,11 +19,14 @@
             :columns="kbColumns"
             :data="kbList"
             :stripe="false"
+            :pagination="kbPagination"
             highlight-current-row
             @current-change="handleKbSelect"
+            @pagination:size-change="handleKbSizeChange"
+            @pagination:current-change="handleKbCurrentChange"
           >
             <template #empty>
-              <ElEmpty description="暂无知识库, 点击「新建」创建" />
+              <ElEmpty :description="t('knowledge.noKb')" />
             </template>
           </NuistTable>
         </ElCard>
@@ -42,11 +45,11 @@
                 :disabled="!currentKbId"
                 v-ripple
                 @click="showAddDocDialog"
-              >添加文档</ElButton>
+              >{{ t('knowledge.addDoc') }}</ElButton>
             </template>
           </NuistTableHeader>
 
-          <ElEmpty v-if="!currentKbId" description="请先选择左侧知识库" />
+          <ElEmpty v-if="!currentKbId" :description="t('knowledge.selectKb')" />
           <NuistTable
             v-else
             row-key="id"
@@ -54,9 +57,12 @@
             :columns="docColumns"
             :data="docList"
             :stripe="false"
+            :pagination="docPagination"
+            @pagination:size-change="handleDocSizeChange"
+            @pagination:current-change="handleDocCurrentChange"
           >
             <template #empty>
-              <ElEmpty description="知识库为空, 点击「添加文档」导入" />
+              <ElEmpty :description="t('knowledge.noDoc')" />
             </template>
           </NuistTable>
         </ElCard>
@@ -75,10 +81,19 @@
       :knowledge-id="currentKbId"
       @success="handleAddDocSuccess"
     />
+
+    <NuistExportProgress
+      v-model="taskProgressVisible"
+      title="正在处理文档..."
+      :progress="taskProgress"
+      :message="taskProgressMessage"
+      :error="taskProgressError"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useTableColumns } from '@/hooks/core/useTableColumns'
 import {
   fetchKnowledgeList,
@@ -87,28 +102,38 @@ import {
   fetchDeleteDocument,
   fetchRebuildDocument,
 } from '@/api/knowledge'
+import { fetchGetDictDataByType } from '@/api/system-manage'
 import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
 import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
+import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import { fetchTaskStatus } from '@/api/knowledge'
+import { useTaskStore } from '@/store/modules/task'
 import KbDialog from './modules/kb-dialog.vue'
 import AddDocDialog from './modules/add-doc-dialog.vue'
 
 defineOptions({ name: 'AiKnowledge' })
+
+const { t } = useI18n()
 
 type KnowledgeItem = Api.Knowledge.KnowledgeItem
 type DocumentItem = Api.Knowledge.DocumentItem
 
 const kbLoading = ref(false)
 const kbList = ref<KnowledgeItem[]>([])
-const currentKbId = ref<number>(0)
+const currentKbId = ref<string>('')
 
 const docLoading = ref(false)
 const docList = ref<DocumentItem[]>([])
 
+const kbPagination = reactive({ current: 1, size: 10, total: 0 })
+const docPagination = reactive({ current: 1, size: 10, total: 0 })
+
 const loadKnowledgeBases = async () => {
   kbLoading.value = true
   try {
-    const res = await fetchKnowledgeList()
+    const res = await fetchKnowledgeList({ page: kbPagination.current, pageSize: kbPagination.size })
     kbList.value = res.records || []
+    kbPagination.total = res.total || 0
   } catch (error) {
     console.error('获取知识库列表失败:', error)
   } finally {
@@ -120,8 +145,9 @@ const loadDocuments = async () => {
   if (!currentKbId.value) return
   docLoading.value = true
   try {
-    const res = await fetchDocumentList(currentKbId.value)
+    const res = await fetchDocumentList(currentKbId.value, { page: docPagination.current, pageSize: docPagination.size })
     docList.value = res.records || []
+    docPagination.total = res.total || 0
   } catch (error) {
     console.error('获取文档列表失败:', error)
   } finally {
@@ -136,45 +162,76 @@ const handleKbSelect = (row: KnowledgeItem) => {
   }
 }
 
-const statusMap: Record<number, { label: string; type: 'info' | 'warning' | 'success' | 'danger' }> = {
-  0: { label: '空', type: 'info' },
-  1: { label: '构建中', type: 'warning' },
-  2: { label: '就绪', type: 'success' },
-  3: { label: '失败', type: 'danger' },
-}
+const getStatusMap = () => ({
+  0: { label: t('knowledge.status.empty'), type: 'info' as const },
+  1: { label: t('knowledge.status.building'), type: 'warning' as const },
+  2: { label: t('knowledge.status.ready'), type: 'success' as const },
+  3: { label: t('knowledge.status.failed'), type: 'danger' as const },
+})
 
-const sourceTypeMap: Record<string, string> = {
-  paper: '论文',
-  note: '笔记',
-  upload: '上传',
+const getSourceTypeMap = () => ({
+  paper: t('knowledge.source.paper'),
+  note: t('knowledge.source.note'),
+  upload: t('knowledge.source.upload'),
+})
+
+const categoryMap = ref<Record<string, { label: string; value: string }>>({})
+
+const loadCategoryDict = async () => {
+  try {
+    const data = await fetchGetDictDataByType('knowledge_category')
+    data.forEach((item) => {
+      categoryMap.value[item.dictValue] = {
+        label: item.dictLabel,
+        value: item.dictValue,
+      }
+    })
+  } catch (error) {
+    console.error('加载分类字典失败:', error)
+  }
 }
 
 const { columns: kbColumns } = useTableColumns(() => [
   {
     prop: 'name',
-    label: '知识库名称',
+    label: t('knowledge.table.name'),
     minWidth: 120,
     align: 'center',
   },
   {
+    prop: 'category',
+    label: t('knowledge.table.category'),
+    width: 100,
+    align: 'center',
+    formatter: (row: KnowledgeItem) => {
+      if (!row.category) return '-'
+      const cat = categoryMap.value[row.category]
+      if (cat) {
+        return h(ElTag, { type: 'primary' }, () => cat.label)
+      }
+      return row.category
+    },
+  },
+  {
     prop: 'status',
-    label: '状态',
+    label: t('knowledge.table.status'),
     width: 90,
     align: 'center',
     formatter: (row: KnowledgeItem) => {
+      const statusMap = getStatusMap()
       const s = statusMap[row.status] || statusMap[0]
       return h(ElTag, { type: s.type }, () => s.label)
     },
   },
   {
     prop: 'chunkCount',
-    label: '分块数',
+    label: t('knowledge.table.chunkCount'),
     width: 80,
     align: 'center',
   },
   {
     prop: 'operation',
-    label: '操作',
+    label: t('knowledge.table.operation'),
     width: 100,
     align: 'center',
     fixed: 'right',
@@ -192,42 +249,46 @@ const { columns: kbColumns } = useTableColumns(() => [
 const { columns: docColumns } = useTableColumns(() => [
   {
     prop: 'title',
-    label: '文档名称',
+    label: t('knowledge.table.docName'),
     minWidth: 180,
     align: 'center',
   },
   {
     prop: 'sourceType',
-    label: '来源',
+    label: t('knowledge.table.source'),
     width: 80,
     align: 'center',
-    formatter: (row: DocumentItem) => sourceTypeMap[row.sourceType] || row.sourceType,
+    formatter: (row: DocumentItem) => {
+      const sourceTypeMap = getSourceTypeMap()
+      return sourceTypeMap[row.sourceType] || row.sourceType
+    },
   },
   {
     prop: 'chunkCount',
-    label: '分块数',
+    label: t('knowledge.table.chunkCount'),
     width: 80,
     align: 'center',
   },
   {
     prop: 'status',
-    label: '状态',
+    label: t('knowledge.table.status'),
     width: 90,
     align: 'center',
     formatter: (row: DocumentItem) => {
+      const statusMap = getStatusMap()
       const s = statusMap[row.status] || statusMap[0]
       return h(ElTag, { type: s.type }, () => s.label)
     },
   },
   {
     prop: 'createdAt',
-    label: '添加时间',
+    label: t('knowledge.table.createdAt'),
     minWidth: 150,
     align: 'center',
   },
   {
     prop: 'operation',
-    label: '操作',
+    label: t('knowledge.table.operation'),
     width: 130,
     align: 'center',
     fixed: 'right',
@@ -235,11 +296,11 @@ const { columns: docColumns } = useTableColumns(() => [
       const btns: any[] = []
       if (row.status !== 2) {
         btns.push(
-          h(ElButton, {
-            size: 'small',
-            type: 'warning',
+          h(NuistButtonTable, {
+            icon: 'ri:refresh-line',
+            iconClass: 'bg-warning/12 text-warning',
             onClick: () => handleRebuildDoc(row),
-          }, () => '重建')
+          })
         )
       }
       btns.push(
@@ -257,6 +318,11 @@ const kbDialogVisible = ref(false)
 const kbDialogType = ref<'add' | 'edit'>('add')
 const currentKbRow = ref<KnowledgeItem>()
 
+const handleKbSizeChange = (size: number) => { kbPagination.size = size; kbPagination.current = 1; loadKnowledgeBases() }
+const handleKbCurrentChange = (cur: number) => { kbPagination.current = cur; loadKnowledgeBases() }
+const handleDocSizeChange = (size: number) => { docPagination.size = size; docPagination.current = 1; loadDocuments() }
+const handleDocCurrentChange = (cur: number) => { docPagination.current = cur; loadDocuments() }
+
 const showKbDialog = (type: 'add' | 'edit', row?: KnowledgeItem) => {
   kbDialogType.value = type
   currentKbRow.value = row
@@ -269,11 +335,11 @@ const handleKbSuccess = () => {
 
 const handleDeleteKb = async (row: KnowledgeItem) => {
   try {
-    await ElMessageBox.confirm(`确定删除知识库 "${row.name}" 吗？所有文档和向量索引将一并删除。`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(t('knowledge.confirm.deleteKb', { name: row.name }), t('common.tips'), { type: 'warning' })
     await fetchDeleteKnowledge(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(t('knowledge.message.deleteSuccess'))
     if (currentKbId.value === row.id) {
-      currentKbId.value = 0
+      currentKbId.value = ''
       docList.value = []
     }
     loadKnowledgeBases()
@@ -289,16 +355,67 @@ const showAddDocDialog = () => {
   addDocDialogVisible.value = true
 }
 
-const handleAddDocSuccess = () => {
+const taskProgressVisible = ref(false)
+const taskProgress = ref(0)
+const taskProgressMessage = ref('')
+const taskProgressError = ref(false)
+let taskPollTimer: ReturnType<typeof setInterval> | null = null
+const taskStore = useTaskStore()
+
+const stopTaskProgress = () => {
+  if (taskPollTimer) {
+    clearInterval(taskPollTimer)
+    taskPollTimer = null
+  }
+}
+
+const startTaskProgress = (taskId: string) => {
+  stopTaskProgress()
+  taskProgress.value = 0
+  taskProgressMessage.value = '开始处理文档...'
+  taskProgressError.value = false
+  taskProgressVisible.value = true
+
+  taskStore.subscribe(taskId)
+
+  taskPollTimer = setInterval(async () => {
+    try {
+      const res = await fetchTaskStatus(taskId)
+      if (res.state === 'SUCCESS') {
+        taskProgress.value = 100
+        taskProgressMessage.value = '处理完成'
+        stopTaskProgress()
+        loadDocuments()
+        loadKnowledgeBases()
+      } else if (res.state === 'FAILURE') {
+        taskProgressError.value = true
+        taskProgressMessage.value = res.error || res.message || '处理失败'
+        stopTaskProgress()
+      } else if (res.state === 'PROCESSING') {
+        taskProgress.value = res.progress
+        taskProgressMessage.value = res.message
+      }
+    } catch {
+      // 忽略轮询错误
+    }
+  }, 1000)
+}
+
+const handleAddDocSuccess = (payload?: { taskIds?: string[] }) => {
   loadDocuments()
+  loadKnowledgeBases()
+  if (payload?.taskIds && payload.taskIds.length > 0) {
+    startTaskProgress(payload.taskIds[payload.taskIds.length - 1])
+  }
 }
 
 const handleDeleteDoc = async (row: DocumentItem) => {
   try {
-    await ElMessageBox.confirm(`确定删除文档 "${row.title}" 吗？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(t('knowledge.confirm.deleteDoc', { name: row.title }), t('common.tips'), { type: 'warning' })
     await fetchDeleteDocument(currentKbId.value, row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success(t('knowledge.message.deleteSuccess'))
     loadDocuments()
+    loadKnowledgeBases()
   } catch (error: any) {
     if (error !== 'cancel') console.error('删除失败:', error)
   }
@@ -307,14 +424,16 @@ const handleDeleteDoc = async (row: DocumentItem) => {
 const handleRebuildDoc = async (row: DocumentItem) => {
   try {
     await fetchRebuildDocument(currentKbId.value, row.id)
-    ElMessage.info('已开始重建')
+    ElMessage.info(t('knowledge.confirm.rebuildStarted'))
     loadDocuments()
+    loadKnowledgeBases()
   } catch (error) {
     console.error('重建失败:', error)
   }
 }
 
 onMounted(() => {
+  loadCategoryDict()
   loadKnowledgeBases()
 })
 </script>

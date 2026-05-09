@@ -1,9 +1,32 @@
 import request from '@/utils/http'
+import { fetchTaskStatus } from './knowledge'
 
-// ==================== AI提供商 ====================
+export async function fetchExportAiMessage(content: string, title?: string) {
+  const res = await request.post<{ taskId: string }>({
+    url: '/api/ai/export',
+    params: { content, title }
+  })
+  const taskId = res.taskId
+
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 1000))
+    try {
+      const status = await fetchTaskStatus(taskId)
+      if (status.state === 'SUCCESS') {
+        const r = status.result || {}
+        if (r.download_token) {
+          return { url: `/api/ai/download/${r.download_token}`, name: r.filename || 'ai-message.md' }
+        }
+        break
+      }
+      if (status.state === 'FAILURE') break
+    } catch {}
+  }
+  throw new Error('导出超时或失败')
+}
 
 export function fetchGetProviderList() {
-  return request.get<{ records: Api.AiManage.ProviderItem[]; total: number }>({
+  return request.get<Api.AiManage.ProviderItem[]>({
     url: '/api/ai/provider/list'
   })
 }
@@ -110,13 +133,6 @@ export function fetchGetMessages(convId: string) {
 export function fetchDeleteMessage(messageId: string) {
   return request.del({
     url: `/api/ai/message/${messageId}`
-  })
-}
-
-export function fetchExportAiMessage(content: string, title?: string) {
-  return request.post<{ url: string; name: string }>({
-    url: '/api/ai/export',
-    params: { content, title }
   })
 }
 

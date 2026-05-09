@@ -324,7 +324,8 @@
     "ai": {
       "title": "AI Management",
       "apiKey": "API Key Management",
-      "knowledge": "Knowledge Base"
+      "knowledge": "Knowledge Base",
+      "aiknowledge": "Knowledge Base"
     }
   },
   "table": {
@@ -354,5 +355,54 @@
     "zebra": "Zebra",
     "border": "Border",
     "headerBackground": "Header BG"
+  },
+  "knowledge": {
+    "createKb": "New Knowledge Base",
+    "addDoc": "Add Document",
+    "selectKb": "Please select a knowledge base first",
+    "noKb": "No knowledge base, click 'New' to create",
+    "noDoc": "Knowledge base is empty, click 'Add Document' to import",
+    "table": {
+      "name": "Name",
+      "category": "Category",
+      "status": "Status",
+      "chunkCount": "Chunks",
+      "operation": "Operation",
+      "docName": "Document Name",
+      "source": "Source",
+      "createdAt": "Added At",
+      "rebuild": "Rebuild"
+    },
+    "status": {
+      "empty": "Empty",
+      "building": "Building",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "source": {
+      "paper": "Paper",
+      "note": "Note",
+      "upload": "Upload"
+    },
+    "dialog": {
+      "createTitle": "New Knowledge Base",
+      "editTitle": "Edit Knowledge Base",
+      "name": "Name",
+      "namePlaceholder": "Please enter knowledge base name",
+      "category": "Category",
+      "categoryPlaceholder": "Please select category",
+      "description": "Description",
+      "descriptionPlaceholder": "Optional description"
+    },
+    "confirm": {
+      "deleteKb": "Are you sure to delete knowledge base \"{name}\"? All documents and vector indexes will be deleted.",
+      "deleteDoc": "Are you sure to delete document \"{name}\"?",
+      "rebuildStarted": "Rebuild started"
+    },
+    "message": {
+      "createSuccess": "Created successfully",
+      "updateSuccess": "Updated successfully",
+      "deleteSuccess": "Deleted successfully"
+    }
   }
 }

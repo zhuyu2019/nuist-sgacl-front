@@ -255,7 +255,7 @@
                 </div>
               </template>
               <template v-else>
-                <MarkdownRender :content="msg.content || ''" :custom-id="customId" />
+                  <MarkdownRender :content="processCitations(msg.content || '', msg.citations)" :custom-id="customId" :custom-html-tags="['citation-ref']" />
               </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
@@ -306,6 +306,13 @@
       </div>
     </TransitionGroup>
   </ElScrollbar>
+
+  <NuistExportProgress
+    v-model="exportVisible"
+    :progress="exportProgress"
+    :message="exportMessage"
+    :error="exportError"
+  />
 </template>
 
 <script setup lang="ts">
@@ -313,7 +320,10 @@ import MarkdownRender from 'markstream-vue'
 import 'markstream-vue/index.css'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
-import { fetchExportAiMessage } from '@/api/ai-chat'
+import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import { useTaskStore } from '@/store/modules/task'
+import { fetchTaskStatus } from '@/api/knowledge'
+import request from '@/utils/http'
 import aiAvatar from '@/assets/images/avatar/avatar10.webp'
 import defaultUserAvatar from '@/assets/images/avatar/avatar5.webp'
 import { useUserStore } from '@/store/modules/user'
@@ -365,6 +375,7 @@ interface MessageItem {
   id: string
   role: 'user' | 'assistant'
   content?: string
+  citations?: any[]
   createdAt?: string
   segments?: Segment[]
   thinkingContent?: string
@@ -394,6 +405,16 @@ const emit = defineEmits<{
   regenerate: [message: MessageItem]
   delete: [message: MessageItem]
 }>()
+
+function processCitations(content: string, citations?: any[]): string {
+  return content.replace(/\[(\d+)\]/g, (_match, num) => {
+    const c = citations?.find((x: any) => x.index === Number(num))
+    if (c) {
+      return `<citation-ref idx="${num}" title="${(c.title || '').replace(/"/g, '&quot;')}" doc-id="${(c.doc_id || '').replace(/"/g, '&quot;')}" chunk-index="${c.chunk_index ?? 0}" kb-id="${(c.kb_id || '').replace(/"/g, '&quot;')}">[${num}]</citation-ref>`
+    }
+    return `<citation-ref idx="${num}">[${num}]</citation-ref>`
+  })
+}
 
 const userStore = useUserStore()
 const aiSettingsStore = useAiSettingsStore()
@@ -433,14 +454,50 @@ const formatTime = (time?: string): string => {
   return `${month}/${day} ${timeStr}`
 }
 
-const handleCopy = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    ElMessage.success('已复制到剪贴板')
-  } catch (error) {
-    console.error('复制失败:', error)
-    ElMessage.error('复制失败')
-  }
+const taskStore = useTaskStore()
+const exportVisible = ref(false)
+const exportProgress = ref(0)
+const exportMessage = ref('')
+const exportError = ref(false)
+
+const getExportBaseUrl = () => {
+  return import.meta.env.VITE_API_PROXY_URL || window.location.origin
+}
+
+function startExport(taskId: string) {
+  exportVisible.value = true
+  exportProgress.value = 0
+  exportMessage.value = '正在请求…'
+  exportError.value = false
+
+  taskStore.subscribe(taskId)
+
+  const stopWatch = watch(
+    () => taskStore.getTask(taskId),
+    (p) => {
+      if (!p) return
+      exportProgress.value = p.progress ?? 0
+      exportMessage.value = p.message ?? ''
+      if (p.state === 'SUCCESS') {
+        exportProgress.value = 100
+        exportMessage.value = '导出完成'
+        stopWatch()
+        fetchTaskStatus(taskId).then((d: any) => {
+          if (d?.download_token) {
+            window.api?.openDownloadWindow(
+              `${getExportBaseUrl()}/api/ai/download/${d.download_token}`,
+              d.filename || 'ai-message.md'
+            )
+          }
+        })
+      } else if (p.state === 'FAILURE') {
+        exportMessage.value = p.message || '导出失败'
+        exportError.value = true
+        stopWatch()
+      }
+    },
+    { immediate: true }
+  )
 }
 
 const handleExport = async (msg: MessageItem) => {
@@ -454,12 +511,25 @@ const handleExport = async (msg: MessageItem) => {
           .slice(0, 50)
           .replace(/[\n\r]/g, ' ')
           .trim()) + `-${dateStr}`
-    const res = await fetchExportAiMessage(msg.content, title)
-    const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-    window.api?.openDownloadWindow(base + res.url, res.name)
+    const { taskId } = await request.post<{ taskId: string }>({
+      url: '/api/ai/export',
+      params: { content: msg.content, title }
+    })
+    startExport(taskId!)
   } catch (error) {
     console.error('导出失败:', error)
     ElMessage.error('导出失败')
+  }
+}
+
+const handleCopy = async (text: string) => {
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制到剪贴板')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
   }
 }
 

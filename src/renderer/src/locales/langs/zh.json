@@ -323,7 +323,8 @@
     "ai": {
       "title": "AI 管理",
       "apiKey": "API Key 管理",
-      "knowledge": "知识库管理"
+      "knowledge": "知识库管理",
+      "aiknowledge": "知识库管理"
     }
   },
   "table": {
@@ -353,5 +354,54 @@
     "zebra": "斑马纹",
     "border": "边框",
     "headerBackground": "表头背景"
+  },
+  "knowledge": {
+    "createKb": "新建知识库",
+    "addDoc": "添加文档",
+    "selectKb": "请先选择左侧知识库",
+    "noKb": "暂无知识库，点击「新建」创建",
+    "noDoc": "知识库为空，点击「添加文档」导入",
+    "table": {
+      "name": "知识库名称",
+      "category": "分类",
+      "status": "状态",
+      "chunkCount": "分块数",
+      "operation": "操作",
+      "docName": "文档名称",
+      "source": "来源",
+      "createdAt": "添加时间",
+      "rebuild": "重建"
+    },
+    "status": {
+      "empty": "空",
+      "building": "构建中",
+      "ready": "就绪",
+      "failed": "失败"
+    },
+    "source": {
+      "paper": "论文",
+      "note": "笔记",
+      "upload": "上传"
+    },
+    "dialog": {
+      "createTitle": "新建知识库",
+      "editTitle": "编辑知识库",
+      "name": "名称",
+      "namePlaceholder": "请输入知识库名称",
+      "category": "分类",
+      "categoryPlaceholder": "请选择分类",
+      "description": "描述",
+      "descriptionPlaceholder": "可选描述"
+    },
+    "confirm": {
+      "deleteKb": "确定删除知识库 \"{name}\" 吗？所有文档和向量索引将一并删除。",
+      "deleteDoc": "确定删除文档 \"{name}\" 吗？",
+      "rebuildStarted": "已开始重建"
+    },
+    "message": {
+      "createSuccess": "创建成功",
+      "updateSuccess": "更新成功",
+      "deleteSuccess": "删除成功"
+    }
   }
 }

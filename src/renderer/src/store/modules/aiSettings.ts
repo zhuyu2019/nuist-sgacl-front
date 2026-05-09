@@ -13,8 +13,9 @@ export interface AiContextSettings {
   maxHistoryRounds: number
   customPrompt: string
   ragEnabled: boolean
-  ragKnowledgeId: number | undefined
+  ragKnowledgeId: string | number | undefined
   ragTopK: number
+  ragMinScore: number
 }
 
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
@@ -33,6 +34,7 @@ const defaultSettings = (): AiContextSettings => ({
   ragEnabled: false,
   ragKnowledgeId: undefined,
   ragTopK: 5,
+  ragMinScore: 0.65,
 })
 
 export const useAiSettingsStore = defineStore(
@@ -68,6 +70,7 @@ export const useAiSettingsStore = defineStore(
       if (settings.ragEnabled !== undefined) current.ragEnabled = settings.ragEnabled
       if (settings.ragKnowledgeId !== undefined) current.ragKnowledgeId = settings.ragKnowledgeId
       if (settings.ragTopK !== undefined) current.ragTopK = settings.ragTopK
+      if (settings.ragMinScore !== undefined) current.ragMinScore = settings.ragMinScore
     }
 
     function setSortOrder(order: SortOrder) {

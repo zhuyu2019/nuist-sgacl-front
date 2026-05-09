@@ -101,12 +101,14 @@ import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue
 import RenameDialog from './modules/rename-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
 import QuickActions from '@/components/core/ai/nuist-ai-assistant/modules/quick-actions.vue'
+import CitationRef from '@/components/core/ai/shared/citation-ref.vue'
 import { useChat } from './hooks/useChat'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import './styles/index.scss'
 
 setCustomComponents('chat', {
-  code_block: MarkdownCodeBlockNode
+  code_block: MarkdownCodeBlockNode,
+  'citation-ref': CitationRef
 })
 
 defineOptions({ name: 'NuistAiChat' })

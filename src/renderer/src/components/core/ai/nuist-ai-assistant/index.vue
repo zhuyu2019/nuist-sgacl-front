@@ -84,6 +84,13 @@
       </template>
     </AiMessageList>
 
+    <NuistExportProgress
+      v-model="exportVisible"
+      :progress="exportProgress"
+      :message="exportMessage"
+      :error="exportError"
+    />
+
     <AiInput
       ref="inputRef"
       :disabled="isGenerating"
@@ -124,13 +131,19 @@ import AiMessageList from '@/components/core/ai/shared/ai-message-list.vue'
 import AiInput from '@/components/core/ai/shared/ai-input.vue'
 import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import CitationRef from '@/components/core/ai/shared/citation-ref.vue'
+import { useTaskStore } from '@/store/modules/task'
+import { fetchTaskStatus } from '@/api/knowledge'
+import request from '@/utils/http'
 import { useAssistant } from './hooks/useAssistant'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import mittBus from '@/utils/sys/mittBus'
 import './styles/index.scss'
 
 setCustomComponents('assistant', {
-  code_block: MarkdownCodeBlockNode
+  code_block: MarkdownCodeBlockNode,
+  'citation-ref': CitationRef
 })
 
 defineOptions({ name: 'NuistAiAssistant' })
@@ -287,14 +300,56 @@ const handleCopyMessage = async (msg: any) => {
   }
 }
 
+const taskStore = useTaskStore()
+const exportVisible = ref(false)
+const exportProgress = ref(0)
+const exportMessage = ref('')
+const exportError = ref(false)
+
+function startExport(taskId: string) {
+  exportVisible.value = true
+  exportProgress.value = 0
+  exportMessage.value = '正在请求…'
+  exportError.value = false
+  taskStore.subscribe(taskId)
+  const stopWatch = watch(
+    () => taskStore.getTask(taskId),
+    (p) => {
+      if (!p) return
+      exportProgress.value = p.progress ?? 0
+      exportMessage.value = p.message ?? ''
+      if (p.state === 'SUCCESS') {
+        exportProgress.value = 100
+        exportMessage.value = '导出完成'
+        stopWatch()
+        fetchTaskStatus(taskId).then((d: any) => {
+          if (d?.download_token) {
+            const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+            window.api?.openDownloadWindow(
+              `${base}/api/ai/download/${d.download_token}`,
+              d.filename || 'ai-message.md'
+            )
+          }
+        })
+      } else if (p.state === 'FAILURE') {
+        exportMessage.value = p.message || '导出失败'
+        exportError.value = true
+        stopWatch()
+      }
+    },
+    { immediate: true }
+  )
+}
+
 const handleExportMessage = async (msg: any) => {
   if (!msg.content) return
   try {
-    const { fetchExportAiMessage } = await import('@/api/ai-chat')
     const title = msg.content.slice(0, 50).replace(/[\n\r]/g, ' ').trim()
-    const res = await fetchExportAiMessage(msg.content, title)
-    const base = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-    window.api?.openDownloadWindow(base + res.url, res.name)
+    const { taskId } = await request.post<{ taskId: string }>({
+      url: '/api/ai/export',
+      params: { content: msg.content, title }
+    })
+    startExport(taskId!)
   } catch (error) {
     console.error('导出失败:', error)
     ElMessage.error('导出失败')

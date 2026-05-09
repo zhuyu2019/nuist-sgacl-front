@@ -14,6 +14,16 @@
           <el-tooltip content="菜单" placement="bottom" effect="light" :show-after="500">
             <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
               <NuistIconButton icon="ri:apps-line" />
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem command="download">
+                    <div class="flex items-center gap-2">
+                      <NuistSvgIcon icon="ri:download-2-line" />
+                      <span>下载 PDF</span>
+                    </div>
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
             </ElDropdown>
           </el-tooltip>
 
