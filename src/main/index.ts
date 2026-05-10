@@ -269,8 +269,10 @@ function registerWindowIpc(): void {
   ipcMain.on('navigate-main', (_event, path: string) => {
     const mainWin = windowManager.getSingle('main')
     if (mainWin) {
-      mainWin.webContents.send('main-navigate', path)
+      if (mainWin.isMinimized()) mainWin.restore()
+      mainWin.show()
       mainWin.focus()
+      mainWin.webContents.send('main-navigate', path)
     }
   })
 

@@ -399,7 +399,7 @@ onUnmounted(() => {
   font-size: 13px;
   font-weight: 500;
   color: var(--nuist-gray-900);
-  max-width: calc(100% - 20px);
+  max-width: 80%;
 }
 
 .record-time {

@@ -314,8 +314,9 @@
     },
     "studyspace": {
       "title": "Study Space",
-      "papermanage": "Paper Manage",
-      "notebook": "Notebook"
+      "paperlib": "Paper Library",
+      "notebook": "Notebook",
+      "flashcardlib": "Flashcard Library"
     },
     "help": {
       "title": "Help Center",

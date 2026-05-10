@@ -804,4 +804,83 @@ declare namespace Api {
       doc_id: string
     }
   }
+
+  /** 闪卡复习 */
+  namespace Flashcard {
+    interface DeckItem {
+      id: string
+      name: string
+      description?: string
+      cardCount: number
+      dueCount: number
+      createTime: string
+    }
+
+    interface DeckCreate {
+      name: string
+      description?: string
+    }
+
+    interface DeckUpdate {
+      name?: string
+      description?: string
+    }
+
+    interface DeckListResponse {
+      records: DeckItem[]
+      total: number
+      current: number
+      size: number
+    }
+
+    interface CardItem {
+      id: string
+      deckId: string
+      front: string
+      back: string
+      deckName?: string
+      easinessFactor: number
+      interval: number
+      repetitions: number
+      totalReviews: number
+      correctCount: number
+      isFavorite: number
+      nextReviewAt?: string
+      lastReviewedAt?: string
+      source: string
+      createTime: string
+    }
+
+    interface CardCreate {
+      deckId: string
+      front: string
+      back: string
+      source?: string
+    }
+
+    interface CardUpdate {
+      front?: string
+      back?: string
+    }
+
+    interface CardListResponse {
+      records: CardItem[]
+      total: number
+      current: number
+      size: number
+    }
+
+    interface ReviewSubmit {
+      quality: number
+    }
+
+    interface DeckStats {
+      total: number
+      dueToday: number
+      reviewedToday: number
+      retentionRate: number
+      deckId?: string
+      deckName?: string
+    }
+  }
 }

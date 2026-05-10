@@ -314,8 +314,9 @@
     },
     "studyspace": {
       "title": "自习空间",
-      "papermanage": "论文管理",
-      "notebook": "笔记库"
+      "paperlib": "论文库",
+      "notebook": "笔记库",
+      "flashcardlib": "闪卡库"
     },
     "help": {
       "title": "帮助"

@@ -12,6 +12,24 @@
     background-color: var(--default-box-color) !important;
   }
 
+  :deep(.el-scrollbar__bar.is-horizontal) {
+    display: block !important;
+
+    .el-scrollbar__thumb {
+      opacity: 0;
+      background-color: var(--el-text-color-secondary);
+      transition: opacity 0.3s;
+    }
+  }
+
+  :deep(.el-scrollbar:hover .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb) {
+    opacity: 0.3;
+
+    &:hover {
+      opacity: 0.5;
+    }
+  }
+
   .loading-fade-leave-active {
     transition: opacity 0.3s ease-out;
   }

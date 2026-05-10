@@ -33,7 +33,7 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
   },
   main: {
     width: 2080,
-    height: 960,
+    height: 1060,
     resizable: true,
     route: '/',
     single: true

@@ -174,8 +174,108 @@ const {
         prop: 'createTime',
         label: '创建日期',
         sortable: true,
-        align: 'center'
+        align: 'center',
+        minWith: 300
       },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      {
+        prop: 'createTime',
+        label: '创建日期',
+        sortable: true,
+        align: 'center',
+        minWith: 300
+      },
+      
       {
         prop: 'operation',
         label: '操作',

@@ -155,25 +155,27 @@ const {
     },
     columnsFactory: () => [
       { type: 'selection', align: 'center' },
-      { type: 'index', width: 60, label: '序号', align: 'center' },
+      { type: 'index', minWidth: 60, label: '序号', align: 'center' },
       {
         prop: 'title',
         label: '论文标题',
         minWidth: 320,
         align: 'center',
-        showOverflowTooltip: true,
         formatter: (row: PaperListItem) =>
-          h('span', {
-            class: 'cursor-pointer text-primary hover:underline',
-            onClick: () => { detailPaperId.value = row.id; detailVisible.value = true }
-          }, row.title || '-')
+          h('div', { class: 'truncate-text' }, [
+            h('span', {
+              class: 'cursor-pointer text-primary hover:underline',
+              onClick: () => { detailPaperId.value = row.id; detailVisible.value = true }
+            }, row.title || '-')
+          ])
       },
       {
         prop: 'authors',
         label: '作者',
         minWidth: 220,
         align: 'center',
-        showOverflowTooltip: true
+        formatter: (row: PaperListItem) =>
+          h('div', { class: 'truncate-text' }, row.authors || '-')
       },
       {
         prop: 'tags',
@@ -280,10 +282,8 @@ const {
                   buttonBgColor: 'rgba(16, 185, 129, 0.12)',
                   iconColor: '#10b981',
                   onClick: () => {
-                    const a = document.createElement('a')
-                    a.href = row.pdfUrl || ''
-                    a.download = row.pdfName || 'paper.pdf'
-                    a.click()
+                    const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+                    window.api?.openDownloadWindow(`${baseUrl}${row.pdfUrl}`, row.pdfName || 'paper.pdf')
                   }
                 }),
               h(NuistButtonTable, {

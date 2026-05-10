@@ -41,11 +41,16 @@ onBeforeMount(() => {
 })
 
 const route = useRoute()
+const router = useRouter()
 
 onMounted(() => {
   checkStorageCompatibility()
   toggleTransition(false)
   systemUpgrade()
+
+  window.api?.onNavigateMain((path) => {
+    router.push(path).catch(() => {})
+  })
 
   // 跨窗口主题同步：监听 localStorage 变化（PDF 阅读器等子窗口同步主窗口主题）
   window.addEventListener('storage', (e) => {

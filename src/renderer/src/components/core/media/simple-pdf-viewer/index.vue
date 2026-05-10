@@ -107,19 +107,25 @@ const loadPdf = async () => {
 const addPage = async (pageNum: number) => {
   if (!containerRef.value || !pdfDoc) return
   const page = await pdfDoc.getPage(pageNum)
+  const viewport = page.getViewport({ scale: scale.value })
+  const pw = Math.round(viewport.width)
+  const ph = Math.round(viewport.height)
+
   const wrapper = document.createElement('div')
   wrapper.className = 'spv-page-wrap'
   wrapper.setAttribute('data-page', String(pageNum))
 
   const placeholder = document.createElement('div')
   placeholder.className = 'spv-placeholder'
-  placeholder.style.width = `${Math.round(810 * scale.value)}px`
-  placeholder.style.height = `${Math.round(1144 * scale.value)}px`
+  placeholder.style.width = `${pw}px`
+  placeholder.style.height = `${ph}px`
   wrapper.appendChild(placeholder)
   containerRef.value.appendChild(wrapper)
 
   const canvas = document.createElement('canvas')
   canvas.className = 'spv-canvas'
+  canvas.style.width = `${pw}px`
+  canvas.style.height = `${ph}px`
   wrapper.replaceChild(canvas, placeholder)
   await renderCanvas(canvas, page)
 }
