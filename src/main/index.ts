@@ -1,9 +1,21 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, net, nativeTheme, Tray, Menu } from 'electron'
+import {
+  app,
+  shell,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  net,
+  nativeTheme,
+  Tray,
+  Menu,
+  safeStorage
+} from 'electron'
 import { join, dirname } from 'path'
-import { writeFileSync } from 'fs'
+import { writeFileSync, readFileSync } from 'fs'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import { windowManager } from './window-manager'
+import { createSplash, closeSplash } from './splash'
 
 const maxInstances: Record<string, number> = {
   pdfReader: 0,
@@ -19,6 +31,28 @@ let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
 let pendingDownloadUrl: string | null = null
 let pendingDownloadName: string | null = null
 
+const credentialsPath = join(app.getPath('userData'), 'credentials.enc')
+
+const gotTheLock = app.requestSingleInstanceLock()
+if (!gotTheLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    const mainWin = windowManager.getSingle('main')
+    if (mainWin) {
+      if (mainWin.isMinimized()) mainWin.restore()
+      mainWin.show()
+      mainWin.focus()
+    } else {
+      const loginWin = windowManager.getSingle('login')
+      if (loginWin) {
+        loginWin.show()
+        loginWin.focus()
+      }
+    }
+  })
+}
+
 function createTray(): void {
   const iconPath = join(__dirname, '../../resources/icon.png')
   appTray = new Tray(iconPath)
@@ -29,23 +63,34 @@ function createTray(): void {
       label: '打开主窗口',
       click: () => {
         const win = windowManager.getSingle('main')
-        if (win) { win.show(); win.focus() }
-        else { windowManager.create('main') }
+        if (win) {
+          if (win.isMinimized()) win.restore()
+          win.show()
+          win.focus()
+        } else {
+          windowManager.create('main')
+        }
       }
     },
     { type: 'separator' },
     {
       label: '退出',
-      click: () => { isQuitting = true; app.quit() }
+      click: () => {
+        isQuitting = true
+        app.quit()
+      }
     }
   ])
   appTray.setContextMenu(contextMenu)
 
   appTray.on('click', () => {
     const win = windowManager.getSingle('main')
-    if (win?.isVisible()) { win.hide() }
-    else if (win) { win.show(); win.focus() }
-    else { windowManager.create('main') }
+    if (win?.isVisible()) {
+      win.hide()
+    } else if (win) {
+      win.show()
+      win.focus()
+    }
   })
 }
 
@@ -210,7 +255,7 @@ function registerDownloadIpc(): void {
               total += s.size
             }
           } catch {
-            // skip
+            continue
           }
         }
         if (queue.length % 50 === 0) {
@@ -257,12 +302,31 @@ function updateAllWindowsBg(): void {
 
 function registerWindowIpc(): void {
   ipcMain.on('login-success', () => {
+    closeSplash()
     windowManager.create('main')
     windowManager.closeByType('login')
   })
 
+  ipcMain.on('silent-login-success', () => {
+    closeSplash()
+    windowManager.create('main')
+    windowManager.closeByType('login')
+  })
+
+  ipcMain.on('close-splash', () => {
+    closeSplash()
+    const loginWin = windowManager.getSingle('login')
+    if (loginWin) {
+      loginWin.show()
+    }
+  })
+
   ipcMain.on('logout', () => {
-    windowManager.closeAll()
+    windowManager.closeByType('pdfReader')
+    windowManager.closeByType('noteEditor')
+    windowManager.closeByType('aiAssistant')
+    windowManager.closeByType('download')
+    windowManager.closeByType('main')
     windowManager.create('login')
   })
 
@@ -292,9 +356,13 @@ function registerWindowIpc(): void {
 
   ipcMain.on('window-close', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender)
-    if (win) {
-      win.close()
+    if (!win) return
+    const type = windowManager.getType(win)
+    if (type === 'main' && !isQuitting) {
+      win.hide()
+      return
     }
+    win.close()
   })
 
   ipcMain.handle('window-pin', (event) => {
@@ -315,18 +383,24 @@ function registerWindowIpc(): void {
     return true
   })
 
-  ipcMain.on('open-pdf-reader', (_, pdfUrl: string, title?: string, paperId?: string, convId?: string) => {
-    enforceMaxInstances('pdfReader')
-    const params: Record<string, string> = { url: pdfUrl }
-    if (title) params.title = title
-    if (paperId) params.paperId = paperId
-    if (convId) params.convId = convId
-    windowManager.create('pdfReader', params)
-  })
+  ipcMain.on(
+    'open-pdf-reader',
+    (_, pdfUrl: string, title?: string, paperId?: string, convId?: string) => {
+      enforceMaxInstances('pdfReader')
+      const params: Record<string, string> = { url: pdfUrl }
+      if (title) params.title = title
+      if (paperId) params.paperId = paperId
+      if (convId) params.convId = convId
+      windowManager.create('pdfReader', params)
+    }
+  )
 
   ipcMain.on(
     'open-note-editor',
-    (_, { notebookId, noteId, convId }: { notebookId: string; noteId?: string; convId?: string }) => {
+    (
+      _,
+      { notebookId, noteId, convId }: { notebookId: string; noteId?: string; convId?: string }
+    ) => {
       enforceMaxInstances('noteEditor')
       const params: Record<string, string> = { notebookId }
       if (noteId) params.noteId = noteId
@@ -369,6 +443,41 @@ function registerWindowIpc(): void {
       windowManager.create('download')
     }
   })
+
+  ipcMain.handle('save-credentials', (_, username: string, password: string) => {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return false
+      const data = JSON.stringify({ username, password })
+      const encrypted = safeStorage.encryptString(data)
+      writeFileSync(credentialsPath, encrypted)
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  ipcMain.handle('load-credentials', () => {
+    try {
+      if (!safeStorage.isEncryptionAvailable()) return null
+      if (!existsSync(credentialsPath)) return null
+      const encrypted = readFileSync(credentialsPath)
+      const decrypted = safeStorage.decryptString(encrypted)
+      return JSON.parse(decrypted)
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('clear-credentials', () => {
+    try {
+      if (existsSync(credentialsPath)) {
+        unlinkSync(credentialsPath)
+      }
+      return true
+    } catch {
+      return false
+    }
+  })
 }
 
 app.whenReady().then(() => {
@@ -381,6 +490,7 @@ app.whenReady().then(() => {
   registerDownloadIpc()
   registerWindowIpc()
 
+  createSplash()
   windowManager.create('login')
 
   createTray()
@@ -397,10 +507,10 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (isQuitting || process.platform === 'darwin') return
-  // 不退出，保留托盘
 })
 
 app.on('before-quit', () => {
+  isQuitting = true
   appTray?.destroy()
   appTray = null
 })

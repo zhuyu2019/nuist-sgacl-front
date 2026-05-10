@@ -3,6 +3,8 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 const api = {
   loginSuccess: () => ipcRenderer.send('login-success'),
+  silentLoginSuccess: () => ipcRenderer.send('silent-login-success'),
+  closeSplash: () => ipcRenderer.send('close-splash'),
   logout: () => ipcRenderer.send('logout'),
   minimizeWindow: () => ipcRenderer.send('window-minimize'),
   maximizeWindow: () => ipcRenderer.send('window-maximize'),
@@ -78,7 +80,11 @@ const api = {
   removeResizeListeners: () => {
     ipcRenderer.removeAllListeners('window-resizing')
     ipcRenderer.removeAllListeners('window-resized')
-  }
+  },
+  saveCredentials: (username: string, password: string) =>
+    ipcRenderer.invoke('save-credentials', username, password),
+  loadCredentials: () => ipcRenderer.invoke('load-credentials'),
+  clearCredentials: () => ipcRenderer.invoke('clear-credentials')
 }
 
 if (process.contextIsolated) {

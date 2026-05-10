@@ -4,9 +4,13 @@
       <NuistThemeSvg :src="data.imgUrl" size="100%" class="!w-100" />
       <div class="ml-15 w-75 max-md:mx-auto max-md:mt-10 max-md:w-full max-md:text-center">
         <p class="text-xl leading-7 text-g-600 max-md:text-lg">{{ data.desc }}</p>
-        <ElButton type="primary" size="large" @click="backHome" v-ripple class="mt-5">{{
-          data.btnText
-        }}</ElButton>
+        <div class="mt-5 flex items-center gap-3 flex-wrap">
+          <ElButton type="primary" size="large" @click="backHome" v-ripple>{{
+            data.btnText
+          }}</ElButton>
+          <ElButton v-if="isServerError" size="large" @click="retry" v-ripple>重试</ElButton>
+          <ElButton v-if="isNotFound" size="large" @click="goBack" v-ripple>返回上一页</ElButton>
+        </div>
       </div>
     </div>
   </div>
@@ -21,17 +25,13 @@ const router = useRouter()
 const userStore = useUserStore()
 
 interface ExceptionData {
-  /** 标题 */
   title: string
-  /** 描述 */
   desc: string
-  /** 按钮文本 */
   btnText: string
-  /** 图片地址 */
   imgUrl: string
 }
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     data: ExceptionData
   }>(),
@@ -39,6 +39,9 @@ withDefaults(
 )
 
 const { homePath } = useCommon()
+
+const isServerError = computed(() => props.data.title === '500')
+const isNotFound = computed(() => props.data.title === '404')
 
 const backHome = () => {
   if (getRouteInitFailed()) {
@@ -57,5 +60,17 @@ const backHome = () => {
   }
 
   router.push(targetHomePath)
+}
+
+const retry = () => {
+  window.location.reload()
+}
+
+const goBack = () => {
+  if (window.history.length > 1) {
+    router.back()
+  } else {
+    backHome()
+  }
 }
 </script>

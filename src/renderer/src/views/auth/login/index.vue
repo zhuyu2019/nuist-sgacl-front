@@ -111,12 +111,11 @@
 </template>
 
 <script setup lang="ts">
-import AppConfig from '@/config'
 import { useUserStore } from '@/store/modules/user'
 import { useI18n } from 'vue-i18n'
 import { HttpError } from '@/utils/http/error'
-import { fetchLogin, fetchGetUserInfo } from '@/api/auth'
-import { ElNotification, type FormInstance, type FormRules } from 'element-plus'
+import { fetchLogin, fetchGetUserInfo, fetchRefreshToken } from '@/api/auth'
+import { type FormInstance, type FormRules } from 'element-plus'
 import { useSettingStore } from '@/store/modules/setting'
 import NuistLoginLeftView from '@/components/core/views/login/NuistLoginLeftView.vue'
 import NuistAuthTopBar from '@/components/core/views/login/NuistAuthTopBar.vue'
@@ -170,12 +169,8 @@ const accounts = computed<Account[]>(() => [
 const dragVerify = ref()
 
 const userStore = useUserStore()
-const router = useRouter()
-const route = useRoute()
 const isPassing = ref(false)
 const isClickPass = ref(false)
-
-const systemName = AppConfig.systemInfo.name
 const formRef = ref<FormInstance>()
 
 const formData = reactive({
@@ -191,11 +186,53 @@ const rules = computed<FormRules>(() => ({
 }))
 
 const loading = ref(false)
+const silentLoginAttempted = ref(false)
 
-onMounted(() => {
-  setupAccount('admin')
-  checkSystemError()
+onMounted(async () => {
+  await loadRememberedCredentials()
+  if (userStore.isLogin && userStore.accessToken) {
+    trySilentLogin()
+  } else {
+    window.api?.closeSplash()
+    checkSystemError()
+  }
 })
+
+const loadRememberedCredentials = async () => {
+  try {
+    const credentials = await window.api?.loadCredentials()
+    if (credentials) {
+      formData.username = credentials.username
+      formData.password = credentials.password
+      formData.rememberPassword = true
+    }
+  } catch {}
+}
+
+const trySilentLogin = async () => {
+  silentLoginAttempted.value = true
+  try {
+    await fetchGetUserInfo()
+    window.api?.silentLoginSuccess()
+    return
+  } catch {}
+
+  if (userStore.refreshToken) {
+    try {
+      const { token, refreshToken } = await fetchRefreshToken(userStore.refreshToken)
+      userStore.setToken(token, refreshToken)
+      await fetchGetUserInfo()
+      window.api?.silentLoginSuccess()
+      return
+    } catch {}
+  }
+
+  userStore.accessToken = ''
+  userStore.refreshToken = ''
+  userStore.isLogin = false
+  window.api?.closeSplash()
+  checkSystemError()
+}
 
 const checkSystemError = () => {
   const error = localStorage.getItem('SYSTEM_ERROR')
@@ -246,6 +283,13 @@ const handleSubmit = async () => {
     // 存储 token 和登录状态
     userStore.setToken(token, refreshToken)
     userStore.setLoginStatus(true)
+
+    // 保存/清除凭据
+    if (formData.rememberPassword) {
+      window.api?.saveCredentials(username, password).catch(() => {})
+    } else {
+      window.api?.clearCredentials().catch(() => {})
+    }
 
     // 获取用户信息以构建欢迎消息
     const userInfo = await fetchGetUserInfo()

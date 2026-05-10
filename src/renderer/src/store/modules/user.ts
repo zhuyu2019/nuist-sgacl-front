@@ -37,7 +37,6 @@ import { LanguageEnum } from '@/enums/appEnum'
 import { router } from '@/router'
 import { useSettingStore } from './setting'
 import { useWorktabStore } from './worktab'
-import { AppRouteRecord } from '@/types/router'
 import { setPageTitle } from '@/utils/router'
 import { resetRouterState } from '@/router/guards/beforeEach'
 import { useMenuStore } from './menu'
@@ -140,34 +139,28 @@ export const useUserStore = defineStore(
      * 清空所有用户相关状态并跳转到登录页
      * 如果是同一账号重新登录，保留工作台标签页
      */
-    const logOut = () => {
-      // 保存当前用户 ID，用于下次登录时判断是否为同一用户
+    const logOut = (skipApiCall = false) => {
       const currentUserId = info.value.userId
       if (currentUserId) {
         localStorage.setItem(StorageConfig.LAST_USER_ID_KEY, String(currentUserId))
       }
 
-      // 清空用户信息
+      if (!skipApiCall && accessToken.value) {
+        import('@/api/auth').then(({ fetchLogout }) => {
+          fetchLogout().catch(() => {})
+        })
+      }
+
       info.value = {}
-      // 重置登录状态
       isLogin.value = false
-      // 重置锁屏状态
       isLock.value = false
-      // 清空锁屏密码
       lockPassword.value = ''
-      // 清空访问令牌
       accessToken.value = ''
-      // 清空刷新令牌
       refreshToken.value = ''
-      // 注意：不清空工作台标签页，等下次登录时根据用户判断
-      // 移除iframe路由缓存
       sessionStorage.removeItem('iframeRoutes')
-      // 清空主页路径
       useMenuStore().setHomePath('')
-      // 重置路由状态
       resetRouterState(500)
 
-      // 调用 Electron API 关闭主窗口并显示登录窗口
       if (window.api && window.api.logout) {
         window.api.logout()
       }

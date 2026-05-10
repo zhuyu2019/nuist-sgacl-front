@@ -19,6 +19,8 @@ interface DownloadErrorData {
 
 interface Api {
   loginSuccess: () => void
+  silentLoginSuccess: () => void
+  closeSplash: () => void
   logout: () => void
   minimizeWindow: () => void
   maximizeWindow: () => void
@@ -53,6 +55,9 @@ interface Api {
   removeResizeListeners: () => void
   getTheme: () => Promise<'light' | 'dark'>
   setTheme: (themeMode: 'auto' | 'light' | 'dark') => void
+  saveCredentials: (username: string, password: string) => Promise<boolean>
+  loadCredentials: () => Promise<{ username: string; password: string } | null>
+  clearCredentials: () => Promise<boolean>
 }
 
 declare global {

@@ -1,19 +1,3 @@
-/**
- * HTTP 请求封装模块
- * 基于 Axios 封装的 HTTP 请求工具，提供统一的请求/响应处理
- *
- * ## 主要功能
- *
- * - 请求/响应拦截器（自动添加 Token、统一错误处理）
- * - 401 未授权自动登出（带防抖机制）
- * - 请求失败自动重试（可配置）
- * - 统一的成功/错误消息提示
- * - 支持 GET/POST/PUT/DELETE 等常用方法
- *
- * @module utils/http
- * @author Art Design Pro Team
- */
-
 import axios, { AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { useUserStore } from '@/store/modules/user'
 import { ApiStatus } from './status'
@@ -21,26 +5,27 @@ import { HttpError, handleError, showError, showSuccess } from './error'
 import { $t } from '@/locales'
 import { BaseResponse } from '@/types'
 
-/** 请求配置常量 */
 const REQUEST_TIMEOUT = 15000
 const LOGOUT_DELAY = 500
 const MAX_RETRIES = 0
 const RETRY_DELAY = 1000
 const UNAUTHORIZED_DEBOUNCE_TIME = 3000
 
-/** 401防抖状态 */
 let isUnauthorizedErrorShown = false
 let unauthorizedTimer: NodeJS.Timeout | null = null
 
-/** 扩展 AxiosRequestConfig */
+let isRefreshing = false
+let refreshSubscribers: Array<(token: string) => void> = []
+
 interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
   showErrorMessage?: boolean
   showSuccessMessage?: boolean
+  _skipRefresh?: boolean
+  _retry?: boolean
 }
 
 const { VITE_API_URL, VITE_WITH_CREDENTIALS } = import.meta.env
 
-/** Axios实例 */
 const axiosInstance = axios.create({
   timeout: REQUEST_TIMEOUT,
   baseURL: VITE_API_URL,
@@ -61,7 +46,6 @@ const axiosInstance = axios.create({
   ]
 })
 
-/** 请求拦截器 */
 axiosInstance.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
     const { accessToken } = useUserStore()
@@ -80,62 +64,113 @@ axiosInstance.interceptors.request.use(
   }
 )
 
-/** 响应拦截器 */
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
     const { code, msg } = response.data
     if (code === ApiStatus.success) return response
-    if (code === ApiStatus.unauthorized) handleUnauthorizedError(msg)
+    if (code === ApiStatus.unauthorized) {
+      handleUnauthorizedError(msg, response.config as ExtendedAxiosRequestConfig)
+    }
     throw createHttpError(msg || $t('httpMsg.requestFailed'), code)
   },
   (error) => {
     if (error.response?.status === ApiStatus.unauthorized) {
-      handleUnauthorizedError()
+      handleUnauthorizedError(undefined, error.config as ExtendedAxiosRequestConfig)
       return Promise.reject(error)
     }
-    // 转换为 HttpError 但不显示，由 request 函数统一处理显示
     return Promise.reject(handleError(error))
   }
 )
 
-/** 统一创建HttpError */
-function createHttpError(message: string, code: number) {
+function createHttpError(message: string, code: number): HttpError {
   return new HttpError(message, code)
 }
 
-/** 处理401错误（带防抖） */
-function handleUnauthorizedError(message?: string): never {
+async function handleUnauthorizedError(
+  message?: string,
+  originalConfig?: ExtendedAxiosRequestConfig
+): Promise<AxiosResponse> {
   const error = createHttpError(message || $t('httpMsg.unauthorized'), ApiStatus.unauthorized)
 
-  if (!isUnauthorizedErrorShown) {
-    isUnauthorizedErrorShown = true
-    logOut()
-
-    unauthorizedTimer = setTimeout(resetUnauthorizedError, UNAUTHORIZED_DEBOUNCE_TIME)
-
-    showError(error, true)
+  if (originalConfig?._skipRefresh || originalConfig?._retry) {
+    if (!isUnauthorizedErrorShown) {
+      isUnauthorizedErrorShown = true
+      logOut()
+      unauthorizedTimer = setTimeout(resetUnauthorizedError, UNAUTHORIZED_DEBOUNCE_TIME)
+      showError(error, true)
+    }
     throw error
   }
 
-  throw error
+  const userStore = useUserStore()
+  if (!userStore.refreshToken) {
+    if (!isUnauthorizedErrorShown) {
+      isUnauthorizedErrorShown = true
+      logOut()
+      unauthorizedTimer = setTimeout(resetUnauthorizedError, UNAUTHORIZED_DEBOUNCE_TIME)
+      showError(error, true)
+    }
+    throw error
+  }
+
+  if (!isRefreshing) {
+    isRefreshing = true
+    try {
+      const { fetchRefreshToken } = await import('@/api/auth')
+      const result = await fetchRefreshToken(userStore.refreshToken)
+      userStore.setToken(result.token, result.refreshToken)
+
+      refreshSubscribers.forEach((cb) => cb(result.token))
+      refreshSubscribers = []
+      isRefreshing = false
+      resetUnauthorizedError()
+
+      if (originalConfig) {
+        originalConfig._retry = true
+        originalConfig.headers = originalConfig.headers || {}
+        originalConfig.headers['Authorization'] = result.token
+        return await axiosInstance(originalConfig)
+      }
+    } catch {
+      isRefreshing = false
+      refreshSubscribers = []
+      if (!isUnauthorizedErrorShown) {
+        isUnauthorizedErrorShown = true
+        logOut()
+        unauthorizedTimer = setTimeout(resetUnauthorizedError, UNAUTHORIZED_DEBOUNCE_TIME)
+        showError(error, true)
+      }
+      throw error
+    }
+  }
+
+  return new Promise<AxiosResponse>((resolve, reject) => {
+    refreshSubscribers.push((newToken: string) => {
+      if (originalConfig) {
+        originalConfig._retry = true
+        originalConfig.headers = originalConfig.headers || {}
+        originalConfig.headers['Authorization'] = newToken
+        resolve(axiosInstance(originalConfig))
+      } else {
+        reject(error)
+      }
+    })
+  })
 }
 
-/** 重置401防抖状态 */
-function resetUnauthorizedError() {
+function resetUnauthorizedError(): void {
   isUnauthorizedErrorShown = false
   if (unauthorizedTimer) clearTimeout(unauthorizedTimer)
   unauthorizedTimer = null
 }
 
-/** 退出登录函数 */
-function logOut() {
+function logOut(): void {
   setTimeout(() => {
     useUserStore().logOut()
   }, LOGOUT_DELAY)
 }
 
-/** 是否需要重试 */
-function shouldRetry(statusCode: number) {
+function shouldRetry(statusCode: number): boolean {
   return [
     ApiStatus.requestTimeout,
     ApiStatus.internalServerError,
@@ -145,7 +180,6 @@ function shouldRetry(statusCode: number) {
   ].includes(statusCode)
 }
 
-/** 请求重试逻辑 */
 async function retryRequest<T>(
   config: ExtendedAxiosRequestConfig,
   retries: number = MAX_RETRIES
@@ -161,14 +195,11 @@ async function retryRequest<T>(
   }
 }
 
-/** 延迟函数 */
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/** 请求函数 */
 async function request<T = any>(config: ExtendedAxiosRequestConfig): Promise<T> {
-  // POST | PUT 参数自动填充
   if (
     ['POST', 'PUT'].includes(config.method?.toUpperCase() || '') &&
     config.params &&
@@ -181,7 +212,6 @@ async function request<T = any>(config: ExtendedAxiosRequestConfig): Promise<T> 
   try {
     const res = await axiosInstance.request<BaseResponse<T>>(config)
 
-    // 显示成功消息
     if (config.showSuccessMessage && res.data.msg) {
       showSuccess(res.data.msg)
     }
@@ -196,7 +226,6 @@ async function request<T = any>(config: ExtendedAxiosRequestConfig): Promise<T> 
   }
 }
 
-/** API方法集合 */
 const api = {
   get<T>(config: ExtendedAxiosRequestConfig) {
     return retryRequest<T>({ ...config, method: 'GET' })

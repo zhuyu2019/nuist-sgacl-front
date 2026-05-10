@@ -52,18 +52,22 @@ onMounted(() => {
     router.push(path).catch(() => {})
   })
 
-  // 跨窗口主题同步：监听 localStorage 变化（PDF 阅读器等子窗口同步主窗口主题）
   window.addEventListener('storage', (e) => {
     if (e.key && (e.key.includes('-setting') || e.key === 'sys-theme')) {
       syncThemeFromStorage()
     }
   })
 
-  // 同步多实例限制设置到主进程（Pinia 持久化后会恢复此值，但主进程每次启动都会重置为 0）
   window.api?.updateMaxInstances('pdfReader', windowSettings.pdfReaderMaxInstances)
   window.api?.updateMaxInstances('noteEditor', windowSettings.noteEditorMaxInstances)
 
-  // 检查是否需要显示登录欢迎通知（仅在非登录页面显示）
+  window.addEventListener('offline', () => {
+    ElMessage.warning('网络连接已断开')
+  })
+  window.addEventListener('online', () => {
+    ElMessage.success('网络连接已恢复')
+  })
+
   const welcomeData = localStorage.getItem('loginWelcome')
   if (welcomeData && !route.path.startsWith('/auth/')) {
     try {
