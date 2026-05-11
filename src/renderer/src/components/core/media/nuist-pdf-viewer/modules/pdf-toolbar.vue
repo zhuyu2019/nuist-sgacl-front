@@ -198,6 +198,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import type { ToolbarConfig } from '../types'
 import { usePdfViewer } from '../composables/usePdfViewer'
 import { usePdfControls } from '../composables/usePdfControls'
