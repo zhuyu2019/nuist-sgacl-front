@@ -7,7 +7,9 @@ import type {
   ShapeAnnotationData
 } from '../../types'
 
-export function usePdfDrawing() {
+export function usePdfDrawing(options?: { onSaveAnnotation?: (annotation: Annotation) => void; onRemoveAnnotation?: (annotation: Annotation) => void }) {
+  const onSaveAnnotation = options?.onSaveAnnotation
+  const onRemoveAnnotation = options?.onRemoveAnnotation
   const { pdfContainer, drawingTool } = usePdfState()
 
   const currentColor = ref('#ffeb3b')
@@ -20,6 +22,10 @@ export function usePdfDrawing() {
   let currentStroke: Array<{ x: number; y: number; pressure: number }> = []
   let shapeStart: { x: number; y: number } | null = null
   let shapeSnapshot: ImageData | null = null
+
+  // 橡皮擦模式
+  const eraserMode = ref<'slide' | 'box'>('slide')
+  let eraserSnapshot: ImageData | null = null
 
   const annotations = ref<Annotation[]>([])
 
@@ -170,9 +176,11 @@ export function usePdfDrawing() {
 
     if (tool === 'pen') {
       onPenPointerDown(e, pageNumber)
+    } else if (tool === 'highlighter') {
+      onHighlighterPointerDown(e, pageNumber)
     } else if (tool === 'eraser') {
       onEraserPointerDown(e, pageNumber)
-    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow') {
+    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow' || tool === 'line' || tool === 'triangle' || tool === 'polygon') {
       onShapePointerDown(e, pageNumber)
     }
   }
@@ -182,9 +190,15 @@ export function usePdfDrawing() {
     if (tool === 'pen') {
       const pageNumber = getPageNumberFromEvent(e)
       onPenPointerMove(e, pageNumber)
-    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow') {
+    } else if (tool === 'highlighter') {
+      const pageNumber = getPageNumberFromEvent(e)
+      onHighlighterPointerMove(e, pageNumber)
+    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow' || tool === 'line' || tool === 'triangle' || tool === 'polygon') {
       const pageNumber = getPageNumberFromEvent(e)
       onShapePointerMove(e, pageNumber)
+    } else if (tool === 'eraser') {
+      const pageNumber = getPageNumberFromEvent(e)
+      onEraserPointerMove(e, pageNumber)
     }
   }
 
@@ -194,8 +208,12 @@ export function usePdfDrawing() {
 
     if (tool === 'pen') {
       onPenPointerUp(pageNumber)
-    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow') {
+    } else if (tool === 'highlighter') {
+      onHighlighterPointerUp(pageNumber)
+    } else if (tool === 'rectangle' || tool === 'ellipse' || tool === 'arrow' || tool === 'line' || tool === 'triangle' || tool === 'polygon') {
       onShapePointerUp(e, pageNumber)
+    } else if (tool === 'eraser') {
+      onEraserPointerUp(pageNumber)
     }
   }
 
@@ -257,6 +275,75 @@ export function usePdfDrawing() {
 
     pushUndoState()
     annotations.value.push(annotation)
+    if (onSaveAnnotation) onSaveAnnotation(annotation)
+    currentStroke = []
+    return annotation
+  }
+
+  // ─── 荧光笔 ──────────────────────────────────────────────
+
+  const onHighlighterPointerDown = (e: PointerEvent, pageNumber: number) => {
+    isDrawing = true
+    const ctx = drawingContexts.get(pageNumber)
+    if (!ctx) return
+
+    const pos = eventToNormalized(e, pageNumber)
+    currentStroke = [pos]
+    const cp = getCanvasPixelCoords(e, pageNumber)
+
+    ctx.beginPath()
+    ctx.moveTo(cp.x, cp.y)
+    ctx.lineWidth = Math.max(currentPenWidth.value * 3, 12)
+    ctx.strokeStyle = currentColor.value
+    ctx.globalAlpha = 0.35
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+  }
+
+  const onHighlighterPointerMove = (e: PointerEvent, pageNumber: number) => {
+    if (!isDrawing) return
+    const ctx = drawingContexts.get(pageNumber)
+    if (!ctx) return
+
+    const pos = eventToNormalized(e, pageNumber)
+    currentStroke.push(pos)
+    const cp = getCanvasPixelCoords(e, pageNumber)
+
+    ctx.lineTo(cp.x, cp.y)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(cp.x, cp.y)
+  }
+
+  const onHighlighterPointerUp = (pageNumber: number) => {
+    if (!isDrawing) return
+    isDrawing = false
+    const ctx = drawingContexts.get(pageNumber)
+
+    if (ctx) {
+      ctx.globalAlpha = 1.0
+    }
+
+    if (currentStroke.length < 2) {
+      currentStroke = []
+      return
+    }
+
+    const annotation: Annotation = {
+      id: generateId(),
+      pageNumber,
+      type: 'highlighter',
+      color: currentColor.value,
+      opacity: 0.35,
+      data: {
+        strokes: [{ points: [...currentStroke], width: Math.max(currentPenWidth.value * 3, 12) }]
+      },
+      createdAt: new Date().toISOString()
+    }
+
+    pushUndoState()
+    annotations.value.push(annotation)
+    if (onSaveAnnotation) onSaveAnnotation(annotation)
     currentStroke = []
     return annotation
   }
@@ -286,7 +373,8 @@ export function usePdfDrawing() {
       drawingTool.value as AnnotationType,
       startPixel,
       endPixel,
-      currentColor.value
+      currentColor.value,
+      currentPenWidth.value
     )
   }
 
@@ -311,7 +399,8 @@ export function usePdfDrawing() {
           startX: shapeStart.x,
           startY: shapeStart.y,
           endX: endNorm.x,
-          endY: endNorm.y
+          endY: endNorm.y,
+          lineWidth: currentPenWidth.value
         }
       },
       createdAt: new Date().toISOString()
@@ -320,23 +409,139 @@ export function usePdfDrawing() {
     pushUndoState()
     annotations.value.push(annotation)
     renderAnnotation(annotation)
+    if (onSaveAnnotation) onSaveAnnotation(annotation)
 
     shapeStart = null
     shapeSnapshot = null
     return annotation
   }
 
-  // ─── 橡皮擦 ──────────────────────────────────────────────
+  // ─── 滑动擦除 + 框选擦除 ──────────────────────────────────
+  let isErasing = false
+  let eraserStartPos: { x: number; y: number } | null = null
+  let lastEraserPos: { x: number; y: number } = { x: 0, y: 0 }
 
   const onEraserPointerDown = (e: PointerEvent, pageNumber: number) => {
+    isErasing = true
     const pos = eventToNormalized(e, pageNumber)
-    const hit = findAnnotationAtPoint(pos.x, pos.y, pageNumber)
+    eraserStartPos = { x: pos.x, y: pos.y }
+    lastEraserPos = { x: pos.x, y: pos.y }
 
-    if (hit) {
-      removeAnnotation(hit.id)
-      return hit
+    if (eraserMode.value === 'box') {
+      // 框选模式：保存画布快照，稍后绘制选择框
+      const ctx = drawingContexts.get(pageNumber)
+      if (ctx) {
+        eraserSnapshot = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
+      }
+    } else {
+      // 滑动模式：立即擦除点击处的笔迹
+      tryEraseAt(pos.x, pos.y, pageNumber)
     }
-    return null
+  }
+
+  const onEraserPointerMove = (e: PointerEvent, pageNumber: number) => {
+    if (!isErasing) return
+    const pos = eventToNormalized(e, pageNumber)
+    lastEraserPos = { x: pos.x, y: pos.y }
+
+    if (eraserMode.value === 'box' && eraserSnapshot && eraserStartPos) {
+      // 框选模式：绘制虚线选择框
+      const ctx = drawingContexts.get(pageNumber)
+      if (!ctx) return
+
+      ctx.putImageData(eraserSnapshot, 0, 0)
+
+      const sp = normalizedToPixel(eraserStartPos.x, eraserStartPos.y, pageNumber)
+      const ep = normalizedToPixel(pos.x, pos.y, pageNumber)
+      const x = Math.min(sp.x, ep.x)
+      const y = Math.min(sp.y, ep.y)
+      const w = Math.abs(ep.x - sp.x)
+      const h = Math.abs(ep.y - sp.y)
+
+      ctx.save()
+      ctx.strokeStyle = '#2196f3'
+      ctx.lineWidth = 2
+      ctx.setLineDash([6, 4])
+      ctx.strokeRect(x, y, w, h)
+      ctx.restore()
+    } else if (eraserMode.value === 'slide') {
+      // 滑动模式：移动经过的笔迹立即擦除
+      tryEraseAt(pos.x, pos.y, pageNumber)
+    }
+  }
+
+  const onEraserPointerUp = (pageNumber: number) => {
+    if (!isErasing || !eraserStartPos) {
+      isErasing = false
+      return
+    }
+    isErasing = false
+
+    const dx = Math.abs(lastEraserPos.x - eraserStartPos.x)
+    const dy = Math.abs(lastEraserPos.y - eraserStartPos.y)
+
+    if (eraserMode.value === 'box' && (dx > 0.03 || dy > 0.03)) {
+      // 框选模式：查找矩形内的笔迹并删除
+      const minX = Math.min(eraserStartPos.x, lastEraserPos.x)
+      const maxX = Math.max(eraserStartPos.x, lastEraserPos.x)
+      const minY = Math.min(eraserStartPos.y, lastEraserPos.y)
+      const maxY = Math.max(eraserStartPos.y, lastEraserPos.y)
+
+      // 恢复画布（去掉选择框）
+      if (eraserSnapshot) {
+        const ctx = drawingContexts.get(pageNumber)
+        if (ctx) ctx.putImageData(eraserSnapshot, 0, 0)
+      }
+
+      const toRemove = annotations.value.filter(a =>
+        a.pageNumber === pageNumber && isAnnotationInRect(a, minX, maxX, minY, maxY)
+      )
+      if (toRemove.length > 0) {
+        pushUndoState()
+        toRemove.forEach(a => {
+          const idx = annotations.value.indexOf(a)
+          if (idx !== -1) annotations.value.splice(idx, 1)
+          if (onRemoveAnnotation) onRemoveAnnotation(a)
+        })
+        reRenderPageDrawings(pageNumber)
+      }
+    } else if (eraserMode.value === 'slide') {
+      // 滑动模式：什么都不做（已在 down 中处理）
+    }
+
+    eraserStartPos = null
+    eraserSnapshot = null
+  }
+
+  const tryEraseAt = (nx: number, ny: number, pageNumber: number) => {
+    const hit = findAnnotationAtPoint(nx, ny, pageNumber)
+    if (hit) {
+      pushUndoState()
+      const idx = annotations.value.indexOf(hit)
+      if (idx !== -1) {
+        annotations.value.splice(idx, 1)
+        reRenderPageDrawings(pageNumber)
+        if (onRemoveAnnotation) onRemoveAnnotation(hit)
+      }
+    }
+  }
+
+  const isAnnotationInRect = (ann: Annotation, minX: number, maxX: number, minY: number, maxY: number): boolean => {
+    if (ann.type === 'pen' || ann.type === 'highlighter') {
+      const strokes = (ann.data as PenAnnotationData).strokes
+      return strokes.some(s => s.points.some(p =>
+        p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY
+      ))
+    }
+    if (['rectangle', 'ellipse', 'arrow', 'line', 'triangle', 'polygon'].includes(ann.type)) {
+      const shape = (ann.data as ShapeAnnotationData).shape
+      const sMinX = Math.min(shape.startX, shape.endX)
+      const sMaxX = Math.max(shape.startX, shape.endX)
+      const sMinY = Math.min(shape.startY, shape.endY)
+      const sMaxY = Math.max(shape.startY, shape.endY)
+      return !(sMaxX < minX || sMinX > maxX || sMaxY < minY || sMinY > maxY)
+    }
+    return false
   }
 
   // ─── 碰撞检测 ────────────────────────────────────────────
@@ -364,6 +569,7 @@ export function usePdfDrawing() {
       case 'underline':
       case 'squiggly':
         return false
+      case 'highlighter':
       case 'pen': {
         const strokes = (ann.data as PenAnnotationData).strokes
         return strokes.some((s) =>
@@ -372,7 +578,10 @@ export function usePdfDrawing() {
       }
       case 'rectangle':
       case 'ellipse':
-      case 'arrow': {
+      case 'arrow':
+      case 'line':
+      case 'triangle':
+      case 'polygon': {
         const shape = (ann.data as ShapeAnnotationData).shape
         const minX = Math.min(shape.startX, shape.endX)
         const maxX = Math.max(shape.startX, shape.endX)
@@ -394,10 +603,11 @@ export function usePdfDrawing() {
     type: AnnotationType,
     start: { x: number; y: number },
     end: { x: number; y: number },
-    color: string
+    color: string,
+    lineWidth: number = 2
   ) => {
     ctx.strokeStyle = color
-    ctx.lineWidth = 2
+    ctx.lineWidth = lineWidth
 
     if (type === 'rectangle') {
       ctx.strokeRect(start.x, start.y, end.x - start.x, end.y - start.y)
@@ -415,6 +625,35 @@ export function usePdfDrawing() {
       ctx.lineTo(end.x, end.y)
       ctx.stroke()
       drawArrowHead(ctx, start, end)
+    } else if (type === 'line') {
+      ctx.beginPath()
+      ctx.moveTo(start.x, start.y)
+      ctx.lineTo(end.x, end.y)
+      ctx.stroke()
+    } else if (type === 'triangle') {
+      ctx.beginPath()
+      const midX = (start.x + end.x) / 2
+      ctx.moveTo(midX, start.y)
+      ctx.lineTo(end.x, end.y)
+      ctx.lineTo(start.x, end.y)
+      ctx.closePath()
+      ctx.stroke()
+    } else if (type === 'polygon') {
+      const cx = (start.x + end.x) / 2
+      const cy = (start.y + end.y) / 2
+      const rx = Math.abs(end.x - start.x) / 2
+      const ry = Math.abs(end.y - start.y) / 2
+      const sides = 5
+      ctx.beginPath()
+      for (let i = 0; i <= sides; i++) {
+        const angle = (i * 2 * Math.PI) / sides - Math.PI / 2
+        const px = cx + rx * Math.cos(angle)
+        const py = cy + ry * Math.sin(angle)
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.stroke()
     }
   }
 
@@ -442,19 +681,26 @@ export function usePdfDrawing() {
   // ─── 渲染 ─────────────────────────────────────────────────
 
   const renderAnnotation = (ann: Annotation) => {
-    const ctx = drawingContexts.get(ann.pageNumber)
+    let ctx = drawingContexts.get(ann.pageNumber)
     if (!ctx) {
       ensureCanvas(ann.pageNumber)
-      return
+      ctx = drawingContexts.get(ann.pageNumber)
+      if (!ctx) return
     }
 
     switch (ann.type) {
       case 'pen':
         renderPenStroke(ctx, ann)
         break
+      case 'highlighter':
+        renderPenStroke(ctx, ann)
+        break
       case 'rectangle':
       case 'ellipse':
       case 'arrow':
+      case 'line':
+      case 'triangle':
+      case 'polygon':
         renderShape(ctx, ann)
         break
       default:
@@ -500,20 +746,20 @@ export function usePdfDrawing() {
     const start = normalizedToPixel(shapeData.startX, shapeData.startY, ann.pageNumber)
     const end = normalizedToPixel(shapeData.endX, shapeData.endY, ann.pageNumber)
     ctx.strokeStyle = ann.color
-    ctx.lineWidth = 2
+    ctx.lineWidth = shapeData.lineWidth || 2
     drawShapePreview(ctx, ann.type, start, end, ann.color)
   }
 
   // ─── CRUD ─────────────────────────────────────────────────
 
-  const removeAnnotation = (annotationId: string) => {
+  const removeAnnotation = (ann: Annotation) => {
     pushUndoState()
-    const idx = annotations.value.findIndex((a) => a.id === annotationId)
+    const idx = annotations.value.findIndex((a) => a.id === ann.id)
     if (idx === -1) return
 
-    const ann = annotations.value[idx]
     annotations.value.splice(idx, 1)
     reRenderPageDrawings(ann.pageNumber)
+    if (onRemoveAnnotation) onRemoveAnnotation(ann)
   }
 
   const clearAllAnnotations = () => {
@@ -555,7 +801,7 @@ export function usePdfDrawing() {
     data
       .filter(
         (a) =>
-          a.type === 'pen' || a.type === 'rectangle' || a.type === 'ellipse' || a.type === 'arrow'
+          a.type === 'pen' || a.type === 'highlighter' || a.type === 'rectangle' || a.type === 'ellipse' || a.type === 'arrow' || a.type === 'line' || a.type === 'triangle' || a.type === 'polygon'
       )
       .forEach((ann) => renderAnnotation(ann))
   }
@@ -566,6 +812,10 @@ export function usePdfDrawing() {
 
   const setPenWidth = (width: number) => {
     currentPenWidth.value = width
+  }
+
+  const setEraserMode = (mode: 'slide' | 'box') => {
+    eraserMode.value = mode
   }
 
   return {
@@ -590,6 +840,7 @@ export function usePdfDrawing() {
     reRenderPageDrawings,
     loadAnnotations,
     setColor,
-    setPenWidth
+    setPenWidth,
+    setEraserMode
   }
 }

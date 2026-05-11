@@ -8,6 +8,7 @@ const TOOL_CURSOR_MAP: Record<DrawingTool, string> = {
   underline: 'text',
   squiggly: 'text',
   pen: 'crosshair',
+  highlighter: 'crosshair',
   rectangle: 'crosshair',
   ellipse: 'crosshair',
   arrow: 'crosshair',
@@ -15,7 +16,7 @@ const TOOL_CURSOR_MAP: Record<DrawingTool, string> = {
   note: 'text'
 }
 
-const TEXT_DISABLED_TOOLS: DrawingTool[] = ['pen', 'rectangle', 'ellipse', 'arrow', 'eraser']
+const TEXT_DISABLED_TOOLS: DrawingTool[] = ['pen', 'highlighter', 'rectangle', 'ellipse', 'arrow', 'line', 'triangle', 'polygon', 'eraser']
 
 export function usePdfCursor() {
   const { cursorMode, drawingTool, isEnableTextSelection } = usePdfState()

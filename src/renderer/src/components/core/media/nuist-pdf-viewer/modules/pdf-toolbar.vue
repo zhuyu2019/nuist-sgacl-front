@@ -16,7 +16,13 @@
               <NuistIconButton icon="ri:apps-line" />
               <template #dropdown>
                 <ElDropdownMenu>
-                  <ElDropdownItem command="download">
+                  <ElDropdownItem command="export-annotated">
+                    <div class="flex items-center gap-2">
+                      <NuistSvgIcon icon="ri:file-pdf-2-line" />
+                      <span>导出 PDF（含批注）</span>
+                    </div>
+                  </ElDropdownItem>
+                  <ElDropdownItem divided command="download">
                     <div class="flex items-center gap-2">
                       <NuistSvgIcon icon="ri:download-2-line" />
                       <span>下载 PDF</span>

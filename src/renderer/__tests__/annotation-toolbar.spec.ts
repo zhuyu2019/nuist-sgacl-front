@@ -103,7 +103,7 @@ describe('AnnotationToolbar - 图形工具', () => {
   it('点击图形按钮触发 toolChange(rectangle) 当没有形状激活时（默认形状为矩形）', async () => {
     const wrapper = createWrapper({ drawingTool: 'select' })
     const buttons = wrapper.findAll('.nuist-icon-button-stub')
-    await buttons[1].trigger('click')
+    await buttons[2].trigger('click')
     expect(wrapper.emitted('toolChange')).toBeTruthy()
     expect(wrapper.emitted('toolChange')![0]).toEqual(['rectangle'])
   })
@@ -111,35 +111,85 @@ describe('AnnotationToolbar - 图形工具', () => {
   it('点击已激活的形状按钮触发 toolChange(select) 取消激活', async () => {
     const wrapper = createWrapper({ drawingTool: 'rectangle' })
     const buttons = wrapper.findAll('.nuist-icon-button-stub')
-    await buttons[1].trigger('click')
+    await buttons[2].trigger('click')
     expect(wrapper.emitted('toolChange')![0]).toEqual(['select'])
   })
 
   it('当任何形状激活时图形按钮有 is-active 类', () => {
     const wrapper = createWrapper({ drawingTool: 'ellipse' })
     const buttons = wrapper.findAll('.nuist-icon-button-stub')
-    expect(buttons[1].classes()).toContain('is-active')
+    expect(buttons[2].classes()).toContain('is-active')
   })
 
-  it('图形工具区域包含 ElDropdown 和形状选择菜单', () => {
+  it('图形工具区域包含 ElDropdown 和形状网格面板', () => {
     const wrapper = createWrapper()
     const dropdowns = wrapper.findAll('.el-dropdown-stub')
-    expect(dropdowns.length).toBe(2)
-    const shapeDropdown = dropdowns[1]
-    expect(shapeDropdown.find('.el-dropdown-menu-stub').exists()).toBe(true)
+    expect(dropdowns.length).toBe(4)
+    const shapeDropdown = dropdowns[2]
+    expect(shapeDropdown.find('.shape-grid-panel').exists()).toBe(true)
   })
 
-  it('从下拉菜单选择矩形触发 toolChange(rectangle)', async () => {
+  it('点击形状网格项触发 toolChange', async () => {
     const wrapper = createWrapper({ drawingTool: 'select' })
-    const dropdowns = wrapper.findAllComponents('.el-dropdown-stub') as unknown as VueWrapper[]
-    const shapeDropdown = dropdowns[1]
-    await shapeDropdown.vm.$emit('command', 'rectangle')
+    const gridItem = wrapper.find('.shape-grid-item')
+    expect(gridItem.exists()).toBe(true)
+    await gridItem.trigger('click')
     expect(wrapper.emitted('toolChange')).toBeTruthy()
   })
 
   it('默认图标为矩形图标（currentShape 初始值为 rectangle）', () => {
     const wrapper = createWrapper({ drawingTool: 'select' })
     const buttons = wrapper.findAll('.nuist-icon-button-stub')
-    expect(buttons[1].text()).toContain('ri:rectangle-line')
+    expect(buttons[2].text()).toContain('ri:rectangle-line')
+  })
+})
+
+describe('AnnotationToolbar - 固定布局和位置', () => {
+  it('工具栏应定位在 left: 20px; top: 120px', () => {
+    const wrapper = createWrapper()
+    const toolbar = wrapper.find('.annotation-toolbar')
+    expect(toolbar.exists()).toBe(true)
+    expect(toolbar.attributes('style')).toContain('left: 20px')
+    expect(toolbar.attributes('style')).toContain('top: 120px')
+  })
+
+  it('按钮容器应为竖排布局（flex-col）', () => {
+    const wrapper = createWrapper()
+    const buttons = wrapper.find('.toolbar-buttons')
+    expect(buttons.exists()).toBe(true)
+    expect(buttons.classes()).toContain('flex-col')
+  })
+
+  it('不存在横竖切换按钮', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.text()).not.toContain('横向布局')
+    expect(wrapper.text()).not.toContain('竖直布局')
+    // 图标关键字也不应出现
+    expect(wrapper.html()).not.toContain('ri:layout-column-line')
+    expect(wrapper.html()).not.toContain('ri:layout-row-line')
+  })
+
+  it('不存在拖动区域（.toolbar-drag-area）', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.find('.toolbar-drag-area').exists()).toBe(false)
+  })
+
+  it('工具栏不可拖拽（无 drag/grab 相关类名）', () => {
+    const wrapper = createWrapper()
+    const toolbar = wrapper.find('.annotation-toolbar')
+    expect(toolbar.find('[class*="drag"]').exists()).toBe(false)
+    expect(toolbar.find('[class*="grab"]').exists()).toBe(false)
+  })
+
+  it('collapsed=true 时工具栏应隐藏', () => {
+    const wrapper = createWrapper({ collapsed: true })
+    // v-show 隐藏时 display: none
+    expect(wrapper.find('.annotation-toolbar').attributes('style')).toContain('display: none')
+  })
+
+  it('collapsed=false 时工具栏应显示', () => {
+    const wrapper = createWrapper({ collapsed: false })
+    // v-show 显示时没有 display: none
+    expect(wrapper.find('.annotation-toolbar').attributes('style')).not.toContain('display: none')
   })
 })

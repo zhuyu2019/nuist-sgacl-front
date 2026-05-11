@@ -48,7 +48,10 @@ export const themeAnimation = (e: any) => {
   document.documentElement.style.setProperty('--y', y + 'px')
   document.documentElement.style.setProperty('--r', endRadius + 'px')
 
-  if (document.startViewTransition) {
+  // PDF 阅读器窗口内跳过全屏 startViewTransition（大 canvas 渲染极慢），直接切换主题
+  const isPdfViewer = !!document.querySelector('.pdf-viewer-container')
+
+  if (!isPdfViewer && document.startViewTransition) {
     document.startViewTransition(() => toggleTheme())
   } else {
     toggleTheme()

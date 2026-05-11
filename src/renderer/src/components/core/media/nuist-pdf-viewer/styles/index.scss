@@ -18,6 +18,7 @@
   width: 100%;
   position: relative;
   box-sizing: border-box;
+  transition: background-color 0.3s ease;
 }
 
 .pdf-container {
@@ -39,6 +40,10 @@
 
 .pdf-placeholder {
   transition: all 0.3s ease;
+}
+
+.pdf-page-container canvas {
+  transition: filter 0.3s ease;
 }
 
 .pdf-page-container {
@@ -118,7 +123,6 @@
 
   .pdf-page-container canvas {
     filter: brightness(0.92) contrast(1.05);
-    transition: filter 0.3s ease;
   }
 
   .textLayer {

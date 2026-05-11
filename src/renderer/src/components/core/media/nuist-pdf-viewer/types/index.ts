@@ -37,9 +37,13 @@ export type AnnotationType =
   | 'underline'
   | 'squiggly'
   | 'pen'
+  | 'highlighter'
   | 'rectangle'
   | 'ellipse'
   | 'arrow'
+  | 'line'
+  | 'triangle'
+  | 'polygon'
   | 'note'
 
 export type DrawingTool = 'select' | AnnotationType | 'eraser'
@@ -61,11 +65,30 @@ export interface ShapeAnnotationData {
     startY: number
     endX: number
     endY: number
+    lineWidth: number
     fillColor?: string | null
   }
 }
 
-export type AnnotationData = TextAnnotationData | PenAnnotationData | ShapeAnnotationData
+export interface LineAnnotationData {
+  shape: {
+    startX: number
+    startY: number
+    endX: number
+    endY: number
+    lineWidth: number
+  }
+}
+
+export interface PolygonAnnotationData {
+  shape: {
+    points: Array<{ x: number; y: number }>
+    lineWidth: number
+    fillColor?: string | null
+  }
+}
+
+export type AnnotationData = TextAnnotationData | PenAnnotationData | ShapeAnnotationData | LineAnnotationData | PolygonAnnotationData
 
 export interface Annotation {
   id: string

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { usePdfState } from '../core/usePdfState'
 import { usePdfRender } from '../usePdfRender'
+import { usePdfEvents } from '../usePdfEvents'
 
 export const SCALE = {
   MIN: 0.5,
@@ -69,6 +70,8 @@ export function usePdfZoom() {
       if (currentScale.value !== lastRenderedScale.value) {
         await updateAllPages()
         lastRenderedScale.value = currentScale.value
+        const events = usePdfEvents()
+        events.emit('scale:changed', { scale: currentScale.value })
       }
     }, delay)
   }

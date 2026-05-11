@@ -1,5 +1,6 @@
-import { ref, watch } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { usePdfViewer } from './usePdfViewer'
+import { usePdfEvents } from './usePdfEvents'
 import { getSavedSelectionRects } from './useTextSelection'
 import type { AnnotationType } from '../types'
 
@@ -51,12 +52,11 @@ export function usePdfHighlight() {
     }
 
     const containerRect = pageContainer.getBoundingClientRect()
-
     const highlightRects = validRects.map((rect) => ({
-      x: rect.left - containerRect.left,
-      y: rect.top - containerRect.top,
-      width: rect.width,
-      height: rect.height
+      x: (rect.left - containerRect.left) / containerRect.width,
+      y: (rect.top - containerRect.top) / containerRect.height,
+      width: rect.width / containerRect.width,
+      height: rect.height / containerRect.height
     }))
 
     return {
@@ -140,13 +140,14 @@ export function usePdfHighlight() {
       pageContainer.appendChild(highlightLayer)
     }
 
+    const pageRect = pageContainer.getBoundingClientRect()
     highlight.rects.forEach((rect) => {
       const rectEl = document.createElement('div')
       rectEl.style.position = 'absolute'
-      rectEl.style.left = `${rect.x}px`
-      rectEl.style.top = `${rect.y}px`
-      rectEl.style.width = `${rect.width}px`
-      rectEl.style.height = `${rect.height}px`
+      rectEl.style.left = `${rect.x * pageRect.width}px`
+      rectEl.style.top = `${rect.y * pageRect.height}px`
+      rectEl.style.width = `${rect.width * pageRect.width}px`
+      rectEl.style.height = `${rect.height * pageRect.height}px`
       rectEl.style.pointerEvents = 'auto'
       rectEl.style.cursor = 'pointer'
       rectEl.className = `pdf-highlight-rect pdf-annotation-${highlight.type}`
@@ -203,35 +204,39 @@ export function usePdfHighlight() {
 
   const reRenderAllHighlights = () => {
     if (!pdfContainer.value) return
-
     const highlightLayers = pdfContainer.value.querySelectorAll('.highlight-layer')
     highlightLayers.forEach((layer) => layer.remove())
 
     highlights.value.forEach((highlight) => {
+      // 过滤旧数据（像素坐标值 > 1），不渲染
+      const hasOldData = highlight.rects.some(r =>
+        r.x > 1 || r.y > 1 || r.width > 1 || r.height > 1
+      )
+      if (hasOldData) return
       renderHighlight(highlight)
     })
   }
 
-  const saveHighlightsToStorage = (paperId: string) => {
-    if (!paperId) return
-    try {
-      const key = `pdf-highlights-${paperId}`
-      localStorage.setItem(key, JSON.stringify(highlights.value))
-    } catch (error) {}
+  const saveHighlightsToStorage = (_paperId: string) => {
+    // Deprecated: highlights saved via API
   }
 
-  const loadHighlightsFromStorage = (paperId: string) => {
-    if (!paperId) return
-    try {
-      const key = `pdf-highlights-${paperId}`
-      const data = localStorage.getItem(key)
-      if (data) {
-        highlights.value = JSON.parse(data)
-        highlights.value.forEach((highlight) => {
-          renderHighlight(highlight)
-        })
-      }
-    } catch (error) {}
+  const loadHighlightsFromStorage = (_paperId: string) => {
+    // Deprecated: highlights loaded from API
+  }
+
+  const loadHighlights = (data: Highlight[]) => {
+    highlights.value = data
+    nextTick(() => {
+      reRenderAllHighlights()
+    })
+  }
+
+  const initZoomListener = () => {
+    const { on } = usePdfEvents()
+    on('scale:changed', () => {
+      reRenderAllHighlights()
+    })
   }
 
   watch(highlights, () => {}, { deep: true })
@@ -243,6 +248,8 @@ export function usePdfHighlight() {
     removeHighlight,
     clearAllHighlights,
     reRenderAllHighlights,
+    loadHighlights,
+    initZoomListener,
     saveHighlightsToStorage,
     loadHighlightsFromStorage,
     setHighlightColor: (color: string) => {

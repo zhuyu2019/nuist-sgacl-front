@@ -1,10 +1,11 @@
 import { ref } from 'vue'
 import request from '@/utils/http'
-import type { Annotation, AnnotationType, AnnotationData } from '../../types'
+import type { Annotation } from '../../types'
 
 export function usePdfAnnotationApi() {
   const annotations = ref<Annotation[]>([])
   const isLoading = ref(false)
+  const isDirty = ref(false)
   let paperId = ''
 
   const loadAnnotations = async (pId: string) => {
@@ -29,110 +30,76 @@ export function usePdfAnnotationApi() {
       }
     } finally {
       isLoading.value = false
+      isDirty.value = false
     }
   }
 
-  const createAnnotation = async (data: {
-    pageNumber: number
-    type: AnnotationType
-    color: string
-    opacity: number
-    data: AnnotationData
-    text?: string
-    noteContent?: string
-  }) => {
-    const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    const annotation: Annotation = {
-      ...data,
-      id: tempId,
-      createdAt: new Date().toISOString()
-    }
-
-    annotations.value.push(annotation)
-
-    try {
-      const res = await request.post({
-        url: `/api/paper/${paperId}/annotations`,
-        params: toApiFormat(annotation)
-      })
-      const created = fromApiFormat((res as any)?.data ?? res)
-      const idx = annotations.value.findIndex((a) => a.id === tempId)
-      if (idx !== -1) {
-        annotations.value[idx] = created
-      }
-      return created
-    } catch {
-      return annotation
-    }
-  }
-
-  const updateAnnotation = async (id: string, data: Partial<Annotation>) => {
-    const idx = annotations.value.findIndex((a) => a.id === id)
-    if (idx === -1) return
-
-    const original = { ...annotations.value[idx] }
-    Object.assign(annotations.value[idx], data)
-
+  const saveAll = async (sourceAnnotations?: Annotation[]) => {
+    const toSave = sourceAnnotations ?? annotations.value
+    if (!paperId || toSave.length === 0) return
     try {
       await request.put({
-        url: `/api/paper/${paperId}/annotations/${id}`,
-        params: toApiFormat(data)
+        url: `/api/paper/${paperId}/annotations/batch`,
+        params: { annotations: toSave.map(toBatchFormat) }
       })
+      isDirty.value = false
+      // 同步回本地缓存（下次增量保存用）
+      if (sourceAnnotations) {
+        annotations.value = [...sourceAnnotations]
+      }
     } catch {
-      annotations.value[idx] = original
+      // 保存失败由全局 HTTP 错误处理提示
     }
   }
 
-  const removeAnnotation = async (id: string) => {
+  const addAnnotation = (ann: Annotation) => {
+    annotations.value.push(ann)
+    isDirty.value = true
+  }
+
+  const removeAnnotation = (id: string) => {
     const idx = annotations.value.findIndex((a) => a.id === id)
     if (idx === -1) return
-
-    const removed = annotations.value.splice(idx, 1)[0]
-
-    try {
-      await request.del({
-        url: `/api/paper/${paperId}/annotations/${id}`
-      })
-    } catch {
-      annotations.value.splice(idx, 0, removed)
-    }
+    annotations.value.splice(idx, 1)
+    isDirty.value = true
   }
 
-  let saveTimer: ReturnType<typeof setTimeout> | null = null
-  const debouncedSave = (data: Parameters<typeof createAnnotation>[0], delay = 500) => {
-    if (saveTimer) clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => {
-      createAnnotation(data)
-    }, delay)
+  const updateAnnotation = (id: string, data: Partial<Annotation>) => {
+    const idx = annotations.value.findIndex((a) => a.id === id)
+    if (idx === -1) return
+    Object.assign(annotations.value[idx], data)
+    isDirty.value = true
   }
 
   const clearAnnotations = () => {
     annotations.value = []
     paperId = ''
+    isDirty.value = false
   }
 
   return {
     annotations,
     isLoading,
+    isDirty,
     loadAnnotations,
-    createAnnotation,
-    updateAnnotation,
+    saveAll,
+    addAnnotation,
     removeAnnotation,
-    debouncedSave,
+    updateAnnotation,
     clearAnnotations
   }
 }
 
-function toApiFormat(annotation: Partial<Annotation>) {
-  const params: Record<string, any> = {}
-  if (annotation.pageNumber !== undefined) params.pageNumber = annotation.pageNumber
-  if (annotation.type !== undefined) params.type = annotation.type
-  if (annotation.color !== undefined) params.color = annotation.color
-  if (annotation.opacity !== undefined) params.opacity = annotation.opacity
-  if (annotation.data !== undefined) params.data = annotation.data
-  if (annotation.text !== undefined) params.text = annotation.text
-  if (annotation.noteContent !== undefined) params.noteContent = annotation.noteContent
-  return params
+function toBatchFormat(ann: Annotation) {
+  return {
+    pageNumber: ann.pageNumber,
+    type: ann.type,
+    color: ann.color,
+    opacity: ann.opacity,
+    data: ann.data,
+    text: ann.text,
+    note: ann.noteContent
+  }
 }
 
 function fromApiFormat(item: any): Annotation {
@@ -162,7 +129,7 @@ function migrateLocalStorageFormat(
   return highlights.map((h) => ({
     id: h.id,
     pageNumber: h.pageNumber,
-    type: 'highlight' as AnnotationType,
+    type: 'highlight' as const,
     color: h.color,
     opacity: 0.4,
     data: { rects: h.rects },

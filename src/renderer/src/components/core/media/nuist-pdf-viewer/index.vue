@@ -33,9 +33,11 @@
           :collapsed="annotationCollapsed"
           :pen-width="drawing.currentPenWidth.value"
           :pen-color="drawing.currentColor.value"
+          :eraser-mode="eraserMode"
           @tool-change="handleDrawingToolChange"
           @update:pen-width="drawing.setPenWidth($event)"
           @update:pen-color="drawing.setColor($event)"
+          @update:eraser-mode="handleEraserModeChange"
         />
 
         <PdfRenderer
@@ -68,6 +70,7 @@
 import 'pdfjs-dist/web/pdf_viewer.css'
 
 import { ref, watch, nextTick } from 'vue'
+import request from '@/utils/http'
 import type { ToolbarConfig, RendererConfig, Annotation, DrawingTool } from './types'
 import Toolbar from './modules/pdf-toolbar.vue'
 import AnnotationToolbar from './modules/annotation-toolbar.vue'
@@ -134,7 +137,8 @@ const {
   bindAllListeners,
   unbindAllListeners,
   drawingTool,
-  setDrawingTool
+  setDrawingTool,
+  setPanMode
 } = usePdfViewer()
 const { loadPdfFromUrl, loadPdfFromData } = usePdfRender()
 const { setIsResizing } = usePdfControls()
@@ -153,6 +157,14 @@ const events = usePdfEvents()
 
 const currentColor = ref('#ffeb3b')
 const annotationCollapsed = ref(true)
+const eraserMode = ref<'slide' | 'box'>('slide')
+
+watch(annotationCollapsed, (val) => {
+  if (!val && usePdfViewer().pdfDocument.value) {
+    const { setPanMode } = usePdfControls()
+    setPanMode()
+  }
+})
 
 const annotationDialogVisible = ref(false)
 const selectedAnnotation = ref<Annotation | null>(null)
@@ -164,13 +176,15 @@ events.on('text:highlight', ({ text: _text, pageNumber }) => {
       : 'highlight'
   const ann = highlight.addHighlight(pageNumber, currentColor.value, type)
   if (ann && props.paperId) {
-    annotationApi.createAnnotation({
+    annotationApi.addAnnotation({
+      id: ann.id,
       pageNumber: ann.pageNumber,
       type: ann.type,
       color: ann.color,
       opacity: 0.4,
       data: { rects: ann.rects },
-      text: ann.text
+      text: ann.text,
+      createdAt: new Date().toISOString()
     })
   }
 })
@@ -185,24 +199,34 @@ const handleMenuActionWithHighlight = (action: string, text: string) => {
 
 const handleDrawingToolChange = (tool: DrawingTool) => {
   setDrawingTool(tool)
-  drawing.setPointerEvents(
-    tool === 'select' ||
-      tool === 'pen' ||
-      tool === 'rectangle' ||
-      tool === 'ellipse' ||
-      tool === 'arrow' ||
-      tool === 'eraser'
-  )
+  const isDrawingTool = tool !== 'select'
+  drawing.setPointerEvents(isDrawingTool)
+  if (isDrawingTool) {
+    setPanMode()
+  }
+}
+
+const handleEraserModeChange = (mode: 'slide' | 'box') => {
+  eraserMode.value = mode
+  drawing.setEraserMode(mode)
 }
 
 const handleAnnotationDelete = (id: string) => {
   highlight.removeHighlight(id)
-  drawing.removeAnnotation(id)
-  annotationApi.removeAnnotation(id)
+  // 查找批注对象（removeAnnotation 现在需要完整对象）
+  const ann = drawing.annotations.value.find(a => a.id === id)
+  if (ann) {
+    drawing.removeAnnotation(ann)
+  } else {
+    // 降级：直接用 ID 构造最小对象
+    drawing.removeAnnotation({ id } as Annotation)
+  }
+  // 本地删除，保存时统一提交
   annotationDialogVisible.value = false
 }
 
 const handleAnnotationUpdate = (id: string, data: Partial<Annotation>) => {
+  // 本地更新，保存时统一提交
   annotationApi.updateAnnotation(id, data)
   annotationDialogVisible.value = false
 }
@@ -217,6 +241,21 @@ const handleMenuCommand = (cmd: string) => {
       const name = `${title}-${ts}.pdf`
       window.api?.openDownloadWindow(downloadUrl, name)
     }
+    return
+  }
+
+  if (cmd === 'export-annotated') {
+    if (!props.paperId) return
+    const title = (props.paperTitle || 'document').replace(/\s+/g, '-')
+    request.get<{ url: string; name: string }>({
+      url: `/api/paper/${props.paperId}/annotations/export-annotated-pdf`
+    }).then((res) => {
+      const data = (res as any)?.data ?? res
+      const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+      window.api?.openDownloadWindow(`${baseUrl}${data.url}`, data.name || `${title}-annotated.pdf`)
+    }).catch(() => {
+      console.error('导出PDF失败')
+    })
     return
   }
 
@@ -248,6 +287,18 @@ const handleOpenSettings = () => {
 const handleKeyDown = (e: KeyboardEvent) => {
   const target = e.target as HTMLElement
   if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
+
+  // Ctrl+S 保存批注（传入 drawing.annotations 作为数据源）
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault()
+    annotationApi.saveAll(drawing.annotations.value)
+  }
+}
+
+const handleBeforeUnload = () => {
+  // 关闭窗口前保存（传入 drawing.annotations + highlight 合并数据）
+  const allAnnotations = [...drawing.annotations.value]
+  annotationApi.saveAll(allAnnotations)
 }
 
 const handleContainerReady = (container: HTMLElement) => {
@@ -317,7 +368,7 @@ const loadPdf = async () => {
 
     if (props.paperId) {
       await annotationApi.loadAnnotations(props.paperId)
-      highlight.loadHighlightsFromStorage(props.paperId)
+      highlight.loadHighlights(annotationApi.annotations.value)
       drawing.loadAnnotations(annotationApi.annotations.value)
     }
 
@@ -357,7 +408,7 @@ const startLoad = async () => {
 
       if (props.paperId) {
         await annotationApi.loadAnnotations(props.paperId)
-        highlight.loadHighlightsFromStorage(props.paperId)
+        highlight.loadHighlights(annotationApi.annotations.value)
         drawing.loadAnnotations(annotationApi.annotations.value)
       }
 
@@ -399,10 +450,15 @@ onMounted(() => {
   }
 
   startLoad()
+  highlight.initZoomListener()
+
+  window.addEventListener('beforeunload', handleBeforeUnload)
 })
 
 onUnmounted(() => {
+  handleBeforeUnload()
   document.removeEventListener('keydown', handleKeyDown, true)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   unbindAllListeners()
   unbindTextSelectionListeners()
   if (viewerWrapperRef) {
