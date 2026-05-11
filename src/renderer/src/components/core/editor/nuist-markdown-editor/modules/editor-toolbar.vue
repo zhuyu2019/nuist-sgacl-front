@@ -164,7 +164,11 @@
           />
         </ElTooltip>
 
-        <ElTooltip :content="isReadMode ? '编辑模式' : '阅读模式'" placement="bottom" :show-after="500">
+        <ElTooltip
+          :content="isReadMode ? '编辑模式' : '阅读模式'"
+          placement="bottom"
+          :show-after="500"
+        >
           <NuistIconButton
             :icon="isReadMode ? 'ri:edit-line' : 'ri:eye-line'"
             @click="emit('toggleMode')"

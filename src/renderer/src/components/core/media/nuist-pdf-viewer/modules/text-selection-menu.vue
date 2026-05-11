@@ -12,6 +12,14 @@
             <NuistSvgIcon icon="ri:mark-pen-line" />
             <span>高亮</span>
           </div>
+          <div class="menu-item" @click="handleAction('underline')">
+            <NuistSvgIcon icon="ri:underline" />
+            <span>下划线</span>
+          </div>
+          <div class="menu-item" @click="handleAction('squiggly')">
+            <NuistSvgIcon icon="ri:edit-2-line" />
+            <span>波浪线</span>
+          </div>
           <div class="menu-item" @click="handleAction('note')">
             <NuistSvgIcon icon="ri:sticky-note-line" />
             <span>笔记</span>
@@ -71,6 +79,12 @@ const handleAction = (action: string) => {
       break
     case 'highlight':
       ElMessage.success('高亮已添加')
+      break
+    case 'underline':
+      ElMessage.success('下划线已添加')
+      break
+    case 'squiggly':
+      ElMessage.success('波浪线已添加')
       break
     case 'note':
       ElMessage.info('切换到笔记区域')

@@ -1,4 +1,11 @@
-import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteConversation, fetchUpdateConversationTitle, fetchDeleteMessage } from '@/api/ai-chat'
+import {
+  fetchGetConversations,
+  fetchCreateConversation,
+  fetchGetMessages,
+  fetchDeleteConversation,
+  fetchUpdateConversationTitle,
+  fetchDeleteMessage
+} from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
@@ -16,7 +23,11 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
   const loadConversations = async () => {
     try {
       const aiSettings = useAiSettingsStore()
-      const res = await fetchGetConversations({ contextType, contextId, sortOrder: aiSettings.sortOrder })
+      const res = await fetchGetConversations({
+        contextType,
+        contextId,
+        sortOrder: aiSettings.sortOrder
+      })
       conversations.value = res.records || []
       if (initialConvId && conversations.value.some((c: any) => c.id === initialConvId)) {
         await selectConversation(initialConvId)
@@ -26,9 +37,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
     }
   }
 
-  watch(() => useAiSettingsStore().sortOrder, () => {
-    loadConversations()
-  })
+  watch(
+    () => useAiSettingsStore().sortOrder,
+    () => {
+      loadConversations()
+    }
+  )
 
   const selectConversation = async (convId: string) => {
     currentConvId.value = convId
@@ -45,12 +59,15 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           grouped.push({ ...m, segments: [] })
           continue
         }
-        if (m.parentId) continue  // 子Agent消息由父消息的 agent segment 渲染
+        if (m.parentId) continue // 子Agent消息由父消息的 agent segment 渲染
         if (m.role === 'assistant') {
           if (!currentGroup) {
             currentGroup = {
-              id: m.id, role: 'assistant', content: '',
-              createdAt: m.createdAt, segments: []
+              id: m.id,
+              role: 'assistant',
+              content: '',
+              createdAt: m.createdAt,
+              segments: []
             }
             grouped.push(currentGroup)
           }
@@ -92,7 +109,13 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
               if (toolCalls.length) {
                 const calls = toolCalls.map((c: any) => {
                   let args = c.function?.arguments
-                  if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
+                  if (typeof args === 'string') {
+                    try {
+                      args = JSON.parse(args)
+                    } catch {
+                      args = {}
+                    }
+                  }
                   return { ...c, arguments: args || {} }
                 })
                 currentGroup.segments.push({
@@ -109,7 +132,9 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
                 let tokenUsage: any = null
                 let totalTime = 0
                 if (childMsg?.toolCalls) {
-                  try { agentMessages = JSON.parse(childMsg.toolCalls) } catch {}
+                  try {
+                    agentMessages = JSON.parse(childMsg.toolCalls)
+                  } catch {}
                   tokenUsage = {
                     total_tokens: childMsg.tokens || 0,
                     prompt_tokens: childMsg.promptTokens || 0,
@@ -229,24 +254,24 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         ragEnabled: ctxSettings.ragEnabled,
         ragKnowledgeId: ctxSettings.ragKnowledgeId,
         ragTopK: ctxSettings.ragTopK,
-        ragMinScore: ctxSettings.ragMinScore,
+        ragMinScore: ctxSettings.ragMinScore
       },
       {
         onChunk: (chunk) => {
           streamingChunkCount.value++
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].content += chunk
           }
         },
         onCitations: (citations) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].citations = citations
           }
         },
         onDone: (data) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             const msg = messages.value[idx]
             msg.serverId = data.messageId || msg.serverId
@@ -264,32 +289,34 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         },
         onError: (error) => {
           console.error('[useChat] AI响应错误:', error)
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].content = error
           }
           streamingId.value = ''
         },
-        onThinking: enableThinking ? (thinking) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
-          if (idx === -1) return
-          const msg = messages.value[idx]
-          const segs = msg.segments || []
-          const last = segs.length > 0 ? segs[segs.length - 1] : null
-          if (last && last.type === 'thinking') {
-            last.thinkingContent = (last.thinkingContent || '') + thinking
-          } else {
-            segs.push({
-              _id: Date.now() + Math.random(),
-              type: 'thinking',
-              thinkingContent: thinking,
-              showThinking: true
-            })
-          }
-          msg.segments = [...segs]
-        } : undefined,
+        onThinking: enableThinking
+          ? (thinking) => {
+              const idx = messages.value.findIndex((m) => m.id === streamingId.value)
+              if (idx === -1) return
+              const msg = messages.value[idx]
+              const segs = msg.segments || []
+              const last = segs.length > 0 ? segs[segs.length - 1] : null
+              if (last && last.type === 'thinking') {
+                last.thinkingContent = (last.thinkingContent || '') + thinking
+              } else {
+                segs.push({
+                  _id: Date.now() + Math.random(),
+                  type: 'thinking',
+                  thinkingContent: thinking,
+                  showThinking: true
+                })
+              }
+              msg.segments = [...segs]
+            }
+          : undefined,
         onToolCalls: (calls) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -322,7 +349,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           msg.segments = [...segs]
         },
         onToolResult: (result: any) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -358,7 +385,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           msg.segments = [...segs]
         },
         onUsage: (usage) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           msg.total_tokens = usage.total_tokens
@@ -368,7 +395,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           msg.duration_ms = usage.duration_ms
         },
         onAgentChunk: (ac) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -399,7 +426,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
             }
           } else if (ac.type === 'assistant_msg') {
             const last = ams.length > 0 ? ams[ams.length - 1] : null
-            if (last && last.role === 'assistant' && !last.content && last.reasoning_content !== undefined) {
+            if (
+              last &&
+              last.role === 'assistant' &&
+              !last.content &&
+              last.reasoning_content !== undefined
+            ) {
               Object.assign(last, ac.data)
             } else {
               ams.push(ac.data)
@@ -427,7 +459,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
   }
 
   const regenerateMessage = async (msg: any) => {
-    const msgIndex = messages.value.findIndex(m => m.id === msg.id)
+    const msgIndex = messages.value.findIndex((m) => m.id === msg.id)
     if (msgIndex === -1) return
 
     let userMsgIndex = msgIndex - 1
@@ -446,7 +478,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
   const deleteMessage = async (msg: any) => {
     try {
       await fetchDeleteMessage(msg.serverId || msg.id)
-      messages.value = messages.value.filter(m => m.id !== msg.id)
+      messages.value = messages.value.filter((m) => m.id !== msg.id)
     } catch (error) {
       console.error('删除消息失败:', error)
     }

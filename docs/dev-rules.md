@@ -12,12 +12,12 @@
 
 ### hover 行为
 
-| 按钮 | hover 背景 | hover 图标颜色 |
-|------|-----------|---------------|
-| 图钉 | 灰色 | 不变（置顶时为蓝色） |
-| 最小化 | 灰色 | 不变 |
-| 最大化 | 灰色 | 不变 |
-| 关闭 | 红色 (`--el-color-danger`) | 白色 (`#fff`) |
+| 按钮   | hover 背景                 | hover 图标颜色       |
+| ------ | -------------------------- | -------------------- |
+| 图钉   | 灰色                       | 不变（置顶时为蓝色） |
+| 最小化 | 灰色                       | 不变                 |
+| 最大化 | 灰色                       | 不变                 |
+| 关闭   | 红色 (`--el-color-danger`) | 白色 (`#fff`)        |
 
 **核心规则：仅关闭按钮在 hover 时改变图标颜色，其余按钮图标色保持不变。**
 
@@ -35,12 +35,16 @@
   &:hover {
     background: var(--el-color-danger);
     color: #fff;
-    :deep(.nuist-svg-icon) { color: #fff; }
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
   }
 }
 
 // 置顶激活状态
-.is-pinned { color: var(--el-color-primary) !important; }
+.is-pinned {
+  color: var(--el-color-primary) !important;
+}
 ```
 
 ### 涉及的窗口文件

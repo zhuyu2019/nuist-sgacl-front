@@ -1,4 +1,11 @@
-import { fetchGetConversations, fetchCreateConversation, fetchGetMessages, fetchDeleteMessage, fetchDeleteConversation, fetchUpdateConversationTitle } from '@/api/ai-chat'
+import {
+  fetchGetConversations,
+  fetchCreateConversation,
+  fetchGetMessages,
+  fetchDeleteMessage,
+  fetchDeleteConversation,
+  fetchUpdateConversationTitle
+} from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
 
@@ -33,9 +40,12 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
     }
   }
 
-  watch(() => useAiSettingsStore().sortOrder, () => {
-    loadConversations()
-  })
+  watch(
+    () => useAiSettingsStore().sortOrder,
+    () => {
+      loadConversations()
+    }
+  )
 
   const selectConversation = async (convId: string) => {
     currentConvId.value = convId
@@ -54,9 +64,15 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         if (m.role === 'assistant') {
           if (!currentGroup) {
             currentGroup = {
-              id: m.id, role: 'assistant', content: '', thinkingContent: '',
-              showThinking: false, toolRounds: [], showToolCalls: false,
-              createdAt: m.createdAt, segments: []
+              id: m.id,
+              role: 'assistant',
+              content: '',
+              thinkingContent: '',
+              showThinking: false,
+              toolRounds: [],
+              showToolCalls: false,
+              createdAt: m.createdAt,
+              segments: []
             }
             grouped.push(currentGroup)
           }
@@ -72,7 +88,13 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
               const rawCalls: any[] = JSON.parse(m.toolCalls)
               const calls = rawCalls.map((c: any) => {
                 let args = c.function?.arguments
-                if (typeof args === 'string') { try { args = JSON.parse(args) } catch { args = {} } }
+                if (typeof args === 'string') {
+                  try {
+                    args = JSON.parse(args)
+                  } catch {
+                    args = {}
+                  }
+                }
                 return { ...c, arguments: args || {} }
               })
               currentGroup.toolRounds.push({ calls })
@@ -161,7 +183,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
       },
       {
         onThinking: (thinking) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -181,21 +203,24 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         onChunk: (chunk) => {
           streamingChunkCount.value++
           if (isWaiting.value) isWaiting.value = false
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].content += chunk
           }
           onChunk?.(chunk)
         },
         onDone: (data) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             const msg = messages.value[idx]
             msg.serverId = data.messageId || msg.serverId
             msg.conversationId = data.conversationId || convId
             if (msg.segments) {
               msg.segments = msg.segments.map((s: any) => ({
-                ...s, showThinking: false, showToolCalls: false, showAgentDetail: false
+                ...s,
+                showThinking: false,
+                showToolCalls: false,
+                showAgentDetail: false
               }))
             }
           }
@@ -204,7 +229,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
         },
         onError: (error) => {
           console.error('AI响应错误:', error)
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx !== -1) {
             messages.value[idx].content = error
           }
@@ -213,7 +238,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           isWaiting.value = false
         },
         onToolCalls: (calls) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -246,7 +271,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           msg.segments = [...segs]
         },
         onToolResult: (result) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
@@ -273,17 +298,22 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           for (let i = segs.length - 1; i >= 0; i--) {
             if (segs[i].type === 'tool') {
               const call = segs[i].calls?.find((c: any) => c.id === result.id)
-              if (call) { call.result = result.content; break }
+              if (call) {
+                call.result = result.content
+                break
+              }
             }
           }
           msg.segments = [...segs]
         },
         onAgentChunk: (ac: any) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           const segs = msg.segments || []
-          const agentSeg = segs.find((s: any) => s.type === 'agent' && s.agentName === ac.agent_name)
+          const agentSeg = segs.find(
+            (s: any) => s.type === 'agent' && s.agentName === ac.agent_name
+          )
           if (!agentSeg) return
           const ams = agentSeg.agentMessages || []
 
@@ -296,7 +326,12 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
             }
           } else if (ac.type === 'assistant_msg') {
             const last = ams.length > 0 ? ams[ams.length - 1] : null
-            if (last && last.role === 'assistant' && !last.content && last.reasoning_content !== undefined) {
+            if (
+              last &&
+              last.role === 'assistant' &&
+              !last.content &&
+              last.reasoning_content !== undefined
+            ) {
               Object.assign(last, ac.data)
             } else {
               ams.push(ac.data)
@@ -320,7 +355,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
           msg.segments = [...segs]
         },
         onUsage: (usage) => {
-          const idx = messages.value.findIndex(m => m.id === streamingId.value)
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
           if (idx === -1) return
           const msg = messages.value[idx]
           msg.total_tokens = usage.total_tokens
@@ -334,7 +369,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
   }
 
   const regenerateMessage = async (msg: any) => {
-    const msgIndex = messages.value.findIndex(m => m.id === msg.id)
+    const msgIndex = messages.value.findIndex((m) => m.id === msg.id)
     if (msgIndex === -1) return
 
     let userMsgIndex = msgIndex - 1
@@ -353,7 +388,7 @@ export function useAssistant(contextType: string, contextId?: string, initialCon
   const deleteMessage = async (msg: any) => {
     try {
       await fetchDeleteMessage(msg.serverId || msg.id)
-      messages.value = messages.value.filter(m => m.id !== msg.id)
+      messages.value = messages.value.filter((m) => m.id !== msg.id)
     } catch (error) {
       console.error('删除消息失败:', error)
     }

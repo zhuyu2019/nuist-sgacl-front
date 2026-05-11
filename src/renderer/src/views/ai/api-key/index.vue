@@ -35,7 +35,12 @@
             @refresh="loadApiKeys"
           >
             <template #left>
-              <ElButton type="primary" :disabled="!currentProviderId" v-ripple @click="showKeyDialog('add')">
+              <ElButton
+                type="primary"
+                :disabled="!currentProviderId"
+                v-ripple
+                @click="showKeyDialog('add')"
+              >
                 新增 API Key
               </ElButton>
             </template>
@@ -262,7 +267,9 @@ const handleProviderSuccess = () => {
 
 const handleDeleteProvider = async (row: ProviderItem) => {
   try {
-    await ElMessageBox.confirm(`确定删除供应商 "${row.displayName || row.name}" 吗？`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`确定删除供应商 "${row.displayName || row.name}" 吗？`, '提示', {
+      type: 'warning'
+    })
     await fetchDeleteProvider(row.id)
     ElMessage.success('删除成功')
     if (currentProviderId.value === row.id) {

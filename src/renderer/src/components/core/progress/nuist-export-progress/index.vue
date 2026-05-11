@@ -26,15 +26,18 @@
 import { watch } from 'vue'
 defineOptions({ name: 'NuistExportProgress' })
 
-const props = withDefaults(defineProps<{
-  modelValue: boolean
-  title?: string
-  progress: number
-  message: string
-  error?: boolean
-}>(), {
-  title: '正在导出...',
-})
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    title?: string
+    progress: number
+    message: string
+    error?: boolean
+  }>(),
+  {
+    title: '正在导出...'
+  }
+)
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]

@@ -81,9 +81,11 @@ export function useMonacoEditor(
     editorRef.value.onDidScrollChange(() => {
       if (!editorRef.value) return
       const scrollTop = editorRef.value.getScrollTop()
-      const scrollHeight = editorRef.value.getScrollHeight() - editorRef.value.getLayoutInfo().height
+      const scrollHeight =
+        editorRef.value.getScrollHeight() - editorRef.value.getLayoutInfo().height
       const visibleRanges = editorRef.value.getVisibleRanges()
-      const firstVisibleLine = visibleRanges.length > 0 ? visibleRanges[0].startLineNumber - 1 : undefined
+      const firstVisibleLine =
+        visibleRanges.length > 0 ? visibleRanges[0].startLineNumber - 1 : undefined
       emit('scroll', scrollTop, scrollHeight, firstVisibleLine)
     })
 
@@ -354,5 +356,14 @@ export function useMonacoEditor(
     editorRef.value?.trigger('keyboard', 'redo', null)
   }
 
-  return { createEditor, destroyEditor, setContent, setScrollRatio, scrollToLine, focus, undo, redo }
+  return {
+    createEditor,
+    destroyEditor,
+    setContent,
+    setScrollRatio,
+    scrollToLine,
+    focus,
+    undo,
+    redo
+  }
 }

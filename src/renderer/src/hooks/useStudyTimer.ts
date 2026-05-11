@@ -1,17 +1,10 @@
 import { ref, computed } from 'vue'
-import {
-  fetchStartStudy,
-  fetchHeartbeat,
-  fetchEndStudy
-} from '@/api/study-manage'
+import { fetchStartStudy, fetchHeartbeat, fetchEndStudy } from '@/api/study-manage'
 
 const HEARTBEAT_INTERVAL = 30000
 const MIN_DURATION = 60
 
-export function useStudyTimer(
-  resourceType: 'paper' | 'note',
-  resourceId: string
-) {
+export function useStudyTimer(resourceType: 'paper' | 'note', resourceId: string) {
   const duration = ref(0)
   const isRunning = ref(false)
   const isPaused = ref(false)
@@ -111,7 +104,8 @@ export function useStudyTimer(
     const h = Math.floor(seconds / 3600)
     const m = Math.floor((seconds % 3600) / 60)
     const s = seconds % 60
-    if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
+    if (h > 0)
+      return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
   }
 

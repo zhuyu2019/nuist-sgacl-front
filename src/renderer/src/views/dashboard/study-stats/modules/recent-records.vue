@@ -36,8 +36,8 @@
                 ~ {{ row.endTime ? formatTime(row.endTime) : '进行中' }}
               </div>
             </div>
-          <div class="ml-3 mr-2.5 flex-shrink-0">
-            <span
+            <div class="ml-3 mr-2.5 flex-shrink-0">
+              <span
                 class="text-sm font-semibold whitespace-nowrap"
                 :class="row.resourceType === 'paper' ? 'text-primary' : 'text-success'"
               >
@@ -52,9 +52,7 @@
       </div>
     </div>
     <div v-if="hasMore" class="flex-shrink-0 pt-3 text-center">
-      <ElButton text type="primary" :loading="loading" @click="loadMore">
-        查看更多
-      </ElButton>
+      <ElButton text type="primary" :loading="loading" @click="loadMore"> 查看更多 </ElButton>
     </div>
   </div>
 </template>

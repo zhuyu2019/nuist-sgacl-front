@@ -391,6 +391,4 @@ defineExpose({ refresh: loadNoteList })
     transition: color 0.3s;
   }
 }
-
-
 </style>

@@ -47,7 +47,8 @@
             class="toc-item cursor-pointer py-1 px-2 rounded text-sm transition-colors flex justify-between items-center gap-1 overflow-hidden"
             :class="{
               'hover:bg-g-200': activeTocIndex !== index,
-              'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300': activeTocIndex === index
+              'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300':
+                activeTocIndex === index
             }"
             :style="{ paddingLeft: `${(item.level - 1) * 16 + 5}px` }"
             @click="handleJumpToPage(item.page)"
@@ -60,11 +61,17 @@
               <span
                 :ref="(el) => setTitleRef(el, index)"
                 class="truncate flex-1 min-w-0"
-                :class="activeTocIndex === index ? 'text-blue-700 dark:text-blue-300' : 'text-g-900'"
+                :class="
+                  activeTocIndex === index ? 'text-blue-700 dark:text-blue-300' : 'text-g-900'
+                "
                 >{{ item.title }}</span
               >
             </el-tooltip>
-            <span class="text-xs ml-2 shrink-0" :class="activeTocIndex === index ? 'text-blue-500' : 'text-g-500'">{{ item.page }}</span>
+            <span
+              class="text-xs ml-2 shrink-0"
+              :class="activeTocIndex === index ? 'text-blue-500' : 'text-g-500'"
+              >{{ item.page }}</span
+            >
           </div>
         </div>
         <div v-else class="no-toc-message flex items-center justify-center h-64 text-g-500 text-sm">

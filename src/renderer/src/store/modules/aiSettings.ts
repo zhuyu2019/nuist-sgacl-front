@@ -34,7 +34,7 @@ const defaultSettings = (): AiContextSettings => ({
   ragEnabled: false,
   ragKnowledgeId: undefined,
   ragTopK: 5,
-  ragMinScore: 0.65,
+  ragMinScore: 0.65
 })
 
 export const useAiSettingsStore = defineStore(
@@ -65,7 +65,8 @@ export const useAiSettingsStore = defineStore(
       if (settings.agentTools !== undefined) current.agentTools = settings.agentTools
       if (settings.defaultThinking !== undefined) current.defaultThinking = settings.defaultThinking
       if (settings.temperature !== undefined) current.temperature = settings.temperature
-      if (settings.maxHistoryRounds !== undefined) current.maxHistoryRounds = settings.maxHistoryRounds
+      if (settings.maxHistoryRounds !== undefined)
+        current.maxHistoryRounds = settings.maxHistoryRounds
       if (settings.customPrompt !== undefined) current.customPrompt = settings.customPrompt
       if (settings.ragEnabled !== undefined) current.ragEnabled = settings.ragEnabled
       if (settings.ragKnowledgeId !== undefined) current.ragKnowledgeId = settings.ragKnowledgeId
@@ -91,7 +92,20 @@ export const useAiSettingsStore = defineStore(
       agentKeys.value = { ...keys }
     }
 
-    return { contexts, sortOrder, proxyEnabled, proxyUrl, proxyTools, agentKeys, getContextSettings, updateContextSettings, setSortOrder, setProxy, setAgentKey, setAgentKeys }
+    return {
+      contexts,
+      sortOrder,
+      proxyEnabled,
+      proxyUrl,
+      proxyTools,
+      agentKeys,
+      getContextSettings,
+      updateContextSettings,
+      setSortOrder,
+      setProxy,
+      setAgentKey,
+      setAgentKeys
+    }
   },
   {
     persist: {

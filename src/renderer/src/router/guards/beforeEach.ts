@@ -266,8 +266,8 @@ async function handleDynamicRoutes(
   loadingService.showLoading()
 
   try {
-    // 1. 获取用户信息
-    await fetchUserInfo()
+    // 1. 确保用户信息已加载（登录窗口可能已获取，此处复用）
+    await ensureUserInfo()
 
     // 2. 获取菜单数据
     const menuList = await menuProcessor.getMenuList()
@@ -354,13 +354,17 @@ async function handleDynamicRoutes(
 }
 
 /**
- * 获取用户信息
+ * 确保用户信息已加载
+ * 如果 store 中已有完整用户信息（登录窗口已获取），则跳过网络请求
  */
-async function fetchUserInfo(): Promise<void> {
+async function ensureUserInfo(): Promise<void> {
   const userStore = useUserStore()
+  if (userStore.info?.userId) {
+    userStore.checkAndClearWorktabs()
+    return
+  }
   const data = await fetchGetUserInfo()
   userStore.setUserInfo(data)
-  // 检查并清理工作台标签页（如果是不同用户登录）
   userStore.checkAndClearWorktabs()
 }
 

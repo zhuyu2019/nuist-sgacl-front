@@ -275,7 +275,7 @@ const {
         align: 'center',
         minWith: 300
       },
-      
+
       {
         prop: 'operation',
         label: '操作',

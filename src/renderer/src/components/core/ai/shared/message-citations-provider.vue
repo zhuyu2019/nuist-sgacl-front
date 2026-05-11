@@ -15,13 +15,17 @@ const props = defineProps<{
 
 const citationMap = ref(new Map<number, CitationInfo>())
 
-watch(() => props.citations, (citations) => {
-  const map = new Map<number, CitationInfo>()
-  for (const c of citations || []) {
-    map.set(c.index, c)
-  }
-  citationMap.value = map
-}, { immediate: true })
+watch(
+  () => props.citations,
+  (citations) => {
+    const map = new Map<number, CitationInfo>()
+    for (const c of citations || []) {
+      map.set(c.index, c)
+    }
+    citationMap.value = map
+  },
+  { immediate: true }
+)
 
 provide('citationMap', citationMap)
 </script>

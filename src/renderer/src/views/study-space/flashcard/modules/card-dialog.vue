@@ -5,25 +5,20 @@
     width="600px"
     @opened="handleOpened"
   >
-    <ElForm ref="formRef" :model="form" :rules="rules" label-width="60px" class="card-dialog-textarea">
+    <ElForm
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-width="60px"
+      class="card-dialog-textarea"
+    >
       <ElFormItem label="正面" prop="front">
-        <ElInput
-          v-model="form.front"
-          type="textarea"
-          :rows="3"
-          placeholder="问题/提示内容"
-        />
+        <ElInput v-model="form.front" type="textarea" :rows="3" placeholder="问题/提示内容" />
       </ElFormItem>
 
       <ElFormItem label="背面" prop="back">
-        <ElInput
-          v-model="form.back"
-          type="textarea"
-          :rows="4"
-          placeholder="答案/解释内容"
-        />
+        <ElInput v-model="form.back" type="textarea" :rows="4" placeholder="答案/解释内容" />
       </ElFormItem>
-
     </ElForm>
 
     <template #footer>

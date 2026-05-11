@@ -37,7 +37,7 @@
         :initial-note-id="noteIdParam"
         :sync-scroll="windowSettings.editorSyncScroll"
         class="editor-wrapper"
-        :style="{ width: showAiPanel ? (100 - aiPanelWidth) + '%' : '100%' }"
+        :style="{ width: showAiPanel ? 100 - aiPanelWidth + '%' : '100%' }"
         :show-ai-panel="showAiPanel"
         @note-change="handleNoteChange"
         @menu-command="handleMenuCommand"
@@ -135,12 +135,12 @@ const handleNoteChange = (info: {
     studyTimer?.endSession()
     studyTimer = null
   }
-  
+
   if (info.id && info.id !== currentNoteInfo.value.id) {
     studyTimer = useStudyTimer('note', info.id)
     studyTimer.startSession()
   }
-  
+
   currentNoteInfo.value = info
   currentNoteId.value = info.id
   currentNoteTitle.value = info.title
@@ -392,10 +392,13 @@ onUnmounted(() => {
   &:hover {
     background: var(--el-color-danger);
     color: #fff;
-    :deep(.nuist-svg-icon) { color: #fff; }
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
   }
 }
 
-.is-pinned { color: var(--el-color-primary) !important; }
-
+.is-pinned {
+  color: var(--el-color-primary) !important;
+}
 </style>

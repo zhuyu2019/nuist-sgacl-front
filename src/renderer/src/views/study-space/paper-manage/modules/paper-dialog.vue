@@ -111,7 +111,6 @@
       <ElFormItem label="摘要">
         <ElInput v-model="formData.abstract" type="textarea" :rows="4" placeholder="请输入摘要" />
       </ElFormItem>
-
     </ElForm>
 
     <template #footer>
@@ -222,7 +221,6 @@ const initFormData = () => {
       } as UploadFile
     ]
   }
-
 }
 
 watch(

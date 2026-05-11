@@ -32,6 +32,53 @@ export interface ThumbnailItem {
 
 export type CursorMode = 'pan' | 'select'
 
+export type AnnotationType =
+  | 'highlight'
+  | 'underline'
+  | 'squiggly'
+  | 'pen'
+  | 'rectangle'
+  | 'ellipse'
+  | 'arrow'
+  | 'note'
+
+export type DrawingTool = 'select' | AnnotationType | 'eraser'
+
+export interface TextAnnotationData {
+  rects: Array<{ x: number; y: number; width: number; height: number }>
+}
+
+export interface PenAnnotationData {
+  strokes: Array<{
+    points: Array<{ x: number; y: number; pressure: number }>
+    width: number
+  }>
+}
+
+export interface ShapeAnnotationData {
+  shape: {
+    startX: number
+    startY: number
+    endX: number
+    endY: number
+    fillColor?: string | null
+  }
+}
+
+export type AnnotationData = TextAnnotationData | PenAnnotationData | ShapeAnnotationData
+
+export interface Annotation {
+  id: string
+  pageNumber: number
+  type: AnnotationType
+  color: string
+  opacity: number
+  data: AnnotationData
+  text?: string
+  noteContent?: string
+  createdAt: string
+}
+
 export interface PdfState {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   pdfDocument: any | null
@@ -43,6 +90,7 @@ export interface PdfState {
   isInitialLoading: boolean
   isEnableTextSelection: boolean
   cursorMode: CursorMode
+  drawingTool: DrawingTool
   tableOfContents: TocItem[]
   thumbnails: ThumbnailItem[]
   renderedPages: Set<number>

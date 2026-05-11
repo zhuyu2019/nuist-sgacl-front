@@ -212,7 +212,8 @@ const loadRememberedCredentials = async () => {
 const trySilentLogin = async () => {
   silentLoginAttempted.value = true
   try {
-    await fetchGetUserInfo()
+    const info = await fetchGetUserInfo()
+    userStore.setUserInfo(info)
     window.api?.silentLoginSuccess()
     return
   } catch {}
@@ -221,7 +222,8 @@ const trySilentLogin = async () => {
     try {
       const { token, refreshToken } = await fetchRefreshToken(userStore.refreshToken)
       userStore.setToken(token, refreshToken)
-      await fetchGetUserInfo()
+      const info = await fetchGetUserInfo()
+      userStore.setUserInfo(info)
       window.api?.silentLoginSuccess()
       return
     } catch {}
@@ -293,6 +295,8 @@ const handleSubmit = async () => {
 
     // 获取用户信息以构建欢迎消息
     const userInfo = await fetchGetUserInfo()
+    userStore.setUserInfo(userInfo)
+    userStore.checkAndClearWorktabs()
     const displayName = userInfo.realName
       ? `${userInfo.userName} · ${userInfo.realName}`
       : userInfo.userName

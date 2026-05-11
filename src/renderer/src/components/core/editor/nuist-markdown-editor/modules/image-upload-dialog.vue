@@ -29,7 +29,12 @@
                 <p>点击或拖拽图片上传</p>
               </div>
               <div v-else class="preview-container" @click.stop="triggerFileInput">
-                <img :src="previewDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
+                <img
+                  :src="previewDisplayUrl"
+                  alt="预览"
+                  class="preview-image"
+                  :style="previewImageStyle"
+                />
                 <div v-if="isUploading" class="upload-mask">
                   <ElIcon class="is-loading" :size="32"><Loading /></ElIcon>
                 </div>
@@ -39,7 +44,12 @@
           <ElTabPane label="网络图片" name="url">
             <ElInput v-model="imageUrl" placeholder="请输入图片URL" clearable />
             <div v-if="imageUrl" class="url-preview">
-              <img :src="imageDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
+              <img
+                :src="imageDisplayUrl"
+                alt="预览"
+                class="preview-image"
+                :style="previewImageStyle"
+              />
             </div>
           </ElTabPane>
         </ElTabs>
@@ -50,7 +60,12 @@
             @mouseenter="showReplaceOverlay = true"
             @mouseleave="showReplaceOverlay = false"
           >
-            <img :src="imageDisplayUrl" alt="预览" class="preview-image" :style="previewImageStyle" />
+            <img
+              :src="imageDisplayUrl"
+              alt="预览"
+              class="preview-image"
+              :style="previewImageStyle"
+            />
             <div v-if="showReplaceOverlay" class="replace-overlay">
               <div class="replace-title">更换图片</div>
               <div class="replace-actions">
@@ -66,12 +81,7 @@
             </div>
           </div>
           <div v-if="showReplaceUrlInput" class="replace-url-input">
-            <ElInput
-              v-model="replaceUrl"
-              placeholder="请输入图片URL"
-              clearable
-              size="small"
-            >
+            <ElInput v-model="replaceUrl" placeholder="请输入图片URL" clearable size="small">
               <template #append>
                 <ElButton size="small" @click="handleUrlReplace">确定</ElButton>
               </template>

@@ -9,11 +9,7 @@
           :data-theme="isDark ? 'dark' : 'light'"
           @click="handleClick"
         >
-          <MarkdownRender
-            v-if="content"
-            :content="content"
-            custom-id="editor"
-          />
+          <MarkdownRender v-if="content" :content="content" custom-id="editor" />
           <div v-else class="empty-placeholder">
             <ElIcon :size="48"><Document /></ElIcon>
             <span class="placeholder-text">开始编写你的文档...</span>
@@ -80,7 +76,8 @@ const scrollbarRef = ref<any>(null)
 const isReadMode = computed(() => props.isReadMode)
 const contentRef = computed(() => props.content)
 
-const { showImageViewer, previewImageSrc, handleClick, handleMouseOver, handleMouseOut } = usePreviewImage(isReadMode, contentRef, emit)
+const { showImageViewer, previewImageSrc, handleClick, handleMouseOver, handleMouseOut } =
+  usePreviewImage(isReadMode, contentRef, emit)
 
 const handleScroll = () => {
   const wrap = scrollbarRef.value?.$refs.wrapRef as HTMLElement | undefined

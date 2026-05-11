@@ -144,9 +144,13 @@ const handleClose = () => {
   &:hover {
     background: var(--el-color-danger);
     color: #fff;
-    :deep(.nuist-svg-icon) { color: #fff; }
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
   }
 }
 
-.is-pinned { color: var(--el-color-primary) !important; }
+.is-pinned {
+  color: var(--el-color-primary) !important;
+}
 </style>

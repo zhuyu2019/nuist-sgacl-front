@@ -10,7 +10,7 @@ export function useApiKeys() {
       const res = await fetchGetApiKeyList()
       keys.value = res.records || []
       if (!selectedKeyId.value) {
-        const def = keys.value.find(k => k.isDefault === 1)
+        const def = keys.value.find((k) => k.isDefault === 1)
         if (def) {
           selectedKeyId.value = def.id
         } else if (keys.value.length > 0) {

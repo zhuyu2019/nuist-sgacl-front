@@ -32,21 +32,25 @@ export function useMonacoTheme(
   const settingStore = useSettingStore()
   const { isDark } = storeToRefs(settingStore)
 
-  watch(isDark, (val) => {
-    const theme = val ? 'nuist-dark' : 'nuist-light'
-    if (currentTheme.value === theme) return
-    defineCustomThemes()
-    currentTheme.value = theme
-    monaco.editor.setTheme(theme)
-    if (editorInstance.value) {
-      editorInstance.value.updateOptions({ theme })
-      const domNode = editorInstance.value.getDomNode()
-      if (domNode) {
-        domNode.classList.remove('vs', 'vs-dark')
-        domNode.classList.add(val ? 'vs-dark' : 'vs')
+  watch(
+    isDark,
+    (val) => {
+      const theme = val ? 'nuist-dark' : 'nuist-light'
+      if (currentTheme.value === theme) return
+      defineCustomThemes()
+      currentTheme.value = theme
+      monaco.editor.setTheme(theme)
+      if (editorInstance.value) {
+        editorInstance.value.updateOptions({ theme })
+        const domNode = editorInstance.value.getDomNode()
+        if (domNode) {
+          domNode.classList.remove('vs', 'vs-dark')
+          domNode.classList.add(val ? 'vs-dark' : 'vs')
+        }
       }
-    }
-  }, { immediate: true })
+    },
+    { immediate: true }
+  )
 
   return { defineCustomThemes, isDark }
 }

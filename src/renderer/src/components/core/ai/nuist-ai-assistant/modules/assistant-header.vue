@@ -61,7 +61,12 @@
             </ElDropdownMenu>
           </template>
         </ElDropdown>
-        <NuistIconButton icon="ri:close-line" title="关闭" class="close-btn" @click="$emit('close')" />
+        <NuistIconButton
+          icon="ri:close-line"
+          title="关闭"
+          class="close-btn"
+          @click="$emit('close')"
+        />
       </div>
     </div>
 
@@ -96,7 +101,7 @@ const renaming = ref(false)
 const renameText = ref('')
 const renameInputRef = ref<InstanceType<typeof ElInput>>()
 
-const currentConv = computed(() => props.conversations.find(c => c.id === props.currentConvId))
+const currentConv = computed(() => props.conversations.find((c) => c.id === props.currentConvId))
 const currentConvTitle = computed(() => currentConv.value?.title || '新对话')
 
 const startRename = () => {

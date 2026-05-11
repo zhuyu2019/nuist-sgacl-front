@@ -54,20 +54,20 @@ nuist-markdown-editor/
 
 ## Props
 
-| 属性 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| modelValue | string | '' | 编辑内容 (v-model) |
-| syncScroll | boolean | true | 是否启用编辑/预览滚动同步 |
-| notebookId | string | '' | 当前笔记本 ID，非空时启用笔记管理 |
+| 属性       | 类型    | 默认值 | 说明                              |
+| ---------- | ------- | ------ | --------------------------------- |
+| modelValue | string  | ''     | 编辑内容 (v-model)                |
+| syncScroll | boolean | true   | 是否启用编辑/预览滚动同步         |
+| notebookId | string  | ''     | 当前笔记本 ID，非空时启用笔记管理 |
 
 ## Emits
 
-| 事件 | 参数 | 说明 |
-|------|------|------|
-| update:modelValue | value: string | 内容变化时触发 (v-model) |
-| save | - | Ctrl+S 时触发（未连接笔记本时） |
-| menu-command | cmd: string | 浮动菜单命令转发 |
-| note-change | info: NoteChangeInfo | 笔记状态变更 |
+| 事件              | 参数                 | 说明                            |
+| ----------------- | -------------------- | ------------------------------- |
+| update:modelValue | value: string        | 内容变化时触发 (v-model)        |
+| save              | -                    | Ctrl+S 时触发（未连接笔记本时） |
+| menu-command      | cmd: string          | 浮动菜单命令转发                |
+| note-change       | info: NoteChangeInfo | 笔记状态变更                    |
 
 ## Hooks 说明
 
@@ -78,6 +78,7 @@ nuist-markdown-editor/
 **参数：** notebookId (Ref\<string\>), content (WritableComputedRef\<string\>), emit
 
 **返回：**
+
 - currentNoteId, currentNoteTitle, currentLastEditedAt — 当前笔记元数据
 - isSaving, isLoadingNote — 加载/保存状态
 - savedContent, isDirty — 脏检测
@@ -98,16 +99,19 @@ nuist-markdown-editor/
 管理图片插入/编辑弹框的状态与事件处理。
 
 **关键功能：**
+
 - **URL 匹配支持**：相对路径、baseUrl 前缀、URL 编码自动处理
 - **内容更新**：通过 `content.value = newContent` 同时更新本地状态和触发 v-model emit
 - **Fallback 扫描**：当 rawText 为空时，扫描内容查找匹配的图片标记（支持 `![alt](url)` 和 `<img>` 两种格式）
 
 **参数：**
+
 - content: `WritableComputedRef<string>` - 双向绑定内容
 - emit - 事件发射器
 - editorRef - 编辑器引用（用于插入文本）
 
 **返回：**
+
 - imageDialogVisible - 弹框显示状态
 - editImageInfo - 编辑中的图片信息
 - handleInsertImage - 插入新图片
@@ -131,12 +135,14 @@ Monaco 编辑器的完整生命周期管理，包括 Worker 配置、实例创�
 编辑器暗色/亮色主题的定义与切换，从 CSS 变量动态读取背景色。
 
 **主题切换机制：**
+
 1. 读取 CSS 变量 `--default-box-color` 获取当前背景色
 2. 定义 Monaco 主题配置（关键字、字符串、注释等 token 颜色）
 3. 调用 `monaco.editor.defineTheme()` 注册主题
 4. 调用 `monaco.editor.setTheme()` 应用主题
 
 **注意事项：**
+
 - 主题切换必须在 Monaco 实例创建后执行
 - 背景色从 CSS 变量读取，确保与系统主题同步
 - 通过 `useThemeStore().isDark` 判断当前主题模式
@@ -173,11 +179,13 @@ highlight.js 暗色/亮色主题的动态加载与切换。
    - `data:` URL 跳过编辑（base64 内联图片）
 
 **参数：**
+
 - content: `WritableComputedRef<string>` - 编辑器内容
 - emit - 事件发射器
 - renderedHtml - 渲染后的 HTML
 
 **返回：**
+
 - previewVisible - 预览器显示状态
 - previewUrlList - 预览 URL 列表
 - previewInitialIndex - 预览初始索引

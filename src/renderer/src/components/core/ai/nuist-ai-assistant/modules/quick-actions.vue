@@ -45,16 +45,19 @@ interface ActionItem {
   type: 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
 }
 
-withDefaults(defineProps<{
-  actions?: ActionItem[]
-}>(), {
-  actions: () => [
-    { key: 'explain', label: '解释', icon: 'ri:lightbulb-line', type: 'primary' },
-    { key: 'translate', label: '翻译', icon: 'ri:translate-2', type: 'success' },
-    { key: 'summarize', label: '总结', icon: 'ri:file-list-3-line', type: 'warning' },
-    { key: 'keywords', label: '关键词', icon: 'ri:key-2-line', type: 'info' }
-  ]
-})
+withDefaults(
+  defineProps<{
+    actions?: ActionItem[]
+  }>(),
+  {
+    actions: () => [
+      { key: 'explain', label: '解释', icon: 'ri:lightbulb-line', type: 'primary' },
+      { key: 'translate', label: '翻译', icon: 'ri:translate-2', type: 'success' },
+      { key: 'summarize', label: '总结', icon: 'ri:file-list-3-line', type: 'warning' },
+      { key: 'keywords', label: '关键词', icon: 'ri:key-2-line', type: 'info' }
+    ]
+  }
+)
 
 defineEmits<{
   action: [key: string]

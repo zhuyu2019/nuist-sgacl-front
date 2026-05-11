@@ -1,4 +1,6 @@
 import { ref } from 'vue'
+import { usePdfEvents } from './usePdfEvents'
+import type { AnnotationType } from '../types'
 
 export type TextSelectionEvent = {
   type: 'translate' | 'copy' | 'highlight' | 'note' | 'explain'
@@ -15,12 +17,17 @@ export interface TextSelectionMenuState {
   pageNumber?: number
 }
 
-let eventEmitter: ((event: TextSelectionEvent) => void) | null = null
-
 let currentSelectionPageNumber: number | null = null
 
 let currentSelectionRects: Array<{ x: number; y: number; width: number; height: number }> | null =
   null
+
+let _handleMouseUp: ((e: MouseEvent) => void) | null = null
+let _handleContextMenu: ((e: MouseEvent) => void) | null = null
+let _handleMouseDown: ((e: MouseEvent) => void) | null = null
+let _handleSelectionChange: (() => void) | null = null
+let _handleScrollHide: (() => void) | null = null
+let _handleDragStartHide: (() => void) | null = null
 
 const saveCurrentSelectionRects = () => {
   const selection = window.getSelection()
@@ -79,14 +86,26 @@ export const getSavedSelectionRects = () => {
 }
 
 export function setTextSelectionListener(callback: (event: TextSelectionEvent) => void) {
-  eventEmitter = callback
+  const { on } = usePdfEvents()
+
+  const wrappedCallback = (data: any) => {
+    callback(data as TextSelectionEvent)
+  }
+
+  on('text:highlight', wrappedCallback)
+  on('text:note', wrappedCallback)
+  on('text:translate', wrappedCallback)
+  on('text:explain', wrappedCallback)
 }
 
 export function removeTextSelectionListener() {
-  eventEmitter = null
+  const { clear } = usePdfEvents()
+  clear()
 }
 
 export function useTextSelection() {
+  const events = usePdfEvents()
+
   const menuState = ref<TextSelectionMenuState>({
     visible: false,
     x: 0,
@@ -206,24 +225,20 @@ export function useTextSelection() {
         }
         break
       case 'highlight':
-        if (eventEmitter && pageNumber) {
-          eventEmitter({ type: 'highlight', text, pageNumber })
+      case 'underline':
+      case 'squiggly':
+        if (pageNumber) {
+          events.emit('text:highlight', { text, pageNumber })
         }
         break
       case 'note':
-        if (eventEmitter) {
-          eventEmitter({ type: 'note', text })
-        }
+        events.emit('text:note', { text })
         break
       case 'translate':
-        if (eventEmitter) {
-          eventEmitter({ type: 'translate', text, suffix: '\n翻译成中文' })
-        }
+        events.emit('text:translate', { text, suffix: '\n翻译成中文' })
         break
       case 'explain':
-        if (eventEmitter) {
-          eventEmitter({ type: 'explain', text, suffix: '\n用中文解释这段话' })
-        }
+        events.emit('text:explain', { text, suffix: '\n用中文解释这段话' })
         break
     }
   }
@@ -266,11 +281,94 @@ export function useTextSelection() {
     } catch (_e) {}
   }
 
+  const bindListeners = (viewerWrapper: HTMLElement) => {
+    _handleMouseUp = () => {
+      setTimeout(() => {
+        const selection = window.getSelection()
+        const selectedText = selection?.toString().trim()
+
+        if (selectedText && selectedText.length > 0) {
+          showTextMenu()
+        } else {
+          hideMenu()
+        }
+      }, 5)
+    }
+
+    _handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault()
+      showContextMenu(e)
+    }
+
+    _handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      const menu = document.querySelector('.pdf-text-menu')
+
+      if (menu && !menu.contains(target)) {
+        hideMenu()
+      }
+    }
+
+    _handleSelectionChange = () => {
+      const selection = window.getSelection()
+      const selectedText = selection?.toString().trim()
+
+      if (!selectedText || selectedText.length === 0) {
+        hideMenu()
+      }
+    }
+
+    _handleScrollHide = () => {
+      hideMenu()
+    }
+
+    _handleDragStartHide = () => {
+      hideMenu()
+    }
+
+    viewerWrapper.addEventListener('mouseup', _handleMouseUp)
+    viewerWrapper.addEventListener('contextmenu', _handleContextMenu)
+    document.addEventListener('mousedown', _handleMouseDown)
+    document.addEventListener('selectionchange', _handleSelectionChange)
+    viewerWrapper.addEventListener('scroll', _handleScrollHide)
+    viewerWrapper.addEventListener('dragstart', _handleDragStartHide)
+  }
+
+  const unbindListeners = () => {
+    const viewerWrapper = document.querySelector('.pdf-viewer-wrapper') as HTMLElement
+    if (viewerWrapper) {
+      if (_handleMouseUp) viewerWrapper.removeEventListener('mouseup', _handleMouseUp)
+      if (_handleContextMenu) viewerWrapper.removeEventListener('contextmenu', _handleContextMenu)
+      if (_handleScrollHide) viewerWrapper.removeEventListener('scroll', _handleScrollHide)
+      if (_handleDragStartHide) viewerWrapper.removeEventListener('dragstart', _handleDragStartHide)
+    }
+    if (_handleMouseDown) document.removeEventListener('mousedown', _handleMouseDown)
+    if (_handleSelectionChange)
+      document.removeEventListener('selectionchange', _handleSelectionChange)
+
+    _handleMouseUp = null
+    _handleContextMenu = null
+    _handleMouseDown = null
+    _handleSelectionChange = null
+    _handleScrollHide = null
+    _handleDragStartHide = null
+  }
+
+  const createTextAnnotation = (type: AnnotationType, text: string, pageNumber: number) => {
+    if (!currentSelectionRects || !pageNumber) return null
+
+    events.emit('text:highlight', { text, pageNumber })
+    return { type, text, pageNumber, rects: currentSelectionRects }
+  }
+
   return {
     menuState,
     showTextMenu,
     showContextMenu,
     hideMenu,
-    handleMenuAction
+    handleMenuAction,
+    createTextAnnotation,
+    bindListeners,
+    unbindListeners
   }
 }

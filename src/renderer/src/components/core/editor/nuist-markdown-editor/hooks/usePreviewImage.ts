@@ -1,7 +1,11 @@
 import { ref, type Ref } from 'vue'
 import { getFullUrl } from '../utils/markdown-url'
 
-export function usePreviewImage(isReadMode: Ref<boolean>, content: Ref<string>, emit: (event: string, ...args: any[]) => void) {
+export function usePreviewImage(
+  isReadMode: Ref<boolean>,
+  content: Ref<string>,
+  emit: (event: string, ...args: any[]) => void
+) {
   const showImageViewer = ref(false)
   const previewImageSrc = ref('')
   const clickTimer = ref<ReturnType<typeof setTimeout> | null>(null)

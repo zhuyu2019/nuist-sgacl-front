@@ -1,24 +1,28 @@
 <template>
   <ElDialog v-model="dialogVisible" title="引用导出" width="640px" append-to-body destroy-on-close>
-    <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center">
-      <span style="font-size:13px;color:var(--el-text-color-secondary);white-space:nowrap">格式：</span>
-      <ElSelect v-model="format" size="small" style="width:140px">
+    <div style="margin-bottom: 16px; display: flex; gap: 8px; align-items: center">
+      <span style="font-size: 13px; color: var(--el-text-color-secondary); white-space: nowrap"
+        >格式：</span
+      >
+      <ElSelect v-model="format" size="small" style="width: 140px">
         <ElOption value="gb7714" label="GB/T 7714" />
         <ElOption value="apa" label="APA 7th" />
         <ElOption value="mla" label="MLA 9th" />
         <ElOption value="chicago" label="Chicago 17th" />
         <ElOption value="bibtex" label="BibTeX" />
       </ElSelect>
-      <div style="flex:1" />
+      <div style="flex: 1" />
       <ElButton size="small" @click="handleCopy" :disabled="!citationText">复制</ElButton>
-      <ElButton size="small" type="primary" @click="handleDownload" :disabled="!citationText">下载 .bib</ElButton>
+      <ElButton size="small" type="primary" @click="handleDownload" :disabled="!citationText"
+        >下载 .bib</ElButton
+      >
     </div>
     <ElInput
       v-model="citationText"
       type="textarea"
       :rows="10"
       readonly
-      style="font-family:var(--el-font-family-mono, monospace);font-size:13px"
+      style="font-family: var(--el-font-family-mono, monospace); font-size: 13px"
     />
   </ElDialog>
 </template>

@@ -42,9 +42,12 @@ const editorInstanceRef: { value: monaco.editor.IStandaloneCodeEditor | null } =
 const currentThemeRef: { value: string } = { value: '' }
 
 const { isDark } = useMonacoTheme(editorInstanceRef, currentThemeRef)
-const { isDragOver, isUploading, handleDragOver, handleDragLeave, handleDrop, handlePaste } = useEditorUpload(editorInstanceRef)
-const { insertText, insertImage, wrapText, insertLinePrefix } = useEditorOperations(editorInstanceRef)
-const { createEditor, destroyEditor, setContent, setScrollRatio, scrollToLine, focus, undo, redo } = useMonacoEditor(editorInstanceRef, editorContainer, props.content, emit)
+const { isDragOver, isUploading, handleDragOver, handleDragLeave, handleDrop, handlePaste } =
+  useEditorUpload(editorInstanceRef)
+const { insertText, insertImage, wrapText, insertLinePrefix } =
+  useEditorOperations(editorInstanceRef)
+const { createEditor, destroyEditor, setContent, setScrollRatio, scrollToLine, focus, undo, redo } =
+  useMonacoEditor(editorInstanceRef, editorContainer, props.content, emit)
 
 onMounted(() => {
   createEditor(isDark.value ? 'nuist-dark' : 'nuist-light', {
@@ -60,9 +63,12 @@ onUnmounted(() => {
   destroyEditor()
 })
 
-watch(() => props.content, (newContent) => {
-  setContent(newContent)
-})
+watch(
+  () => props.content,
+  (newContent) => {
+    setContent(newContent)
+  }
+)
 
 defineExpose({
   focus,

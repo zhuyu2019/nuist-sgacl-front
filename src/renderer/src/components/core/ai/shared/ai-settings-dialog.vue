@@ -4,7 +4,12 @@
       <ElScrollbar class="settings-scroll">
         <div class="settings-avatar">
           <div class="relative w-[72px] h-[72px]">
-            <ElAvatar :size="72" :src="avatarPreview" class="cursor-pointer rounded-full" @click="triggerUpload" />
+            <ElAvatar
+              :size="72"
+              :src="avatarPreview"
+              class="cursor-pointer rounded-full"
+              @click="triggerUpload"
+            />
             <div
               class="absolute bottom-0 right-0 w-6 h-6 bg-primary rounded-full flex items-center justify-center cursor-pointer"
               @click="triggerUpload"
@@ -12,7 +17,13 @@
               <NuistSvgIcon icon="ri:camera-line" class="text-white text-xs" />
             </div>
           </div>
-          <input ref="fileInputRef" type="file" accept="image/*" style="display:none" @change="handleFileChange" />
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/*"
+            style="display: none"
+            @change="handleFileChange"
+          />
         </div>
 
         <ElForm label-width="110px">
@@ -20,7 +31,7 @@
             <ElInput v-model="form.name" placeholder="AI 助手" />
           </ElFormItem>
           <ElFormItem label="会话排序">
-            <ElSelect v-model="sortOrder" style="width:100%" teleported>
+            <ElSelect v-model="sortOrder" style="width: 100%" teleported>
               <ElOption value="time-desc" label="时间倒序" />
               <ElOption value="time-asc" label="时间正序" />
               <ElOption value="title" label="按标题" />
@@ -34,7 +45,13 @@
           </ElFormItem>
           <ElFormItem label="历史轮数">
             <div class="number-with-hint">
-              <ElInputNumber v-model="maxHistoryRounds" :min="0" :max="50" :step="1" placeholder="0" />
+              <ElInputNumber
+                v-model="maxHistoryRounds"
+                :min="0"
+                :max="50"
+                :step="1"
+                placeholder="0"
+              />
               <span class="form-hint">0=全部</span>
             </div>
           </ElFormItem>
@@ -57,7 +74,7 @@
                 v-model="agentKeysMap[agent.name]"
                 placeholder="默认主 Key"
                 clearable
-                style="width:240px"
+                style="width: 240px"
                 teleported
               >
                 <ElOption value="" label="默认主 Key" />
@@ -75,7 +92,7 @@
             <ElSwitch v-model="toolsEnabled" />
           </ElFormItem>
           <div v-if="toolsEnabled" class="tools-list">
-            <div class="tool-group" style="margin-bottom:0">
+            <div class="tool-group" style="margin-bottom: 0">
               <div class="tool-group-label">选择工具</div>
               <div class="agent-tools-area">
                 <ElCheckboxGroup v-model="allowedTools">
@@ -92,26 +109,33 @@
             <ElSwitch v-model="ragEnabled" />
           </ElFormItem>
           <div v-if="ragEnabled" class="tools-list">
-            <div class="tool-group" style="margin-bottom:8px">
+            <div class="tool-group" style="margin-bottom: 8px">
               <div class="tool-group-label">关联知识库</div>
-              <ElSelect v-model="ragKnowledgeId" placeholder="选择知识库" style="width:100%" teleported>
-                <ElOption
-                  v-for="kb in kbList"
-                  :key="kb.id"
-                  :value="kb.id"
-                  :label="kb.name"
-                />
+              <ElSelect
+                v-model="ragKnowledgeId"
+                placeholder="选择知识库"
+                style="width: 100%"
+                teleported
+              >
+                <ElOption v-for="kb in kbList" :key="kb.id" :value="kb.id" :label="kb.name" />
               </ElSelect>
             </div>
-            <div class="tool-group" style="margin-bottom:0">
+            <div class="tool-group" style="margin-bottom: 0">
               <div class="tool-group-label">检索条数 (Top-K)</div>
-              <ElInputNumber v-model="ragTopK" :min="1" :max="20" :step="1" style="width:100%" />
+              <ElInputNumber v-model="ragTopK" :min="1" :max="20" :step="1" style="width: 100%" />
             </div>
-            <div class="tool-group" style="margin-bottom:0;margin-top:12px">
+            <div class="tool-group" style="margin-bottom: 0; margin-top: 12px">
               <div class="tool-group-label">最小相似度 ({{ ragMinScore }})</div>
               <ElSlider v-model="ragMinScore" :min="0" :max="1" :step="0.05" />
             </div>
-            <ElButton type="primary" size="small" plain style="margin-top:12px;width:100%" @click="handleTestRetrieval" :disabled="!ragKnowledgeId">
+            <ElButton
+              type="primary"
+              size="small"
+              plain
+              style="margin-top: 12px; width: 100%"
+              @click="handleTestRetrieval"
+              :disabled="!ragKnowledgeId"
+            >
               测试检索
             </ElButton>
           </div>
@@ -120,11 +144,11 @@
             <ElSwitch v-model="proxyEnabled" />
           </ElFormItem>
           <div v-if="proxyEnabled" class="tools-list">
-            <div class="tool-group" style="margin-bottom:8px">
+            <div class="tool-group" style="margin-bottom: 8px">
               <div class="tool-group-label">代理地址</div>
               <ElInput v-model="proxyUrl" placeholder="http://127.0.0.1:7890" />
             </div>
-            <div class="tool-group" style="margin-bottom:0">
+            <div class="tool-group" style="margin-bottom: 0">
               <div class="tool-group-label">适用工具</div>
               <div class="agent-tools-area">
                 <ElCheckboxGroup v-model="proxyTools">
@@ -145,22 +169,41 @@
       </div>
     </div>
   </ElDrawer>
-<ElDialog v-model="testDialogVisible" title="检索测试" width="600px" append-to-body destroy-on-close>
-    <div style="display:flex;gap:8px;margin-bottom:16px">
-      <ElInput v-model="testQuery" placeholder="输入测试查询文字..." @keyup.enter="doRetrieveTest" />
+  <ElDialog
+    v-model="testDialogVisible"
+    title="检索测试"
+    width="600px"
+    append-to-body
+    destroy-on-close
+  >
+    <div style="display: flex; gap: 8px; margin-bottom: 16px">
+      <ElInput
+        v-model="testQuery"
+        placeholder="输入测试查询文字..."
+        @keyup.enter="doRetrieveTest"
+      />
       <ElButton type="primary" :loading="testLoading" @click="doRetrieveTest">检索</ElButton>
     </div>
-    <div v-if="testResults.length === 0 && !testLoading" style="color:#999;text-align:center;padding:32px">
+    <div
+      v-if="testResults.length === 0 && !testLoading"
+      style="color: #999; text-align: center; padding: 32px"
+    >
       输入查询文字后点击"检索"
     </div>
     <ElScrollbar max-height="400px">
       <div v-for="(item, idx) in testResults" :key="idx" class="test-retrieval-item">
         <div class="test-retrieval-header">
           <span class="test-retrieval-title">{{ item.title }}</span>
-          <ElTag :type="scoreTagType(item.score)" size="small">{{ (item.score * 100).toFixed(1) }}%</ElTag>
+          <ElTag :type="scoreTagType(item.score)" size="small"
+            >{{ (item.score * 100).toFixed(1) }}%</ElTag
+          >
         </div>
-        <ElScrollbar max-height="80px" class="test-retrieval-text"><div>{{ item.text }}</div></ElScrollbar>
-        <div class="test-retrieval-meta">分块 #{{ item.chunk_index }} · 文档ID: {{ item.doc_id }}</div>
+        <ElScrollbar max-height="80px" class="test-retrieval-text"
+          ><div>{{ item.text }}</div></ElScrollbar
+        >
+        <div class="test-retrieval-meta">
+          分块 #{{ item.chunk_index }} · 文档ID: {{ item.doc_id }}
+        </div>
       </div>
     </ElScrollbar>
   </ElDialog>
@@ -218,9 +261,13 @@ const toolList = ref<Api.AiManage.ToolItem[]>([])
 const availableKeys = ref<Api.AiManage.AvailableKeyItem[]>([])
 
 const agentList = computed(() =>
-  toolList.value.filter((t) => t.is_agent).map((t) => ({
-    name: t.name, label: t.label, icon: t.icon
-  }))
+  toolList.value
+    .filter((t) => t.is_agent)
+    .map((t) => ({
+      name: t.name,
+      label: t.label,
+      icon: t.icon
+    }))
 )
 
 const enabledAgentList = computed(() =>
@@ -235,13 +282,23 @@ const agentKeysMap = reactive<Record<string, string>>({})
 const mainTools = computed(() => {
   const list = toolList.value
   if (agentEnabled.value && enabledAgents.value.length > 0) {
-    return list.filter((t) => t.name === 'get_current_datetime').map((t) => ({
-      name: t.name, label: t.label, icon: t.icon, category: t.category
-    }))
+    return list
+      .filter((t) => t.name === 'get_current_datetime')
+      .map((t) => ({
+        name: t.name,
+        label: t.label,
+        icon: t.icon,
+        category: t.category
+      }))
   }
-  return list.filter((t) => !t.is_agent).map((t) => ({
-    name: t.name, label: t.label, icon: t.icon, category: t.category
-  }))
+  return list
+    .filter((t) => !t.is_agent)
+    .map((t) => ({
+      name: t.name,
+      label: t.label,
+      icon: t.icon,
+      category: t.category
+    }))
 })
 
 const currentAgentSubTools = computed(() => {
@@ -249,7 +306,9 @@ const currentAgentSubTools = computed(() => {
   if (!agent?.sub_tools?.length) return []
   return agent.sub_tools.map((name) => {
     const t = toolList.value.find((tool) => tool.name === name)
-    return t ? { name: t.name, label: t.label, icon: t.icon, category: t.category } : { name, label: name, icon: 'tools', category: 'other' }
+    return t
+      ? { name: t.name, label: t.label, icon: t.icon, category: t.category }
+      : { name, label: name, icon: 'tools', category: 'other' }
   })
 })
 
@@ -274,30 +333,37 @@ function toggleAgent(name: string) {
   }
 }
 
-const networkTools = computed(() =>
-  toolList.value.filter((t) => t.needs_network)
-)
+const networkTools = computed(() => toolList.value.filter((t) => t.needs_network))
 
 watch(drawerVisible, (val) => {
   if (val) {
-    fetchGetToolList().then((res) => {
-      toolList.value = res
-    }).catch(() => {
-      toolList.value = []
-    })
-    fetchGetAvailableKeys().then((res) => {
-      availableKeys.value = res
-    }).catch(() => {
-      availableKeys.value = []
-    })
-    fetchKnowledgeList().then((res) => {
-      kbList.value = res.records || []
-      if (ragKnowledgeId.value && !kbList.value.some((kb) => String(kb.id) === String(ragKnowledgeId.value))) {
-        ragKnowledgeId.value = undefined
-      }
-    }).catch(() => {
-      kbList.value = []
-    })
+    fetchGetToolList()
+      .then((res) => {
+        toolList.value = res
+      })
+      .catch(() => {
+        toolList.value = []
+      })
+    fetchGetAvailableKeys()
+      .then((res) => {
+        availableKeys.value = res
+      })
+      .catch(() => {
+        availableKeys.value = []
+      })
+    fetchKnowledgeList()
+      .then((res) => {
+        kbList.value = res.records || []
+        if (
+          ragKnowledgeId.value &&
+          !kbList.value.some((kb) => String(kb.id) === String(ragKnowledgeId.value))
+        ) {
+          ragKnowledgeId.value = undefined
+        }
+      })
+      .catch(() => {
+        kbList.value = []
+      })
   }
   if (val && props.contextType) {
     const settings = store.getContextSettings(props.contextType)
@@ -315,7 +381,8 @@ watch(drawerVisible, (val) => {
     proxyTools.value = [...(store.proxyTools || [])]
     enabledAgents.value = [...(settings.enabledAgents || [])]
     ragEnabled.value = settings.ragEnabled ?? false
-    ragKnowledgeId.value = settings.ragKnowledgeId != null ? String(settings.ragKnowledgeId) : undefined
+    ragKnowledgeId.value =
+      settings.ragKnowledgeId != null ? String(settings.ragKnowledgeId) : undefined
     ragTopK.value = settings.ragTopK ?? 5
     ragMinScore.value = settings.ragMinScore ?? 0.65
     const savedAgentTools = settings.agentTools || {}
@@ -370,7 +437,7 @@ const handleSave = () => {
       ragEnabled: ragEnabled.value,
       ragKnowledgeId: ragKnowledgeId.value,
       ragTopK: ragTopK.value,
-      ragMinScore: ragMinScore.value,
+      ragMinScore: ragMinScore.value
     })
   }
   store.setSortOrder(sortOrder.value)
@@ -383,7 +450,9 @@ const handleSave = () => {
   drawerVisible.value = false
 }
 
-const handleClose = () => { drawerVisible.value = false }
+const handleClose = () => {
+  drawerVisible.value = false
+}
 
 const testDialogVisible = ref(false)
 const testQuery = ref('')
@@ -411,7 +480,7 @@ const doRetrieveTest = async () => {
     const res = await fetchRetrieveTest(ragKnowledgeId.value, {
       query: testQuery.value.trim(),
       top_k: ragTopK.value,
-      min_score: ragMinScore.value,
+      min_score: ragMinScore.value
     })
     testResults.value = res || []
   } catch {
@@ -428,10 +497,15 @@ const doRetrieveTest = async () => {
   flex-direction: column;
   height: 100%;
 
-  :deep(.el-drawer__header) { margin-bottom: 0; }
+  :deep(.el-drawer__header) {
+    margin-bottom: 0;
+  }
 
   :deep(.el-drawer__close-btn) {
-    &:hover { background: var(--el-fill-color); border-radius: 50%; }
+    &:hover {
+      background: var(--el-fill-color);
+      border-radius: 50%;
+    }
   }
 
   .settings-scroll {
@@ -445,7 +519,9 @@ const doRetrieveTest = async () => {
       padding: 4px 0;
     }
 
-    :deep(.el-scrollbar__bar) { display: none; }
+    :deep(.el-scrollbar__bar) {
+      display: none;
+    }
   }
 
   .settings-avatar {
@@ -457,7 +533,11 @@ const doRetrieveTest = async () => {
     display: flex;
     align-items: center;
     gap: 8px;
-    .form-hint { font-size: 12px; color: var(--el-text-color-placeholder); white-space: nowrap; }
+    .form-hint {
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+      white-space: nowrap;
+    }
   }
 
   .tools-list {
@@ -469,7 +549,11 @@ const doRetrieveTest = async () => {
     border-radius: 8px;
     border: 1px solid var(--el-border-color-lighter);
 
-    .el-checkbox-group { display: flex; flex-direction: column; gap: 2px; }
+    .el-checkbox-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
 
     .el-checkbox {
       margin-right: 0;
@@ -486,7 +570,9 @@ const doRetrieveTest = async () => {
 
     .tool-group {
       margin-bottom: 8px;
-      &:last-child { margin-bottom: 0; }
+      &:last-child {
+        margin-bottom: 0;
+      }
 
       .tool-group-label {
         font-size: 12px;
@@ -502,8 +588,15 @@ const doRetrieveTest = async () => {
         border-radius: 6px;
         border: 1px solid var(--el-border-color-lighter);
 
-        .el-checkbox-group { display: flex; flex-direction: column; gap: 2px; }
-        .el-checkbox { height: 28px; margin-right: 0; }
+        .el-checkbox-group {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        .el-checkbox {
+          height: 28px;
+          margin-right: 0;
+        }
       }
     }
 
@@ -545,8 +638,6 @@ const doRetrieveTest = async () => {
     color: var(--el-text-color-secondary);
     margin-bottom: 8px;
   }
-
-
 }
 
 .test-retrieval-item {

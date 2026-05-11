@@ -123,11 +123,7 @@
         </NuistIconButton>
 
         <!-- AI助手按钮 -->
-        <NuistIconButton
-          icon="ri:robot-line"
-          class="ai-button"
-          @click="openAiAssistant"
-        />
+        <NuistIconButton icon="ri:robot-line" class="ai-button" @click="openAiAssistant" />
 
         <!-- 下载管理按钮 -->
         <NuistIconButton icon="ri:download-line" class="download-btn" @click="openDownloadWindow" />

@@ -9,7 +9,13 @@ export function fetchKnowledgeList(params?: { page?: number; pageSize?: number }
 }
 
 /** 创建知识库 */
-export function fetchCreateKnowledge(params: { name: string; category?: string; description?: string; chunkSize?: number; chunkOverlap?: number }) {
+export function fetchCreateKnowledge(params: {
+  name: string
+  category?: string
+  description?: string
+  chunkSize?: number
+  chunkOverlap?: number
+}) {
   return request.post({
     url: '/api/knowledge',
     params
@@ -17,7 +23,16 @@ export function fetchCreateKnowledge(params: { name: string; category?: string; 
 }
 
 /** 更新知识库 */
-export function fetchUpdateKnowledge(id: string, params: { name?: string; category?: string; description?: string; chunkSize?: number; chunkOverlap?: number }) {
+export function fetchUpdateKnowledge(
+  id: string,
+  params: {
+    name?: string
+    category?: string
+    description?: string
+    chunkSize?: number
+    chunkOverlap?: number
+  }
+) {
   return request.put({
     url: `/api/knowledge/${id}`,
     params
@@ -32,7 +47,10 @@ export function fetchDeleteKnowledge(id: string) {
 }
 
 /** 获取知识库文档列表 */
-export function fetchDocumentList(knowledgeId: string, params?: { page?: number; pageSize?: number }) {
+export function fetchDocumentList(
+  knowledgeId: string,
+  params?: { page?: number; pageSize?: number }
+) {
   return request.get<Api.Common.PaginatedResponse<Api.Knowledge.DocumentItem>>({
     url: `/api/knowledge/${knowledgeId}/documents`,
     params

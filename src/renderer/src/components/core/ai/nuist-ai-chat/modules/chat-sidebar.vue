@@ -19,7 +19,15 @@
             <span class="conv-time">{{ formatTime(conv.updatedAt || conv.createdAt) }}</span>
           </div>
         </div>
-        <ElDropdown trigger="click" @command="(cmd: string) => { if (cmd === 'rename') $emit('rename', conv.id); else if (cmd === 'delete') $emit('delete', conv.id); }">
+        <ElDropdown
+          trigger="click"
+          @command="
+            (cmd: string) => {
+              if (cmd === 'rename') $emit('rename', conv.id)
+              else if (cmd === 'delete') $emit('delete', conv.id)
+            }
+          "
+        >
           <ElButton text size="small" class="conv-more">
             <NuistSvgIcon icon="ri:more-2-line" />
           </ElButton>
@@ -39,8 +47,22 @@
         <span class="text-xs">Powered by AI</span>
       </div>
       <div class="footer-actions">
-        <AiActionButton :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'" :size="32" :icon-size="18" shape="rounded" :radius="6" @click="toggleTheme" />
-        <AiActionButton icon="ri:settings-3-line" :size="32" :icon-size="18" shape="rounded" :radius="6" @click="$emit('settings')" />
+        <AiActionButton
+          :icon="isDark ? 'ri:sun-line' : 'ri:moon-line'"
+          :size="32"
+          :icon-size="18"
+          shape="rounded"
+          :radius="6"
+          @click="toggleTheme"
+        />
+        <AiActionButton
+          icon="ri:settings-3-line"
+          :size="32"
+          :icon-size="18"
+          shape="rounded"
+          :radius="6"
+          @click="$emit('settings')"
+        />
       </div>
     </div>
   </div>

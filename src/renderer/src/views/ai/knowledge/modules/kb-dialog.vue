@@ -7,10 +7,19 @@
   >
     <ElForm ref="formRef" :model="form" :rules="rules" label-width="80px">
       <ElFormItem :label="t('knowledge.dialog.name')" prop="name">
-        <ElInput v-model="form.name" :placeholder="t('knowledge.dialog.namePlaceholder')" maxlength="100" />
+        <ElInput
+          v-model="form.name"
+          :placeholder="t('knowledge.dialog.namePlaceholder')"
+          maxlength="100"
+        />
       </ElFormItem>
       <ElFormItem :label="t('knowledge.dialog.category')" prop="category">
-        <ElSelect v-model="form.category" :placeholder="t('knowledge.dialog.categoryPlaceholder')" clearable style="width: 100%">
+        <ElSelect
+          v-model="form.category"
+          :placeholder="t('knowledge.dialog.categoryPlaceholder')"
+          clearable
+          style="width: 100%"
+        >
           <ElOption
             v-for="item in categoryOptions"
             :key="item.value"
@@ -29,15 +38,31 @@
         />
       </ElFormItem>
       <ElFormItem label="分块大小">
-        <ElInputNumber v-model="form.chunkSize" :min="100" :max="2048" :step="64" placeholder="默认 512" style="width:100%" />
+        <ElInputNumber
+          v-model="form.chunkSize"
+          :min="100"
+          :max="2048"
+          :step="64"
+          placeholder="默认 512"
+          style="width: 100%"
+        />
       </ElFormItem>
       <ElFormItem label="重叠字符">
-        <ElInputNumber v-model="form.chunkOverlap" :min="0" :max="512" :step="16" placeholder="默认 64" style="width:100%" />
+        <ElInputNumber
+          v-model="form.chunkOverlap"
+          :min="0"
+          :max="512"
+          :step="16"
+          placeholder="默认 64"
+          style="width: 100%"
+        />
       </ElFormItem>
     </ElForm>
     <template #footer>
       <ElButton @click="visible = false">{{ t('common.cancel') }}</ElButton>
-      <ElButton type="primary" :loading="submitting" @click="handleSubmit">{{ t('common.confirm') }}</ElButton>
+      <ElButton type="primary" :loading="submitting" @click="handleSubmit">{{
+        t('common.confirm')
+      }}</ElButton>
     </template>
   </ElDialog>
 </template>
@@ -64,7 +89,7 @@ const emit = defineEmits<{
 
 const visible = computed({
   get: () => props.visible,
-  set: (val) => emit('update:visible', val),
+  set: (val) => emit('update:visible', val)
 })
 
 const formRef = ref<FormInstance>()
@@ -75,11 +100,11 @@ const form = reactive({
   category: '',
   description: '',
   chunkSize: null as number | null,
-  chunkOverlap: null as number | null,
+  chunkOverlap: null as number | null
 })
 
 const rules = {
-  name: [{ required: true, message: t('knowledge.dialog.namePlaceholder'), trigger: 'blur' }],
+  name: [{ required: true, message: t('knowledge.dialog.namePlaceholder'), trigger: 'blur' }]
 }
 
 const categoryOptions = ref<{ label: string; value: string }[]>([])
@@ -89,7 +114,7 @@ const loadCategoryDict = async () => {
     const data = await fetchGetDictDataByType('knowledge_category')
     categoryOptions.value = data.map((item) => ({
       label: item.dictLabel,
-      value: item.dictValue,
+      value: item.dictValue
     }))
   } catch (error) {
     console.error('加载分类字典失败:', error)
@@ -129,7 +154,7 @@ const handleSubmit = async () => {
         category: form.category || undefined,
         description: form.description || undefined,
         chunkSize: form.chunkSize ?? undefined,
-        chunkOverlap: form.chunkOverlap ?? undefined,
+        chunkOverlap: form.chunkOverlap ?? undefined
       })
     } else {
       await fetchUpdateKnowledge(props.rowData!.id, {
@@ -137,10 +162,14 @@ const handleSubmit = async () => {
         category: form.category || undefined,
         description: form.description || undefined,
         chunkSize: form.chunkSize ?? undefined,
-        chunkOverlap: form.chunkOverlap ?? undefined,
+        chunkOverlap: form.chunkOverlap ?? undefined
       })
     }
-    ElMessage.success(props.type === 'add' ? t('knowledge.message.createSuccess') : t('knowledge.message.updateSuccess'))
+    ElMessage.success(
+      props.type === 'add'
+        ? t('knowledge.message.createSuccess')
+        : t('knowledge.message.updateSuccess')
+    )
     visible.value = false
     emit('success')
   } catch (error) {

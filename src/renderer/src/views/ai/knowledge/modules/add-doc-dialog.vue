@@ -69,11 +69,7 @@
 
 <script setup lang="ts">
 import { UploadFilled, Loading } from '@element-plus/icons-vue'
-import {
-  fetchUploadDocument,
-  fetchAddFromNote,
-  fetchAvailableNotes,
-} from '@/api/knowledge'
+import { fetchUploadDocument, fetchAddFromNote, fetchAvailableNotes } from '@/api/knowledge'
 import { ElMessage } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 
@@ -89,7 +85,7 @@ const emit = defineEmits<{
 
 const visible = computed({
   get: () => props.visible,
-  set: (val) => emit('update:visible', val),
+  set: (val) => emit('update:visible', val)
 })
 
 const activeTab = ref('upload')
@@ -116,7 +112,7 @@ const _doSearch = async () => {
   selectLoading.value = true
   try {
     const res = await fetchAvailableNotes(searchKeyword.value)
-    availableList.value = (res.records || []).map(r => ({ id: r.id, title: r.title }))
+    availableList.value = (res.records || []).map((r) => ({ id: r.id, title: r.title }))
   } catch (error) {
     console.error('搜索失败:', error)
   } finally {

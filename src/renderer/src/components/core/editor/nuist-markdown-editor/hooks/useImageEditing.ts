@@ -43,14 +43,18 @@ export function useImageEditing(
         for (const m of matches) {
           const parts = m.match(pattern)
           const mUrl = parts?.[urlIdx]
-          if (mUrl && (mUrl === url || mUrl === url.slice(baseUrl.length) || url.startsWith(mUrl))) {
+          if (
+            mUrl &&
+            (mUrl === url || mUrl === url.slice(baseUrl.length) || url.startsWith(mUrl))
+          ) {
             return m
           }
         }
         return null
       }
 
-      target = scan(/!\[.*?\]\(([^)]+)\)/, 1) || scan(/<img[^>]*src=["']([^"']+)["'][^>]*>/i, 1) || ''
+      target =
+        scan(/!\[.*?\]\(([^)]+)\)/, 1) || scan(/<img[^>]*src=["']([^"']+)["'][^>]*>/i, 1) || ''
     }
 
     if (!target) {

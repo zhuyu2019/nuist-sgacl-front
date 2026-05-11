@@ -4,15 +4,15 @@
 
 ## 技术栈
 
-| 类别 | 技术 |
-|------|------|
-| 框架 | Electron 30 + Vue 3 + TypeScript |
-| UI | Element Plus 2.13 + Tailwind CSS |
-| 状态管理 | Pinia（含持久化插件） |
-| 路由 | Vue Router 4 |
-| 构建 | electron-vite + Vite 5 |
-| 代码规范 | ESLint + Prettier + vue-tsc |
-| 自动导入 | unplugin-auto-import（vue-router / pinia / vue / @vueuse/core / Element Plus）|
+| 类别     | 技术                                                                           |
+| -------- | ------------------------------------------------------------------------------ |
+| 框架     | Electron 30 + Vue 3 + TypeScript                                               |
+| UI       | Element Plus 2.13 + Tailwind CSS                                               |
+| 状态管理 | Pinia（含持久化插件）                                                          |
+| 路由     | Vue Router 4                                                                   |
+| 构建     | electron-vite + Vite 5                                                         |
+| 代码规范 | ESLint + Prettier + vue-tsc                                                    |
+| 自动导入 | unplugin-auto-import（vue-router / pinia / vue / @vueuse/core / Element Plus） |
 
 ## 功能模块
 
@@ -52,11 +52,11 @@ npm run format         # Prettier 格式化
 
 ## 环境变量
 
-| 变量 | 说明 | 默认值 |
-|------|------|--------|
-| `VITE_API_URL` | API 请求基础路径 | `/` |
+| 变量                 | 说明                 | 默认值                  |
+| -------------------- | -------------------- | ----------------------- |
+| `VITE_API_URL`       | API 请求基础路径     | `/`                     |
 | `VITE_API_PROXY_URL` | 后端代理地址（开发） | `http://localhost:8080` |
-| `VITE_ACCESS_MODE` | 菜单权限模式 | `frontend` / `backend` |
+| `VITE_ACCESS_MODE`   | 菜单权限模式         | `frontend` / `backend`  |
 
 ## 项目结构
 
@@ -98,12 +98,12 @@ src/
 
 ## 多窗口类型
 
-| 窗口 | 类型 | 说明 |
-|------|------|------|
-| `login` | 单例 | 登录窗口 |
-| `main` | 单例 | 主应用窗口 |
+| 窗口        | 类型   | 说明           |
+| ----------- | ------ | -------------- |
+| `login`     | 单例   | 登录窗口       |
+| `main`      | 单例   | 主应用窗口     |
 | `pdfReader` | 多实例 | PDF 阅读器窗口 |
-| `download` | 单例 | 下载管理窗口 |
+| `download`  | 单例   | 下载管理窗口   |
 
 ## 代码约定
 

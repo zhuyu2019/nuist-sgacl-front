@@ -1,7 +1,15 @@
 <template>
   <div class="simple-pdf-viewer">
     <div class="spv-toolbar">
-      <ElSlider v-model="scale" :min="0.5" :max="3" :step="0.05" class="spv-slider" @update:modelValue="quickScale" @change="fullRender" />
+      <ElSlider
+        v-model="scale"
+        :min="0.5"
+        :max="3"
+        :step="0.05"
+        class="spv-slider"
+        @update:modelValue="quickScale"
+        @change="fullRender"
+      />
       <span class="spv-scale-label">{{ Math.round(scale * 100) }}%</span>
       <ElButton size="small" text @click="resetScale">重置</ElButton>
     </div>
@@ -15,7 +23,10 @@
 <script setup lang="ts">
 import * as pdfjs from 'pdfjs-dist'
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.mjs',
+  import.meta.url
+).href
 
 const props = defineProps<{ src: string }>()
 
@@ -130,8 +141,15 @@ const addPage = async (pageNum: number) => {
   await renderCanvas(canvas, page)
 }
 
-watch(() => props.src, () => { loadPdf() })
-onMounted(() => { loadPdf() })
+watch(
+  () => props.src,
+  () => {
+    loadPdf()
+  }
+)
+onMounted(() => {
+  loadPdf()
+})
 </script>
 
 <style scoped lang="scss">

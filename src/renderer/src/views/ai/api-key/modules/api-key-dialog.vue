@@ -115,9 +115,8 @@ const form = reactive({
 
 const rules = computed(() => ({
   providerId: [{ required: true, message: '请选择AI提供商', trigger: 'change' }],
-  apiKey: props.type === 'add'
-    ? [{ required: true, message: '请输入API Key', trigger: 'blur' }]
-    : []
+  apiKey:
+    props.type === 'add' ? [{ required: true, message: '请输入API Key', trigger: 'blur' }] : []
 }))
 
 const handleOpened = async () => {

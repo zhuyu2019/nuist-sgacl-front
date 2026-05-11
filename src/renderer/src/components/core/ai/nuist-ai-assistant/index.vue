@@ -10,11 +10,7 @@
 
     <Teleport to="body">
       <div v-if="isDragging" class="resize-overlay" />
-      <div
-        v-if="isDragging"
-        ref="ghostRef"
-        class="resize-ghost-area"
-      />
+      <div v-if="isDragging" ref="ghostRef" class="resize-ghost-area" />
     </Teleport>
 
     <AssistantHeader
@@ -100,10 +96,7 @@
       @stop="stopGeneration"
     >
       <template #prepend>
-        <QuickActions
-          :actions="quickActions"
-          @action="handleQuickAction"
-        />
+        <QuickActions :actions="quickActions" @action="handleQuickAction" />
       </template>
       <template #append>
         <AiActionButton
@@ -148,19 +141,22 @@ setCustomComponents('assistant', {
 
 defineOptions({ name: 'NuistAiAssistant' })
 
-const props = withDefaults(defineProps<{
-  contextType: 'global' | 'pdf' | 'markdown'
-  contextId?: string
-  contextTitle?: string
-  selectedText?: string
-  quickActions?: { key: string; label: string; icon: string }[]
-  defaultWidth?: number
-  initialConvId?: string
-}>(), {
-  contextType: 'global',
-  defaultWidth: 320,
-  initialConvId: ''
-})
+const props = withDefaults(
+  defineProps<{
+    contextType: 'global' | 'pdf' | 'markdown'
+    contextId?: string
+    contextTitle?: string
+    selectedText?: string
+    quickActions?: { key: string; label: string; icon: string }[]
+    defaultWidth?: number
+    initialConvId?: string
+  }>(),
+  {
+    contextType: 'global',
+    defaultWidth: 320,
+    initialConvId: ''
+  }
+)
 
 const emit = defineEmits<{
   close: []
@@ -176,11 +172,16 @@ const isDragging = ref(false)
 const isHovering = ref(false)
 const showSettingsDialog = ref(false)
 const deepThinking = ref(useAiSettingsStore().getContextSettings(props.contextType).defaultThinking)
-watch(() => useAiSettingsStore().getContextSettings(props.contextType).defaultThinking, (val) => { deepThinking.value = val })
+watch(
+  () => useAiSettingsStore().getContextSettings(props.contextType).defaultThinking,
+  (val) => {
+    deepThinking.value = val
+  }
+)
 let rafId: number | null = null
 
 const conversationTitle = computed(() => {
-  const conv = conversations.value.find(c => c.id === currentConvId.value)
+  const conv = conversations.value.find((c) => c.id === currentConvId.value)
   return conv?.title || ''
 })
 
@@ -344,7 +345,10 @@ function startExport(taskId: string) {
 const handleExportMessage = async (msg: any) => {
   if (!msg.content) return
   try {
-    const title = msg.content.slice(0, 50).replace(/[\n\r]/g, ' ').trim()
+    const title = msg.content
+      .slice(0, 50)
+      .replace(/[\n\r]/g, ' ')
+      .trim()
     const { taskId } = await request.post<{ taskId: string }>({
       url: '/api/ai/export',
       params: { content: msg.content, title }

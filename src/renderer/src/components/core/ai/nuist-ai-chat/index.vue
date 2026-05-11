@@ -35,17 +35,10 @@
         @stop="stopGeneration"
       >
         <template #prepend>
-          <QuickActions
-            :actions="quickActions"
-            @action="handleQuickAction"
-          />
+          <QuickActions :actions="quickActions" @action="handleQuickAction" />
           <template v-if="attachments.length > 0">
             <div class="attachments-preview">
-              <div
-                v-for="(file, index) in attachments"
-                :key="index"
-                class="attachment-item"
-              >
+              <div v-for="(file, index) in attachments" :key="index" class="attachment-item">
                 <ElImage
                   v-if="file.type.startsWith('image/')"
                   :src="file.url"
@@ -149,7 +142,12 @@ const {
 const inputRef = ref()
 const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(useAiSettingsStore().getContextSettings('global').defaultThinking)
-watch(() => useAiSettingsStore().getContextSettings('global').defaultThinking, (val) => { deepThinking.value = val })
+watch(
+  () => useAiSettingsStore().getContextSettings('global').defaultThinking,
+  (val) => {
+    deepThinking.value = val
+  }
+)
 const renameDialogVisible = ref(false)
 const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)
@@ -163,7 +161,7 @@ const quickActions = computed(() => [
 ])
 
 const conversationTitle = computed(() => {
-  const conv = conversations.value.find(c => c.id === currentConvId.value)
+  const conv = conversations.value.find((c) => c.id === currentConvId.value)
   return conv?.title || ''
 })
 
@@ -199,7 +197,7 @@ const handleDeleteConversation = async (convId: string) => {
 }
 
 const handleRenameConversation = (convId: string) => {
-  renamingConv.value = conversations.value.find(c => c.id === convId)
+  renamingConv.value = conversations.value.find((c) => c.id === convId)
   renameDialogVisible.value = true
 }
 

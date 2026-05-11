@@ -1,5 +1,9 @@
 <template>
-  <div ref="containerRef" class="nuist-markdown-editor" :class="{ 'has-outline': showOutline, 'has-ai-panel': showAiPanel }">
+  <div
+    ref="containerRef"
+    class="nuist-markdown-editor"
+    :class="{ 'has-outline': showOutline, 'has-ai-panel': showAiPanel }"
+  >
     <NoteSidebar
       v-if="notebookId"
       :notebook-id="notebookId"
@@ -28,7 +32,10 @@
           @open-help="handleOpenHelp"
           @open-settings="handleOpenSettings"
         />
-        <div class="editor-main" :class="{ 'is-read-mode': isReadMode, 'vertical-layout': showAiPanel }">
+        <div
+          class="editor-main"
+          :class="{ 'is-read-mode': isReadMode, 'vertical-layout': showAiPanel }"
+        >
           <div class="preview-area" :style="showAiPanel ? { flex: editorHeight } : {}">
             <PreviewArea
               ref="previewRef"
@@ -39,9 +46,23 @@
               @scroll="handlePreviewScroll"
             />
           </div>
-          <div v-if="!isReadMode && showAiPanel" class="splitter-h" @mousedown="startVResize" :class="{ dragging: isDragging }"></div>
-          <div v-if="!isReadMode && !showAiPanel" class="splitter" @mousedown="startResize" :class="{ dragging: isDragging }"></div>
-          <div v-if="!isReadMode" class="editor-area" :style="!showAiPanel ? { width: editorWidth + '%' } : { flex: 100 - editorHeight }">
+          <div
+            v-if="!isReadMode && showAiPanel"
+            class="splitter-h"
+            @mousedown="startVResize"
+            :class="{ dragging: isDragging }"
+          ></div>
+          <div
+            v-if="!isReadMode && !showAiPanel"
+            class="splitter"
+            @mousedown="startResize"
+            :class="{ dragging: isDragging }"
+          ></div>
+          <div
+            v-if="!isReadMode"
+            class="editor-area"
+            :style="!showAiPanel ? { width: editorWidth + '%' } : { flex: 100 - editorHeight }"
+          >
             <EditorArea
               ref="editorRef"
               v-model:content="content"
@@ -121,13 +142,16 @@ const emit = defineEmits<{
   (e: 'save'): void
   (e: 'menu-command', cmd: string): void
   (e: 'toggle-ai-assistant'): void
-  (e: 'note-change', info: {
-    id: string
-    title: string
-    wordCount: number
-    lastEditedAt: string
-    isSaved: boolean
-  }): void
+  (
+    e: 'note-change',
+    info: {
+      id: string
+      title: string
+      wordCount: number
+      lastEditedAt: string
+      isSaved: boolean
+    }
+  ): void
 }>()
 
 const containerRef = ref<HTMLElement>()
@@ -145,11 +169,14 @@ const content = computed({
   }
 })
 
-watch(() => props.modelValue, (val) => {
-  if (val !== internalContent.value) {
-    internalContent.value = val
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val !== internalContent.value) {
+      internalContent.value = val
+    }
   }
-})
+)
 
 const notebookId = computed(() => props.notebookId)
 const syncScroll = computed(() => props.syncScroll)
@@ -181,14 +208,44 @@ const { handleEditorScroll, handlePreviewScroll } = useScrollSync(
   syncScroll
 )
 
-const { editorWidth, editorHeight, isDragging, startResize, startVResize } = useSplitterResize(containerRef)
-const { imageDialogVisible, editImageInfo, handleInsertImage, handleUpdateImage, handleDeleteImage, handleEditImage } = useImageEditing(content, hookEmit, editorRef)
-const { handleToolbarCommand: handleCmd } = useToolbarCommands(editorRef, imageDialogVisible, tableDialogVisible)
+const { editorWidth, editorHeight, isDragging, startResize, startVResize } =
+  useSplitterResize(containerRef)
+const {
+  imageDialogVisible,
+  editImageInfo,
+  handleInsertImage,
+  handleUpdateImage,
+  handleDeleteImage,
+  handleEditImage
+} = useImageEditing(content, hookEmit, editorRef)
+const { handleToolbarCommand: handleCmd } = useToolbarCommands(
+  editorRef,
+  imageDialogVisible,
+  tableDialogVisible
+)
 
 const TOOLBAR_COMMANDS = new Set([
-  'undo', 'redo', 'bold', 'italic', 'strikethrough',
-  'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6',
-  'ul', 'ol', 'tasklist', 'quote', 'hr', 'code', 'code-plain', 'link', 'image', 'table'
+  'undo',
+  'redo',
+  'bold',
+  'italic',
+  'strikethrough',
+  'heading1',
+  'heading2',
+  'heading3',
+  'heading4',
+  'heading5',
+  'heading6',
+  'ul',
+  'ol',
+  'tasklist',
+  'quote',
+  'hr',
+  'code',
+  'code-plain',
+  'link',
+  'image',
+  'table'
 ])
 
 const handleToolbarCommand = (command: string) => {

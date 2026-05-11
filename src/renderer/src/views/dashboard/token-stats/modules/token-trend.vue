@@ -11,11 +11,17 @@
         <ElRadioButton value="30" label="近30天" />
       </ElRadioGroup>
     </div>
-    <NuistLineChart v-if="chartData.length > 0" height="calc(100% - 60px)"
-      :data="chartData" :xAxisData="xAxisLabels"
-      :showLegend="true" :showAxisLabel="true"
-      :showAxisLine="false" :showSplitLine="true"
-      :colors="['#409EFF', '#67C23A', '#B37FEB']" />
+    <NuistLineChart
+      v-if="chartData.length > 0"
+      height="calc(100% - 60px)"
+      :data="chartData"
+      :xAxisData="xAxisLabels"
+      :showLegend="true"
+      :showAxisLabel="true"
+      :showAxisLine="false"
+      :showSplitLine="true"
+      :colors="['#409EFF', '#67C23A', '#B37FEB']"
+    />
     <ElEmpty v-else description="暂无数据" :image-size="100" />
   </div>
 </template>
@@ -31,7 +37,7 @@ const chartData = ref<LineDataItem[]>([])
 
 const loadDailyStats = async () => {
   try {
-    const res = await fetchGetTokenDailyStats(parseInt(chartRange.value)) || []
+    const res = (await fetchGetTokenDailyStats(parseInt(chartRange.value))) || []
     const days = parseInt(chartRange.value)
     const promptMap = new Map<string, number>()
     const completionMap = new Map<string, number>()
@@ -59,13 +65,19 @@ const loadDailyStats = async () => {
     chartData.value = [
       { name: '输入 Token', data: promptData },
       { name: '输出 Token', data: completionData },
-      { name: '思考 Token', data: reasoningData },
+      { name: '思考 Token', data: reasoningData }
     ]
-  } catch (error) { console.error('加载Token趋势失败:', error) }
+  } catch (error) {
+    console.error('加载Token趋势失败:', error)
+  }
 }
 
-watch(chartRange, () => { loadDailyStats() })
-onMounted(() => { loadDailyStats() })
+watch(chartRange, () => {
+  loadDailyStats()
+})
+onMounted(() => {
+  loadDailyStats()
+})
 </script>
 
 <style lang="scss" scoped>

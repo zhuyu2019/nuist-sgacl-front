@@ -1,5 +1,13 @@
 import { TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs'
+import { usePdfState } from './core/usePdfState'
+import { usePdfViewport } from './core/usePdfViewport'
+import { usePdfCursor } from './interaction/usePdfCursor'
 import { usePdfViewer } from './usePdfViewer'
+
+const TEXT_CONTENT_PARAMS = {
+  includeMarkedContent: true,
+  disableNormalization: true
+}
 
 export function usePdfRender() {
   const {
@@ -8,16 +16,10 @@ export function usePdfRender() {
     pdfDocument,
     isEnableTextSelection,
     renderedPages,
-    setIsInitialLoading,
-    updateTextSelectionState
-  } = usePdfViewer()
-
-  const DEFAULT_PAGE_WIDTH = 810
-  const DEFAULT_PAGE_HEIGHT = 1144
-  const TEXT_CONTENT_PARAMS = {
-    includeMarkedContent: true,
-    disableNormalization: true
-  }
+    setIsInitialLoading
+  } = usePdfState()
+  const viewport = usePdfViewport()
+  const cursor = usePdfCursor()
 
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const loadPdfFromUrl = async (pdfUrl: string) => {
@@ -28,17 +30,17 @@ export function usePdfRender() {
 
     const containerPromises: Promise<void>[] = []
     for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value))
+      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value!))
     }
     await Promise.all(containerPromises)
 
     const renderPromises: Promise<void>[] = []
     for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      renderPromises.push(renderPage(pageNumber, pdfContainer.value))
+      renderPromises.push(renderPage(pageNumber, pdfContainer.value!))
     }
     await Promise.all(renderPromises)
 
-    updateTextSelectionState()
+    cursor.updateTextSelectionState()
   }
 
   const loadPdfFromData = async (data: ArrayBuffer) => {
@@ -49,17 +51,17 @@ export function usePdfRender() {
 
     const containerPromises: Promise<void>[] = []
     for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value))
+      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value!))
     }
     await Promise.all(containerPromises)
 
     const renderPromises: Promise<void>[] = []
     for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      renderPromises.push(renderPage(pageNumber, pdfContainer.value))
+      renderPromises.push(renderPage(pageNumber, pdfContainer.value!))
     }
     await Promise.all(renderPromises)
 
-    updateTextSelectionState()
+    cursor.updateTextSelectionState()
   }
 
   const createPageContainer = async (pageNumber: number, pdfContainer: HTMLElement) => {
@@ -72,8 +74,8 @@ export function usePdfRender() {
 
     const placeholder = document.createElement('div')
     placeholder.className = 'pdf-placeholder bg-gray-100'
-    placeholder.style.width = `${Math.round(DEFAULT_PAGE_WIDTH * currentScale.value)}px`
-    placeholder.style.height = `${Math.round(DEFAULT_PAGE_HEIGHT * currentScale.value)}px`
+    placeholder.style.width = `${Math.round(viewport.DEFAULT_PAGE_WIDTH * currentScale.value)}px`
+    placeholder.style.height = `${Math.round(viewport.DEFAULT_PAGE_HEIGHT * currentScale.value)}px`
     placeholder.style.margin = '0 auto'
 
     container.appendChild(placeholder)
@@ -101,6 +103,7 @@ export function usePdfRender() {
     if (!pdfDocument.value) return
     const page = await pdfDocument.value.getPage(pageNumber)
 
+    viewport.cachePageDimensions(pageNumber, page)
     await renderCanvas(canvas, page)
 
     if (isEnableTextSelection.value) {
@@ -115,22 +118,22 @@ export function usePdfRender() {
     const context = canvas.getContext('2d')
     if (!context) return
 
-    const viewport = page.getViewport({ scale: currentScale.value })
+    const view = page.getViewport({ scale: currentScale.value })
 
-    const w = Math.round(viewport.width)
-    const h = Math.round(viewport.height)
+    const w = Math.round(view.width)
+    const h = Math.round(view.height)
 
     canvas.width = w
     canvas.height = h
     canvas.style.width = `${w}px`
     canvas.style.height = `${h}px`
 
-    viewport.width = w
-    viewport.height = h
+    view.width = w
+    view.height = h
 
     await page.render({
       canvasContext: context,
-      viewport: viewport
+      viewport: view
     }).promise
   }
 
@@ -150,9 +153,9 @@ export function usePdfRender() {
     const textLayerBuilder = new TextLayerBuilder({ pdfPage: page })
     const textLayerDiv = textLayerBuilder.div
 
-    const viewport = page.getViewport({ scale: currentScale.value })
-    textLayerDiv.style.width = `${Math.round(viewport.width)}px`
-    textLayerDiv.style.height = `${Math.round(viewport.height)}px`
+    const view = page.getViewport({ scale: currentScale.value })
+    textLayerDiv.style.width = `${Math.round(view.width)}px`
+    textLayerDiv.style.height = `${Math.round(view.height)}px`
     textLayerDiv.style.position = 'absolute'
     textLayerDiv.style.top = '0'
     textLayerDiv.style.left = '0'
@@ -162,45 +165,12 @@ export function usePdfRender() {
     container.appendChild(textLayerDiv)
 
     await textLayerBuilder.render({
-      viewport: viewport,
+      viewport: view,
       textContentParams: TEXT_CONTENT_PARAMS
     })
     ;(textLayerDiv as any)._textLayerBuilder = textLayerBuilder
     ;(textLayerDiv as any)._page = page
-    ;(textLayerDiv as any)._viewport = viewport
-  }
-
-  const updateAllPlaceholders = () => {
-    if (!pdfContainer.value) return
-
-    const placeholders = pdfContainer.value.querySelectorAll('.pdf-placeholder')
-    placeholders.forEach((placeholder) => {
-      const ph = placeholder as HTMLElement
-      ph.style.width = `${Math.round(DEFAULT_PAGE_WIDTH * currentScale.value)}px`
-      ph.style.height = `${Math.round(DEFAULT_PAGE_HEIGHT * currentScale.value)}px`
-    })
-  }
-
-  const updateCanvasesSizeOnly = () => {
-    if (!pdfContainer.value) return
-
-    renderedPages.forEach((pageNumber) => {
-      const container = pdfContainer.value?.querySelector(
-        `[data-page-number="${pageNumber}"]`
-      ) as HTMLElement
-      if (!container) return
-
-      const canvas = container.querySelector('canvas') as HTMLCanvasElement
-      if (!canvas || !pdfDocument.value) return
-
-      pdfDocument.value.getPage(pageNumber).then((page) => {
-        const viewport = page.getViewport({ scale: currentScale.value })
-        const w = Math.round(viewport.width)
-        const h = Math.round(viewport.height)
-        canvas.style.width = `${w}px`
-        canvas.style.height = `${h}px`
-      })
-    })
+    ;(textLayerDiv as any)._viewport = view
   }
 
   const updateAllPages = async () => {
@@ -219,7 +189,7 @@ export function usePdfRender() {
     }
 
     await Promise.all(updatePromises)
-    updateTextSelectionState()
+    cursor.updateTextSelectionState()
   }
 
   const updatePageScale = async (container: HTMLElement, pageNumber: number) => {
@@ -239,16 +209,12 @@ export function usePdfRender() {
     canvas.style.marginLeft = ''
     canvas.style.marginRight = ''
 
-    const scrollTop = window.scrollY
-
     const page = await pdfDocument.value.getPage(pageNumber)
     await renderCanvas(canvas, page)
 
     if (isEnableTextSelection.value) {
       await updateTextLayer(textLayer, page)
     }
-
-    window.scrollTo(0, scrollTop)
   }
 
   const updateTextLayer = async (textLayerDiv: HTMLElement, page: any) => {
@@ -262,12 +228,12 @@ export function usePdfRender() {
       container.style.setProperty('--total-scale-factor', scaleValue)
     }
 
-    const viewport = page.getViewport({ scale: currentScale.value })
-    textLayerDiv.style.width = `${Math.round(viewport.width)}px`
-    textLayerDiv.style.height = `${Math.round(viewport.height)}px`
+    const view = page.getViewport({ scale: currentScale.value })
+    textLayerDiv.style.width = `${Math.round(view.width)}px`
+    textLayerDiv.style.height = `${Math.round(view.height)}px`
 
     await textLayerBuilder.render({
-      viewport: viewport,
+      viewport: view,
       textContentParams: TEXT_CONTENT_PARAMS
     })
   }
@@ -275,9 +241,8 @@ export function usePdfRender() {
   return {
     loadPdfFromUrl,
     loadPdfFromData,
-
-    updateAllPlaceholders,
-    updateCanvasesSizeOnly,
+    updateAllPlaceholders: viewport.updateAllPlaceholders,
+    updateCanvasesSizeOnly: viewport.updateCanvasCssSizes,
     updateAllPages
   }
 }

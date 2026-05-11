@@ -91,7 +91,6 @@ const visible = computed({
   get: () => props.visible,
   set: (val) => emit('update:visible', val)
 })
-
 </script>
 
 <style scoped lang="scss">

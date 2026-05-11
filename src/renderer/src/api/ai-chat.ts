@@ -15,7 +15,10 @@ export async function fetchExportAiMessage(content: string, title?: string) {
       if (status.state === 'SUCCESS') {
         const r = status.result || {}
         if (r.download_token) {
-          return { url: `/api/ai/download/${r.download_token}`, name: r.filename || 'ai-message.md' }
+          return {
+            url: `/api/ai/download/${r.download_token}`,
+            name: r.filename || 'ai-message.md'
+          }
         }
         break
       }
@@ -159,7 +162,11 @@ export function fetchGetTokenStatsByKey(days?: number) {
   })
 }
 
-export function fetchGetTokenConversations(params?: { days?: number; current?: number; size?: number }) {
+export function fetchGetTokenConversations(params?: {
+  days?: number
+  current?: number
+  size?: number
+}) {
   return request.get<Api.AiManage.TokenConversationResponse>({
     url: '/api/ai/token-stats/conversations',
     params

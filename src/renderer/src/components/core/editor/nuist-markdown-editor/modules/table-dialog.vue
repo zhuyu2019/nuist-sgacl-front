@@ -26,9 +26,7 @@
           <span class="highlight">{{ selectedRows }}</span> 行 ×
           <span class="highlight">{{ selectedCols }}</span> 列
         </div>
-        <div v-if="isOverLimit" class="over-hint">
-          更多行列请在右侧设置
-        </div>
+        <div v-if="isOverLimit" class="over-hint">更多行列请在右侧设置</div>
       </div>
 
       <ElDivider direction="vertical" class="divider" />
@@ -36,10 +34,22 @@
       <div class="right-section">
         <ElForm label-width="80px" label-position="left" class="table-form">
           <ElFormItem label="行数">
-            <ElInputNumber v-model="selectedRows" :min="1" :max="20" controls-position="right" style="width: 100px" />
+            <ElInputNumber
+              v-model="selectedRows"
+              :min="1"
+              :max="20"
+              controls-position="right"
+              style="width: 100px"
+            />
           </ElFormItem>
           <ElFormItem label="列数">
-            <ElInputNumber v-model="selectedCols" :min="1" :max="10" controls-position="right" style="width: 100px" />
+            <ElInputNumber
+              v-model="selectedCols"
+              :min="1"
+              :max="10"
+              controls-position="right"
+              style="width: 100px"
+            />
           </ElFormItem>
           <ElFormItem label="包含表头">
             <ElSwitch v-model="hasHeader" inline-prompt active-text="是" inactive-text="否" />

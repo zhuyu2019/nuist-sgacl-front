@@ -28,7 +28,11 @@
             <slot name="append" />
           </div>
           <div class="action-right">
-            <ElDropdown trigger="click" placement="top-start" @command="(id: string) => selectedKeyId = id">
+            <ElDropdown
+              trigger="click"
+              placement="top-start"
+              @command="(id: string) => (selectedKeyId = id)"
+            >
               <AiActionButton
                 :icon="currentKey?.providerName === 'OpenAI' ? 'ri:openai-line' : 'ri:key-2-line'"
                 :text="currentKey?.displayName || currentKey?.model || '选择Key'"
@@ -47,7 +51,9 @@
                     :class="{ 'is-active': key.id === selectedKeyId }"
                   >
                     <div class="key-option">
-                      <span class="key-name">{{ key.displayName || key.providerName || '未命名' }}</span>
+                      <span class="key-name">{{
+                        key.displayName || key.providerName || '未命名'
+                      }}</span>
                     </div>
                   </ElDropdownItem>
                   <ElDropdownItem v-if="keys.length === 0" disabled>
@@ -109,7 +115,7 @@ const isComposing = ref(false)
 
 const { keys, selectedKeyId } = useApiKeys()
 
-const currentKey = computed(() => keys.value.find(k => k.id === selectedKeyId.value))
+const currentKey = computed(() => keys.value.find((k) => k.id === selectedKeyId.value))
 
 const handleSend = () => {
   if (isComposing.value) return

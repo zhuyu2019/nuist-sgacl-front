@@ -30,33 +30,39 @@
           <el-tooltip content="历史记录" placement="bottom" effect="light" :show-after="500">
             <ElDropdown trigger="click" placement="bottom-start" @command="handleMenuCommand">
               <NuistIconButton icon="ri:history-line" />
-            <template #dropdown>
-              <ElDropdownMenu>
-                <template v-if="historyRecords.length > 0">
-                  <ElDropdownItem
-                    v-for="item in historyRecords"
-                    :key="item.url"
-                    :command="'history:' + item.url"
-                  >
-                    <div class="flex items-center gap-2 max-w-56">
-                      <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
-                      <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>
-                      <span class="text-xs text-g-500 shrink-0 ml-auto">{{
-                        formatTime(item.timestamp)
-                      }}</span>
-                    </div>
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <template v-if="historyRecords.length > 0">
+                    <ElDropdownItem
+                      v-for="item in historyRecords"
+                      :key="item.url"
+                      :command="'history:' + item.url"
+                    >
+                      <div class="flex items-center gap-2 max-w-56">
+                        <NuistSvgIcon icon="ri:file-pdf-2-line" class="text-red-400 shrink-0" />
+                        <span class="truncate text-xs">{{ item.title || '未命名文档' }}</span>
+                        <span class="text-xs text-g-500 shrink-0 ml-auto">{{
+                          formatTime(item.timestamp)
+                        }}</span>
+                      </div>
+                    </ElDropdownItem>
+                  </template>
+                  <ElDropdownItem v-else disabled>
+                    <span class="text-g-400 text-xs">暂无历史记录</span>
                   </ElDropdownItem>
-                </template>
-                <ElDropdownItem v-else disabled>
-                  <span class="text-g-400 text-xs">暂无历史记录</span>
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
           </el-tooltip>
 
           <el-divider direction="vertical" class="mx-2 border-g-300" />
 
+          <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
+            <NuistIconButton
+              icon="ri:menu-3-line"
+              @click="emit('toggleSidebarPanel')"
+            ></NuistIconButton>
+          </el-tooltip>
           <el-tooltip content="拖拽模式" placement="bottom" effect="light" :show-after="500">
             <NuistIconButton
               icon="ri:hand"
@@ -71,10 +77,31 @@
               @click="setSelectMode"
             />
           </el-tooltip>
-
-          <el-tooltip content="目录" placement="bottom" effect="light" :show-after="500">
-            <NuistIconButton icon="ri:menu-3-line" @click="emit('toggleSidebarPanel')"></NuistIconButton>
+          <el-tooltip content="标注工具" placement="bottom" effect="light" :show-after="500">
+            <NuistIconButton
+              icon="ri:pencil-line"
+              :class="props.annotationOpen ? 'is-active' : ''"
+              @click="emit('toggleAnnotation')"
+            />
           </el-tooltip>
+
+          <!-- 撤销/重做 - 仅注释工具栏开启时显示 -->
+          <template v-if="props.annotationOpen">
+            <el-tooltip content="撤销" placement="bottom" effect="light" :show-after="500">
+              <NuistIconButton
+                icon="ri:arrow-go-back-line"
+                :class="!props.canUndo ? 'is-disabled' : ''"
+                @click="emit('undo')"
+              />
+            </el-tooltip>
+            <el-tooltip content="重做" placement="bottom" effect="light" :show-after="500">
+              <NuistIconButton
+                icon="ri:arrow-go-forward-line"
+                :class="!props.canRedo ? 'is-disabled' : ''"
+                @click="emit('redo')"
+              />
+            </el-tooltip>
+          </template>
 
           <el-divider direction="vertical" class="mx-2 border-g-300" />
         </template>
@@ -184,10 +211,16 @@ interface Props {
   toolbarConfig: ToolbarConfig
   isReadMode?: boolean
   currentUrl?: string
+  annotationOpen?: boolean
+  canUndo?: boolean
+  canRedo?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  isReadMode: false
+  isReadMode: false,
+  annotationOpen: false,
+  canUndo: false,
+  canRedo: false
 })
 
 const emit = defineEmits<{
@@ -198,6 +231,9 @@ const emit = defineEmits<{
   (e: 'openSettings'): void
   (e: 'menuCommand', cmd: string): void
   (e: 'historySelect', url: string): void
+  (e: 'toggleAnnotation'): void
+  (e: 'undo'): void
+  (e: 'redo'): void
 }>()
 
 const settingStore = useSettingStore()
@@ -300,7 +336,9 @@ const onPageJump = () => {
   overflow-x: auto;
   -ms-overflow-style: none;
   scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 :deep(.nuist-icon-button) {

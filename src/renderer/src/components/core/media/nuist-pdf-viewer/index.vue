@@ -13,6 +13,9 @@
           :toolbar-config="toolbarConfig"
           :is-read-mode="isReadMode"
           :current-url="props.pdfFileUrl"
+          :annotation-open="!annotationCollapsed"
+          :can-undo="drawing.canUndo.value"
+          :can-redo="drawing.canRedo.value"
           @toggle-sidebar-panel="handleToggleSidebar"
           @toggle-read-mode="toggleReadMode"
           @toggle-ai-assistant="$emit('toggle-ai-assistant')"
@@ -20,6 +23,19 @@
           @open-settings="handleOpenSettings"
           @menu-command="handleMenuCommand"
           @history-select="handleHistorySelect"
+          @toggle-annotation="annotationCollapsed = !annotationCollapsed"
+          @undo="drawing.undo()"
+          @redo="drawing.redo()"
+        />
+
+        <AnnotationToolbar
+          :drawing-tool="drawingTool"
+          :collapsed="annotationCollapsed"
+          :pen-width="drawing.currentPenWidth.value"
+          :pen-color="drawing.currentColor.value"
+          @tool-change="handleDrawingToolChange"
+          @update:pen-width="drawing.setPenWidth($event)"
+          @update:pen-color="drawing.setColor($event)"
         />
 
         <PdfRenderer
@@ -35,7 +51,15 @@
       :x="menuState.x"
       :y="menuState.y"
       :selected-text="menuState.selectedText"
+      :drawing-tool="drawingTool"
       @action="handleMenuActionWithHighlight"
+    />
+
+    <AnnotationDialog
+      v-model:visible="annotationDialogVisible"
+      :annotation="selectedAnnotation"
+      @delete="handleAnnotationDelete"
+      @update="handleAnnotationUpdate"
     />
   </div>
 </template>
@@ -44,17 +68,22 @@
 import 'pdfjs-dist/web/pdf_viewer.css'
 
 import { ref, watch, nextTick } from 'vue'
-import type { ToolbarConfig, RendererConfig } from './types'
+import type { ToolbarConfig, RendererConfig, Annotation, DrawingTool } from './types'
 import Toolbar from './modules/pdf-toolbar.vue'
+import AnnotationToolbar from './modules/annotation-toolbar.vue'
 import PdfSidebarPanel from './modules/pdf-sidebar-panel.vue'
 import PdfRenderer from './modules/pdf-render-area.vue'
 import TextSelectionMenu from './modules/text-selection-menu.vue'
+import AnnotationDialog from './modules/annotation-dialog.vue'
 import { usePdfHistoryStore } from '@/store/modules/pdfHistory'
 import { usePdfViewer } from './composables/usePdfViewer'
 import { usePdfRender } from './composables/usePdfRender'
 import { usePdfControls } from './composables/usePdfControls'
-import { usePdfListener } from './composables/usePdfListener'
 import { usePdfHighlight } from './composables/usePdfHighlight'
+import { usePdfDrawing } from './composables/features/usePdfDrawing'
+import { usePdfAnnotationApi } from './composables/features/usePdfAnnotationApi'
+import { useTextSelection } from './composables/useTextSelection'
+import { usePdfEvents } from './composables/usePdfEvents'
 
 export interface PdfViewerProps {
   toolbarConfig?: ToolbarConfig
@@ -65,6 +94,7 @@ export interface PdfViewerProps {
   showToolbar?: boolean
   showSidebar?: boolean
   paperTitle?: string
+  paperId?: string
 }
 
 const props = withDefaults(defineProps<PdfViewerProps>(), {
@@ -98,23 +128,83 @@ const defaultToolbarConfig: ToolbarConfig = {
 
 const pdfHistoryStore = usePdfHistoryStore()
 
-const { setPdfContainer, initCursorModeFromSettings } = usePdfViewer()
+const {
+  setPdfContainer,
+  initCursorModeFromSettings,
+  bindAllListeners,
+  unbindAllListeners,
+  drawingTool,
+  setDrawingTool
+} = usePdfViewer()
 const { loadPdfFromUrl, loadPdfFromData } = usePdfRender()
 const { setIsResizing } = usePdfControls()
 
-const { menuState, handleMenuAction } = usePdfListener()
-
 const {
-  addHighlight,
-  removeHighlight,
-  clearAllHighlights,
-  reRenderAllHighlights,
-  saveHighlightsToStorage,
-  loadHighlightsFromStorage
-} = usePdfHighlight()
+  menuState,
+  handleMenuAction,
+  bindListeners: bindTextSelectionListeners,
+  unbindListeners: unbindTextSelectionListeners
+} = useTextSelection()
+
+const drawing = usePdfDrawing()
+const highlight = usePdfHighlight()
+const annotationApi = usePdfAnnotationApi()
+const events = usePdfEvents()
+
+const currentColor = ref('#ffeb3b')
+const annotationCollapsed = ref(true)
+
+const annotationDialogVisible = ref(false)
+const selectedAnnotation = ref<Annotation | null>(null)
+
+events.on('text:highlight', ({ text: _text, pageNumber }) => {
+  const type =
+    drawingTool.value === 'underline' || drawingTool.value === 'squiggly'
+      ? drawingTool.value
+      : 'highlight'
+  const ann = highlight.addHighlight(pageNumber, currentColor.value, type)
+  if (ann && props.paperId) {
+    annotationApi.createAnnotation({
+      pageNumber: ann.pageNumber,
+      type: ann.type,
+      color: ann.color,
+      opacity: 0.4,
+      data: { rects: ann.rects },
+      text: ann.text
+    })
+  }
+})
+
+events.on('text:note', ({ text: _text }) => {
+  // note annotation handled by dialog
+})
 
 const handleMenuActionWithHighlight = (action: string, text: string) => {
   handleMenuAction(action, text)
+}
+
+const handleDrawingToolChange = (tool: DrawingTool) => {
+  setDrawingTool(tool)
+  drawing.setPointerEvents(
+    tool === 'select' ||
+      tool === 'pen' ||
+      tool === 'rectangle' ||
+      tool === 'ellipse' ||
+      tool === 'arrow' ||
+      tool === 'eraser'
+  )
+}
+
+const handleAnnotationDelete = (id: string) => {
+  highlight.removeHighlight(id)
+  drawing.removeAnnotation(id)
+  annotationApi.removeAnnotation(id)
+  annotationDialogVisible.value = false
+}
+
+const handleAnnotationUpdate = (id: string, data: Partial<Annotation>) => {
+  annotationApi.updateAnnotation(id, data)
+  annotationDialogVisible.value = false
 }
 
 const handleMenuCommand = (cmd: string) => {
@@ -143,6 +233,7 @@ const toggleReadMode = () => {
   isReadMode.value = !isReadMode.value
   if (isReadMode.value) {
     closeSidebarPanel()
+    handleDrawingToolChange('select')
   }
 }
 
@@ -158,28 +249,6 @@ const handleKeyDown = (e: KeyboardEvent) => {
   const target = e.target as HTMLElement
   if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
 }
-
-onMounted(() => {
-  document.addEventListener('keydown', handleKeyDown, true)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleKeyDown, true)
-})
-
-defineExpose({
-  addHighlight,
-  removeHighlight,
-  clearAllHighlights,
-  reRenderAllHighlights,
-  saveHighlightsToStorage,
-  loadHighlightsFromStorage,
-  setIsResizing
-})
-
-const toolbarConfig = ref<ToolbarConfig>({ ...defaultToolbarConfig, ...props.toolbarConfig })
-
-const rendererConfig = ref(props.rendererConfig || {})
 
 const handleContainerReady = (container: HTMLElement) => {
   setPdfContainer(container)
@@ -209,6 +278,18 @@ const closeSidebarPanel = () => {
   showSidebarPanel.value = false
 }
 
+const bindDrawingEvents = (wrapper: HTMLElement) => {
+  wrapper.addEventListener('pointerdown', drawing.onPointerDown)
+  wrapper.addEventListener('pointermove', drawing.onPointerMove)
+  wrapper.addEventListener('pointerup', drawing.onPointerUp)
+}
+
+const unbindDrawingEvents = (wrapper: HTMLElement) => {
+  wrapper.removeEventListener('pointerdown', drawing.onPointerDown)
+  wrapper.removeEventListener('pointermove', drawing.onPointerMove)
+  wrapper.removeEventListener('pointerup', drawing.onPointerUp)
+}
+
 const loadPdf = async () => {
   if (!props.src) {
     emit('ready')
@@ -233,6 +314,13 @@ const loadPdf = async () => {
     if (historyUrl) {
       pdfHistoryStore.addRecord(historyUrl, loadedTitle)
     }
+
+    if (props.paperId) {
+      await annotationApi.loadAnnotations(props.paperId)
+      highlight.loadHighlightsFromStorage(props.paperId)
+      drawing.loadAnnotations(annotationApi.annotations.value)
+    }
+
     emit('ready')
   } catch (error) {
     console.error('[PDF]', error)
@@ -266,6 +354,13 @@ const startLoad = async () => {
         author: info.Author as string | undefined
       })
       pdfHistoryStore.addRecord(props.pdfFileUrl, loadedTitle)
+
+      if (props.paperId) {
+        await annotationApi.loadAnnotations(props.paperId)
+        highlight.loadHighlightsFromStorage(props.paperId)
+        drawing.loadAnnotations(annotationApi.annotations.value)
+      }
+
       emit('ready')
     } catch (error) {
       console.error('[PDF]', error)
@@ -275,6 +370,8 @@ const startLoad = async () => {
     loadPdf()
   }
 }
+
+let viewerWrapperRef: HTMLElement | null = null
 
 watch(
   () => props.pdfFileUrl,
@@ -292,8 +389,45 @@ watch(
 onMounted(() => {
   isMounted = true
   initCursorModeFromSettings()
+
+  const viewerWrapper = document.querySelector('.pdf-viewer-wrapper') as HTMLElement
+  if (viewerWrapper) {
+    viewerWrapperRef = viewerWrapper
+    bindAllListeners(viewerWrapper)
+    bindTextSelectionListeners(viewerWrapper)
+    bindDrawingEvents(viewerWrapper)
+  }
+
   startLoad()
 })
+
+onUnmounted(() => {
+  document.removeEventListener('keydown', handleKeyDown, true)
+  unbindAllListeners()
+  unbindTextSelectionListeners()
+  if (viewerWrapperRef) {
+    unbindDrawingEvents(viewerWrapperRef)
+  }
+})
+
+onMounted(() => {
+  document.addEventListener('keydown', handleKeyDown, true)
+})
+
+defineExpose({
+  addHighlight: highlight.addHighlight,
+  removeHighlight: highlight.removeHighlight,
+  clearAllHighlights: highlight.clearAllHighlights,
+  reRenderAllHighlights: highlight.reRenderAllHighlights,
+  removeAnnotation: drawing.removeAnnotation,
+  clearAllAnnotations: drawing.clearAllAnnotations,
+  loadAnnotations: drawing.loadAnnotations,
+  setIsResizing
+})
+
+const toolbarConfig = ref<ToolbarConfig>({ ...defaultToolbarConfig, ...props.toolbarConfig })
+
+const rendererConfig = ref(props.rendererConfig || {})
 </script>
 
 <style lang="scss">

@@ -14,7 +14,9 @@
         <template #left>
           <ElSpace wrap>
             <ElButton @click="showDialog('add')" v-ripple>新增论文</ElButton>
-            <ElButton v-if="selectedRows.length > 0" @click="handleBatchExport">导出选中 ({{ selectedRows.length }})</ElButton>
+            <ElButton v-if="selectedRows.length > 0" @click="handleBatchExport"
+              >导出选中 ({{ selectedRows.length }})</ElButton
+            >
           </ElSpace>
         </template>
       </NuistTableHeader>
@@ -84,7 +86,16 @@ const searchForm = ref({
 })
 
 // 行内标签编辑
-const TAG_COLORS = ['#409EFF','#67C23A','#E6A23C','#F56C6C','#909399','#9c27b0','#ff5722','#00d4aa']
+const TAG_COLORS = [
+  '#409EFF',
+  '#67C23A',
+  '#E6A23C',
+  '#F56C6C',
+  '#909399',
+  '#9c27b0',
+  '#ff5722',
+  '#00d4aa'
+]
 const MAX_TAGS = 5
 
 const openTagEditor = (row: PaperListItem) => {
@@ -97,22 +108,24 @@ const openTagEditor = (row: PaperListItem) => {
     cancelButtonText: '取消',
     inputPattern: /\S/,
     inputErrorMessage: '标签名称不能为空'
-  }).then(async ({ value }) => {
-    const name = value.trim()
-    const tags = [...(row.tags || [])]
-    if (tags.some(t => t.name === name)) {
-      ElMessage.warning('标签已存在')
-      return
-    }
-    if (tags.length >= MAX_TAGS) {
-      ElMessage.warning(`最多只能添加 ${MAX_TAGS} 个标签`)
-      return
-    }
-    const color = TAG_COLORS[tags.length % TAG_COLORS.length]
-    tags.push({ name, color })
-    await fetchUpdatePaper(row.id, { tags })
-    row.tags = tags
-  }).catch(() => {})
+  })
+    .then(async ({ value }) => {
+      const name = value.trim()
+      const tags = [...(row.tags || [])]
+      if (tags.some((t) => t.name === name)) {
+        ElMessage.warning('标签已存在')
+        return
+      }
+      if (tags.length >= MAX_TAGS) {
+        ElMessage.warning(`最多只能添加 ${MAX_TAGS} 个标签`)
+        return
+      }
+      const color = TAG_COLORS[tags.length % TAG_COLORS.length]
+      tags.push({ name, color })
+      await fetchUpdatePaper(row.id, { tags })
+      row.tags = tags
+    })
+    .catch(() => {})
 }
 
 const removeTag = async (row: PaperListItem, tagName: string) => {
@@ -122,7 +135,7 @@ const removeTag = async (row: PaperListItem, tagName: string) => {
       cancelButtonText: '取消',
       type: 'warning'
     })
-    const newTags = (row.tags || []).filter(t => t.name !== tagName)
+    const newTags = (row.tags || []).filter((t) => t.name !== tagName)
     await fetchUpdatePaper(row.id, { tags: newTags })
     row.tags = newTags
   } catch (error) {
@@ -163,10 +176,17 @@ const {
         align: 'center',
         formatter: (row: PaperListItem) =>
           h('div', { class: 'truncate-text' }, [
-            h('span', {
-              class: 'cursor-pointer text-primary hover:underline',
-              onClick: () => { detailPaperId.value = row.id; detailVisible.value = true }
-            }, row.title || '-')
+            h(
+              'span',
+              {
+                class: 'cursor-pointer text-primary hover:underline',
+                onClick: () => {
+                  detailPaperId.value = row.id
+                  detailVisible.value = true
+                }
+              },
+              row.title || '-'
+            )
           ])
       },
       {
@@ -174,8 +194,7 @@ const {
         label: '作者',
         minWidth: 220,
         align: 'center',
-        formatter: (row: PaperListItem) =>
-          h('div', { class: 'truncate-text' }, row.authors || '-')
+        formatter: (row: PaperListItem) => h('div', { class: 'truncate-text' }, row.authors || '-')
       },
       {
         prop: 'tags',
@@ -185,27 +204,36 @@ const {
         formatter: (row: PaperListItem) =>
           h('div', { class: 'flex flex-wrap gap-1 justify-center' }, [
             ...(row.tags || []).map((tag) =>
-              h('span', {
-                style: {
-                  backgroundColor: tag.color + '20',
-                  borderColor: tag.color,
-                  color: tag.color
+              h(
+                'span',
+                {
+                  style: {
+                    backgroundColor: tag.color + '20',
+                    borderColor: tag.color,
+                    color: tag.color
+                  },
+                  class: 'py-0.5 px-1.5 text-xs border rounded cursor-pointer hover:opacity-80',
+                  onClick: (e: MouseEvent) => {
+                    e.stopPropagation()
+                    removeTag(row, tag.name)
+                  },
+                  title: '点击删除标签'
                 },
-                class: 'py-0.5 px-1.5 text-xs border rounded cursor-pointer hover:opacity-80',
-                onClick: (e: MouseEvent) => {
-                  e.stopPropagation()
-                  removeTag(row, tag.name)
-                },
-                title: '点击删除标签'
-              }, tag.name)
+                tag.name
+              )
             ),
-            h('span', {
-              style: {
-                borderStyle: 'dashed'
+            h(
+              'span',
+              {
+                style: {
+                  borderStyle: 'dashed'
+                },
+                class:
+                  'py-0.5 px-1.5 text-xs border border-g-400 rounded cursor-pointer text-g-500 hover:border-primary hover:text-primary',
+                onClick: () => openTagEditor(row)
               },
-              class: 'py-0.5 px-1.5 text-xs border border-g-400 rounded cursor-pointer text-g-500 hover:border-primary hover:text-primary',
-              onClick: () => openTagEditor(row)
-            }, '+ 添加')
+              '+ 添加'
+            )
           ])
       },
       {
@@ -274,7 +302,11 @@ const {
                   type: 'view',
                   tooltip: '打开',
                   onClick: () =>
-                    window.api?.openPdfReader(row.pdfUrl || '', row.title || row.pdfName, String(row.id))
+                    window.api?.openPdfReader(
+                      row.pdfUrl || '',
+                      row.title || row.pdfName,
+                      String(row.id)
+                    )
                 }),
               row.pdfUrl &&
                 h(NuistButtonTable, {
@@ -283,7 +315,10 @@ const {
                   iconColor: '#10b981',
                   onClick: () => {
                     const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-                    window.api?.openDownloadWindow(`${baseUrl}${row.pdfUrl}`, row.pdfName || 'paper.pdf')
+                    window.api?.openDownloadWindow(
+                      `${baseUrl}${row.pdfUrl}`,
+                      row.pdfName || 'paper.pdf'
+                    )
                   }
                 }),
               h(NuistButtonTable, {
@@ -381,7 +416,7 @@ const showCitation = (row: PaperListItem) => {
 const handleBatchExport = async () => {
   if (selectedRows.value.length === 0) return
   try {
-    const res = await fetchBatchExportBib(selectedRows.value.map(r => r.id))
+    const res = await fetchBatchExportBib(selectedRows.value.map((r) => r.id))
     const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
     window.api?.openDownloadWindow(`${baseUrl}${res.url}`, res.name)
     ElMessage.success('导出成功')

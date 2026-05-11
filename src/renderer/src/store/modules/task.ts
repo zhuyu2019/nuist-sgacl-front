@@ -22,7 +22,8 @@ export const useTaskStore = defineStore('task', () => {
   function getWsUrl(): string {
     const userStore = useUserStore()
     const token = userStore.accessToken
-    const baseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
+    const baseUrl =
+      import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
     const host = baseUrl.replace(/^https?:\/\//, '')
     return `ws://${host}/api/ws${token ? `?token=${token}` : ''}`
   }
@@ -40,18 +41,28 @@ export const useTaskStore = defineStore('task', () => {
     ws.onmessage = (event: MessageEvent) => {
       try {
         const data = JSON.parse(event.data as string)
-        if (data.type === 'task_progress' || data.type === 'task_done' || data.type === 'task_error') {
+        if (
+          data.type === 'task_progress' ||
+          data.type === 'task_done' ||
+          data.type === 'task_error'
+        ) {
           const tid = data.taskId
           if (!tid) return
           tasks[tid] = {
             taskId: tid,
             progress: data.progress ?? 0,
             message: data.message ?? '',
-            state: data.state ?? (data.type === 'task_done' ? 'SUCCESS' : data.type === 'task_error' ? 'FAILURE' : 'PROCESSING'),
+            state:
+              data.state ??
+              (data.type === 'task_done'
+                ? 'SUCCESS'
+                : data.type === 'task_error'
+                  ? 'FAILURE'
+                  : 'PROCESSING'),
             download_token: data.download_token,
             filename: data.filename,
             sub_task_id: data.sub_task_id,
-            error: data.error,
+            error: data.error
           }
         }
       } catch {

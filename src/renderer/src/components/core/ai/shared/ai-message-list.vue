@@ -68,16 +68,40 @@
                   <span class="agent-block-label">{{ seg.label || seg.agentName }}</span>
                   <span v-if="seg.totalTime" class="agent-block-stat">{{ seg.totalTime }}s</span>
                   <template v-if="seg.tokenUsage?.total_tokens">
-                    <span class="token-item token-prompt">输入：{{ seg.tokenUsage.prompt_tokens }}</span>
-                    <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning">思考：{{ seg.tokenUsage.reasoning_tokens }}</span>
-                    <span class="token-item token-completion">输出：{{ Math.max(0, (seg.tokenUsage.completion_tokens || 0) - (seg.tokenUsage.reasoning_tokens || 0)) }}</span>
-                    <span class="token-item token-total">总消耗：{{ seg.tokenUsage.total_tokens }}</span>
+                    <span class="token-item token-prompt"
+                      >输入：{{ seg.tokenUsage.prompt_tokens }}</span
+                    >
+                    <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning"
+                      >思考：{{ seg.tokenUsage.reasoning_tokens }}</span
+                    >
+                    <span class="token-item token-completion"
+                      >输出：{{
+                        Math.max(
+                          0,
+                          (seg.tokenUsage.completion_tokens || 0) -
+                            (seg.tokenUsage.reasoning_tokens || 0)
+                        )
+                      }}</span
+                    >
+                    <span class="token-item token-total"
+                      >总消耗：{{ seg.tokenUsage.total_tokens }}</span
+                    >
                   </template>
                   <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
-                  <NuistSvgIcon :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" :size="16" />
+                  <NuistSvgIcon
+                    :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                    :size="16"
+                  />
                 </div>
-                <ElScrollbar v-if="seg.showAgentDetail && seg.agentMessages?.length" class="agent-block-body" max-height="400px">
-                  <NuistAgentChain :messages="seg.agentMessages || []" :tool-calls-detail="seg.toolCallsDetail" />
+                <ElScrollbar
+                  v-if="seg.showAgentDetail && seg.agentMessages?.length"
+                  class="agent-block-body"
+                  max-height="400px"
+                >
+                  <NuistAgentChain
+                    :messages="seg.agentMessages || []"
+                    :tool-calls-detail="seg.toolCallsDetail"
+                  />
                 </ElScrollbar>
               </div>
               <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
@@ -255,7 +279,11 @@
                 </div>
               </template>
               <template v-else>
-                  <MarkdownRender :content="processCitations(msg.content || '', msg.citations)" :custom-id="customId" :custom-html-tags="['citation-ref']" />
+                <MarkdownRender
+                  :content="processCitations(msg.content || '', msg.citations)"
+                  :custom-id="customId"
+                  :custom-html-tags="['citation-ref']"
+                />
               </template>
             </div>
             <div v-else class="message-text">{{ msg.content }}</div>
@@ -295,11 +323,19 @@
               />
             </slot>
             <div v-if="msg.total_tokens || msg.duration_ms" class="message-footer">
-              <span v-if="msg.prompt_tokens !== undefined" class="token-item token-prompt">输入：{{ msg.prompt_tokens }}</span>
-              <span v-if="msg.reasoning_tokens" class="token-item token-reasoning">思考：{{ msg.reasoning_tokens }}</span>
-              <span v-if="msg.completion_tokens !== undefined" class="token-item token-completion">输出：{{ Math.max(0, msg.completion_tokens - (msg.reasoning_tokens || 0)) }}</span>
+              <span v-if="msg.prompt_tokens !== undefined" class="token-item token-prompt"
+                >输入：{{ msg.prompt_tokens }}</span
+              >
+              <span v-if="msg.reasoning_tokens" class="token-item token-reasoning"
+                >思考：{{ msg.reasoning_tokens }}</span
+              >
+              <span v-if="msg.completion_tokens !== undefined" class="token-item token-completion"
+                >输出：{{ Math.max(0, msg.completion_tokens - (msg.reasoning_tokens || 0)) }}</span
+              >
               <span class="token-item token-total">总消耗：{{ msg.total_tokens }}</span>
-              <span v-if="msg.duration_ms" class="token-item token-duration">耗时：{{ formatDuration(msg.duration_ms) }}</span>
+              <span v-if="msg.duration_ms" class="token-item token-duration"
+                >耗时：{{ formatDuration(msg.duration_ms) }}</span
+              >
             </div>
           </div>
         </div>
@@ -1071,9 +1107,13 @@ watch(
           border-bottom: 1px solid var(--el-border-color-lighter);
           user-select: none;
 
-          &:hover { background: var(--el-fill-color); }
+          &:hover {
+            background: var(--el-fill-color);
+          }
 
-          .agent-block-label { flex: 0 0 auto; }
+          .agent-block-label {
+            flex: 0 0 auto;
+          }
           .agent-block-stat {
             font-size: 11px;
             font-weight: 400;
@@ -1103,7 +1143,6 @@ watch(
             word-break: break-word;
           }
         }
-
       }
 
       .message-actions {
@@ -1123,11 +1162,22 @@ watch(
           font-size: 11px;
           white-space: nowrap;
         }
-        .token-prompt { color: var(--el-color-primary); }
-        .token-reasoning { color: #b37feb; }
-        .token-completion { color: var(--el-color-success); }
-        .token-total { color: var(--el-text-color-primary); font-weight: 500; }
-        .token-duration { color: var(--el-text-color-secondary); }
+        .token-prompt {
+          color: var(--el-color-primary);
+        }
+        .token-reasoning {
+          color: #b37feb;
+        }
+        .token-completion {
+          color: var(--el-color-success);
+        }
+        .token-total {
+          color: var(--el-text-color-primary);
+          font-weight: 500;
+        }
+        .token-duration {
+          color: var(--el-text-color-secondary);
+        }
       }
     }
   }

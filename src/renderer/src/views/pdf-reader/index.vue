@@ -38,8 +38,9 @@
         :show-toolbar="true"
         :show-sidebar="false"
         :paper-title="docTitle"
+        :paper-id="paperId || undefined"
         class="pdf-viewer-area"
-        :style="{ width: showAiPanel ? (100 - aiPanelWidth) + '%' : '100%' }"
+        :style="{ width: showAiPanel ? 100 - aiPanelWidth + '%' : '100%' }"
         @loaded="handleLoaded"
         @ready="handleReady"
         @error="handleError"
@@ -111,7 +112,7 @@ onMounted(() => {
   if (title) {
     docTitle.value = decodeURIComponent(title)
   }
-  
+
   const id = route.query.paperId as string
   if (id) {
     paperId.value = id
@@ -308,9 +309,13 @@ onUnmounted(() => {
   &:hover {
     background: var(--el-color-danger);
     color: #fff;
-    :deep(.nuist-svg-icon) { color: #fff; }
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
   }
 }
 
-.is-pinned { color: var(--el-color-primary) !important; }
+.is-pinned {
+  color: var(--el-color-primary) !important;
+}
 </style>

@@ -9,7 +9,9 @@
             @refresh="loadKnowledgeBases"
           >
             <template #left>
-              <ElButton v-ripple @click="showKbDialog('add')">{{ t('knowledge.createKb') }}</ElButton>
+              <ElButton v-ripple @click="showKbDialog('add')">{{
+                t('knowledge.createKb')
+              }}</ElButton>
             </template>
           </NuistTableHeader>
 
@@ -34,18 +36,15 @@
 
       <ElCol :span="16" class="h-full">
         <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
-          <NuistTableHeader
-            :loading="docLoading"
-            layout="refresh,size"
-            @refresh="loadDocuments"
-          >
+          <NuistTableHeader :loading="docLoading" layout="refresh,size" @refresh="loadDocuments">
             <template #left>
               <ElButton
                 type="primary"
                 :disabled="!currentKbId"
                 v-ripple
                 @click="showAddDocDialog"
-              >{{ t('knowledge.addDoc') }}</ElButton>
+                >{{ t('knowledge.addDoc') }}</ElButton
+              >
             </template>
           </NuistTableHeader>
 
@@ -100,7 +99,7 @@ import {
   fetchDeleteKnowledge,
   fetchDocumentList,
   fetchDeleteDocument,
-  fetchRebuildDocument,
+  fetchRebuildDocument
 } from '@/api/knowledge'
 import { fetchGetDictDataByType } from '@/api/system-manage'
 import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
@@ -131,7 +130,10 @@ const docPagination = reactive({ current: 1, size: 10, total: 0 })
 const loadKnowledgeBases = async () => {
   kbLoading.value = true
   try {
-    const res = await fetchKnowledgeList({ page: kbPagination.current, pageSize: kbPagination.size })
+    const res = await fetchKnowledgeList({
+      page: kbPagination.current,
+      pageSize: kbPagination.size
+    })
     kbList.value = res.records || []
     kbPagination.total = res.total || 0
   } catch (error) {
@@ -145,7 +147,10 @@ const loadDocuments = async () => {
   if (!currentKbId.value) return
   docLoading.value = true
   try {
-    const res = await fetchDocumentList(currentKbId.value, { page: docPagination.current, pageSize: docPagination.size })
+    const res = await fetchDocumentList(currentKbId.value, {
+      page: docPagination.current,
+      pageSize: docPagination.size
+    })
     docList.value = res.records || []
     docPagination.total = res.total || 0
   } catch (error) {
@@ -166,13 +171,13 @@ const getStatusMap = () => ({
   0: { label: t('knowledge.status.empty'), type: 'info' as const },
   1: { label: t('knowledge.status.building'), type: 'warning' as const },
   2: { label: t('knowledge.status.ready'), type: 'success' as const },
-  3: { label: t('knowledge.status.failed'), type: 'danger' as const },
+  3: { label: t('knowledge.status.failed'), type: 'danger' as const }
 })
 
 const getSourceTypeMap = () => ({
   paper: t('knowledge.source.paper'),
   note: t('knowledge.source.note'),
-  upload: t('knowledge.source.upload'),
+  upload: t('knowledge.source.upload')
 })
 
 const categoryMap = ref<Record<string, { label: string; value: string }>>({})
@@ -183,7 +188,7 @@ const loadCategoryDict = async () => {
     data.forEach((item) => {
       categoryMap.value[item.dictValue] = {
         label: item.dictLabel,
-        value: item.dictValue,
+        value: item.dictValue
       }
     })
   } catch (error) {
@@ -196,7 +201,7 @@ const { columns: kbColumns } = useTableColumns(() => [
     prop: 'name',
     label: t('knowledge.table.name'),
     minWidth: 120,
-    align: 'center',
+    align: 'center'
   },
   {
     prop: 'category',
@@ -210,7 +215,7 @@ const { columns: kbColumns } = useTableColumns(() => [
         return h(ElTag, { type: 'primary' }, () => cat.label)
       }
       return row.category
-    },
+    }
   },
   {
     prop: 'status',
@@ -221,13 +226,13 @@ const { columns: kbColumns } = useTableColumns(() => [
       const statusMap = getStatusMap()
       const s = statusMap[row.status] || statusMap[0]
       return h(ElTag, { type: s.type }, () => s.label)
-    },
+    }
   },
   {
     prop: 'chunkCount',
     label: t('knowledge.table.chunkCount'),
     width: 80,
-    align: 'center',
+    align: 'center'
   },
   {
     prop: 'operation',
@@ -239,11 +244,11 @@ const { columns: kbColumns } = useTableColumns(() => [
       return h('div', { class: 'flex justify-center gap-1' }, [
         h(NuistButtonTable, {
           type: 'delete',
-          onClick: () => handleDeleteKb(row),
-        }),
+          onClick: () => handleDeleteKb(row)
+        })
       ])
-    },
-  },
+    }
+  }
 ])
 
 const { columns: docColumns } = useTableColumns(() => [
@@ -251,7 +256,7 @@ const { columns: docColumns } = useTableColumns(() => [
     prop: 'title',
     label: t('knowledge.table.docName'),
     minWidth: 180,
-    align: 'center',
+    align: 'center'
   },
   {
     prop: 'sourceType',
@@ -261,13 +266,13 @@ const { columns: docColumns } = useTableColumns(() => [
     formatter: (row: DocumentItem) => {
       const sourceTypeMap = getSourceTypeMap()
       return sourceTypeMap[row.sourceType] || row.sourceType
-    },
+    }
   },
   {
     prop: 'chunkCount',
     label: t('knowledge.table.chunkCount'),
     width: 80,
-    align: 'center',
+    align: 'center'
   },
   {
     prop: 'status',
@@ -278,13 +283,13 @@ const { columns: docColumns } = useTableColumns(() => [
       const statusMap = getStatusMap()
       const s = statusMap[row.status] || statusMap[0]
       return h(ElTag, { type: s.type }, () => s.label)
-    },
+    }
   },
   {
     prop: 'createdAt',
     label: t('knowledge.table.createdAt'),
     minWidth: 150,
-    align: 'center',
+    align: 'center'
   },
   {
     prop: 'operation',
@@ -299,29 +304,43 @@ const { columns: docColumns } = useTableColumns(() => [
           h(NuistButtonTable, {
             icon: 'ri:refresh-line',
             iconClass: 'bg-warning/12 text-warning',
-            onClick: () => handleRebuildDoc(row),
+            onClick: () => handleRebuildDoc(row)
           })
         )
       }
       btns.push(
         h(NuistButtonTable, {
           type: 'delete',
-          onClick: () => handleDeleteDoc(row),
+          onClick: () => handleDeleteDoc(row)
         })
       )
       return h('div', { class: 'flex justify-center gap-1' }, btns)
-    },
-  },
+    }
+  }
 ])
 
 const kbDialogVisible = ref(false)
 const kbDialogType = ref<'add' | 'edit'>('add')
 const currentKbRow = ref<KnowledgeItem>()
 
-const handleKbSizeChange = (size: number) => { kbPagination.size = size; kbPagination.current = 1; loadKnowledgeBases() }
-const handleKbCurrentChange = (cur: number) => { kbPagination.current = cur; loadKnowledgeBases() }
-const handleDocSizeChange = (size: number) => { docPagination.size = size; docPagination.current = 1; loadDocuments() }
-const handleDocCurrentChange = (cur: number) => { docPagination.current = cur; loadDocuments() }
+const handleKbSizeChange = (size: number) => {
+  kbPagination.size = size
+  kbPagination.current = 1
+  loadKnowledgeBases()
+}
+const handleKbCurrentChange = (cur: number) => {
+  kbPagination.current = cur
+  loadKnowledgeBases()
+}
+const handleDocSizeChange = (size: number) => {
+  docPagination.size = size
+  docPagination.current = 1
+  loadDocuments()
+}
+const handleDocCurrentChange = (cur: number) => {
+  docPagination.current = cur
+  loadDocuments()
+}
 
 const showKbDialog = (type: 'add' | 'edit', row?: KnowledgeItem) => {
   kbDialogType.value = type
@@ -335,7 +354,11 @@ const handleKbSuccess = () => {
 
 const handleDeleteKb = async (row: KnowledgeItem) => {
   try {
-    await ElMessageBox.confirm(t('knowledge.confirm.deleteKb', { name: row.name }), t('common.tips'), { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('knowledge.confirm.deleteKb', { name: row.name }),
+      t('common.tips'),
+      { type: 'warning' }
+    )
     await fetchDeleteKnowledge(row.id)
     ElMessage.success(t('knowledge.message.deleteSuccess'))
     if (currentKbId.value === row.id) {
@@ -411,7 +434,11 @@ const handleAddDocSuccess = (payload?: { taskIds?: string[] }) => {
 
 const handleDeleteDoc = async (row: DocumentItem) => {
   try {
-    await ElMessageBox.confirm(t('knowledge.confirm.deleteDoc', { name: row.title }), t('common.tips'), { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('knowledge.confirm.deleteDoc', { name: row.title }),
+      t('common.tips'),
+      { type: 'warning' }
+    )
     await fetchDeleteDocument(currentKbId.value, row.id)
     ElMessage.success(t('knowledge.message.deleteSuccess'))
     loadDocuments()

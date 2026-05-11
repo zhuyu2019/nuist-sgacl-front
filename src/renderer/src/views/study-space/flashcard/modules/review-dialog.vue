@@ -9,12 +9,10 @@
   >
     <div class="review-container" v-loading="loading">
       <div class="review-progress" v-if="cards.length > 0 && mode !== 'direct'">
-        <ElProgress
-          :percentage="progressPercent"
-          :stroke-width="6"
-          :show-text="false"
-        />
-        <span class="progress-text">{{ Math.min(currentIndex + 1, cards.length) }} / {{ cards.length }}</span>
+        <ElProgress :percentage="progressPercent" :stroke-width="6" :show-text="false" />
+        <span class="progress-text"
+          >{{ Math.min(currentIndex + 1, cards.length) }} / {{ cards.length }}</span
+        >
       </div>
 
       <template v-if="cards.length > 0 && !isFinished">
@@ -38,29 +36,56 @@
         <div class="review-actions" v-if="isFlipped && mode !== 'direct'">
           <template v-if="mode === 'recite'">
             <div class="recite-nav">
-              <button class="inline-flex items-center justify-center min-w-20 h-10 px-3 rounded-md text-sm border-none cursor-pointer bg-blue-50 text-blue-600 hover:bg-blue-100 active:bg-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 disabled:opacity-40 disabled:cursor-not-allowed" @click="prevCard" :disabled="currentIndex <= 0" v-ripple>上一条</button>
+              <button
+                class="inline-flex items-center justify-center min-w-20 h-10 px-3 rounded-md text-sm border-none cursor-pointer bg-blue-50 text-blue-600 hover:bg-blue-100 active:bg-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                @click="prevCard"
+                :disabled="currentIndex <= 0"
+                v-ripple
+              >
+                上一条
+              </button>
               <button
                 class="inline-flex items-center justify-center gap-1 min-w-24 h-10 px-4 rounded-md text-sm border-none cursor-pointer select-none transition-all duration-150"
-                :class="currentCard.isFavorite ? 'bg-yellow-50 text-yellow-500 hover:bg-yellow-100 dark:bg-yellow-900/20' : 'bg-gray-200 text-gray-500 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600'"
+                :class="
+                  currentCard.isFavorite
+                    ? 'bg-yellow-50 text-yellow-500 hover:bg-yellow-100 dark:bg-yellow-900/20'
+                    : 'bg-gray-200 text-gray-500 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600'
+                "
                 :disabled="favLoading"
                 @click="handleToggleFavorite"
                 v-ripple
               >
                 {{ currentCard.isFavorite ? '\u2605' : '\u2606' }} 收藏
               </button>
-              <button class="inline-flex items-center justify-center min-w-20 h-10 px-3 rounded-md text-sm border-none cursor-pointer bg-teal-50 text-teal-600 hover:bg-teal-100 active:bg-teal-200 dark:bg-teal-900/20 dark:text-teal-400 dark:hover:bg-teal-900/30 disabled:opacity-40 disabled:cursor-not-allowed" @click="nextCard" :disabled="currentIndex >= cards.length - 1" v-ripple>下一条</button>
+              <button
+                class="inline-flex items-center justify-center min-w-20 h-10 px-3 rounded-md text-sm border-none cursor-pointer bg-teal-50 text-teal-600 hover:bg-teal-100 active:bg-teal-200 dark:bg-teal-900/20 dark:text-teal-400 dark:hover:bg-teal-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
+                @click="nextCard"
+                :disabled="currentIndex >= cards.length - 1"
+                v-ripple
+              >
+                下一条
+              </button>
             </div>
           </template>
           <template v-else>
             <div class="rating-buttons">
               <NuistRateButton color="danger" label="不认识" title="完全不记得" @click="rate(0)" />
-              <NuistRateButton color="warning" label="困难" title="有点困难但想起来了" @click="rate(2)" />
+              <NuistRateButton
+                color="warning"
+                label="困难"
+                title="有点困难但想起来了"
+                @click="rate(2)"
+              />
               <NuistRateButton color="primary" label="普通" title="正常回忆" @click="rate(3)" />
               <NuistRateButton color="success" label="简单" title="非常轻松" @click="rate(5)" />
             </div>
             <button
               class="favorite-btn inline-flex items-center justify-center gap-1 min-w-24 h-10 px-4 rounded-md text-sm border-none cursor-pointer select-none transition-all duration-150"
-              :class="currentCard.isFavorite ? 'bg-yellow-50 text-yellow-500 hover:bg-yellow-100 dark:bg-yellow-900/20' : 'bg-gray-200 text-gray-500 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600'"
+              :class="
+                currentCard.isFavorite
+                  ? 'bg-yellow-50 text-yellow-500 hover:bg-yellow-100 dark:bg-yellow-900/20'
+                  : 'bg-gray-200 text-gray-500 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-400 dark:hover:bg-gray-600'
+              "
               :disabled="favLoading"
               @click="handleToggleFavorite"
               v-ripple
@@ -93,7 +118,11 @@
           </template>
         </ElResult>
         <div class="result-actions">
-          <ElButton v-if="mode !== 'full' && mode !== 'favorites' && mode !== 'recite'" @click="restart">重置复习时间再来一轮</ElButton>
+          <ElButton
+            v-if="mode !== 'full' && mode !== 'favorites' && mode !== 'recite'"
+            @click="restart"
+            >重置复习时间再来一轮</ElButton
+          >
           <ElButton type="primary" @click="dialogVisible = false">完成</ElButton>
         </div>
       </div>
@@ -102,7 +131,14 @@
 </template>
 
 <script setup lang="ts">
-import { fetchSubmitReview, fetchResetReview, fetchReviewBatch, fetchFullReview, fetchFavoriteCards, fetchToggleFavorite } from '@/api/flashcard'
+import {
+  fetchSubmitReview,
+  fetchResetReview,
+  fetchReviewBatch,
+  fetchFullReview,
+  fetchFavoriteCards,
+  fetchToggleFavorite
+} from '@/api/flashcard'
 import { ElMessage } from 'element-plus'
 import MarkdownRender from 'markstream-vue'
 import 'markstream-vue/index.css'
@@ -145,7 +181,9 @@ const goodCount = ref(0)
 const reviewing = ref(false)
 const favLoading = ref(false)
 
-const currentCard = computed(() => cards.value[currentIndex.value] || {} as Api.Flashcard.CardItem)
+const currentCard = computed(
+  () => cards.value[currentIndex.value] || ({} as Api.Flashcard.CardItem)
+)
 const progressPercent = computed(() => {
   const total = cards.value.length
   if (total === 0) return 0

@@ -353,9 +353,7 @@ declare namespace Api {
     }
 
     /** 笔记搜索参数 */
-    type NoteSearchParams = Partial<
-      Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams
-    >
+    type NoteSearchParams = Partial<Pick<NoteListItem, 'title'> & Api.Common.CommonSearchParams>
 
     /** 笔记库搜索参数 */
     type NotebookSearchParams = Partial<

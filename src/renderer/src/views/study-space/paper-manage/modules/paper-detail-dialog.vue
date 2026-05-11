@@ -1,5 +1,12 @@
 <template>
-  <ElDialog v-model="dialogVisible" title="论文详情" width="75%" top="5vh" append-to-body destroy-on-close>
+  <ElDialog
+    v-model="dialogVisible"
+    title="论文详情"
+    width="75%"
+    top="5vh"
+    append-to-body
+    destroy-on-close
+  >
     <div v-loading="loading" class="detail-layout">
       <div v-if="paper?.pdfUrl" class="detail-left">
         <SimplePdfViewer :src="paper.pdfUrl" />
@@ -13,18 +20,29 @@
             <ElDescriptionsItem label="作者">{{ paper?.authors || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="期刊">{{ paper?.journal || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="DOI">{{ paper?.doi || '-' }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="发表年份">{{ paper?.publishYear || '-' }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="发表年份">{{
+              paper?.publishYear || '-'
+            }}</ElDescriptionsItem>
             <ElDescriptionsItem label="卷号">{{ paper?.volume || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="期号">{{ paper?.issue || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="页码">{{ paper?.pages || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="出版社">{{ paper?.publisher || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="原文链接">
-              <ElLink v-if="paper?.url" :href="paper.url" target="_blank" type="primary">{{ paper.url }}</ElLink>
+              <ElLink v-if="paper?.url" :href="paper.url" target="_blank" type="primary">{{
+                paper.url
+              }}</ElLink>
               <span v-else>-</span>
             </ElDescriptionsItem>
             <ElDescriptionsItem label="关键词">{{ paper?.keywords || '-' }}</ElDescriptionsItem>
             <ElDescriptionsItem label="标签">
-              <ElTag v-for="(t, idx) in (paper?.tags || [])" :key="t.name" size="small" :type="tagTypes[idx % tagTypes.length]" style="margin-right:4px">{{ t.name }}</ElTag>
+              <ElTag
+                v-for="(t, idx) in paper?.tags || []"
+                :key="t.name"
+                size="small"
+                :type="tagTypes[idx % tagTypes.length]"
+                style="margin-right: 4px"
+                >{{ t.name }}</ElTag
+              >
               <span v-if="!paper?.tags?.length">-</span>
             </ElDescriptionsItem>
             <ElDescriptionsItem label="摘要">
@@ -35,16 +53,16 @@
           <ElDivider />
 
           <div class="citation-section">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-              <span style="font-weight:600;white-space:nowrap">引用格式：</span>
-              <ElSelect v-model="citationFormat" size="small" style="width:120px">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px">
+              <span style="font-weight: 600; white-space: nowrap">引用格式：</span>
+              <ElSelect v-model="citationFormat" size="small" style="width: 120px">
                 <ElOption value="gb7714" label="GB/T 7714" />
                 <ElOption value="apa" label="APA 7th" />
                 <ElOption value="mla" label="MLA 9th" />
                 <ElOption value="chicago" label="Chicago 17th" />
                 <ElOption value="bibtex" label="BibTeX" />
               </ElSelect>
-              <div style="flex:1" />
+              <div style="flex: 1" />
               <ElButton size="small" @click="copyCitation">复制</ElButton>
               <ElButton size="small" type="primary" @click="downloadBib">下载 .bib</ElButton>
             </div>
@@ -53,7 +71,7 @@
               type="textarea"
               :rows="6"
               readonly
-              style="font-family:var(--el-font-family-mono, monospace);font-size:13px"
+              style="font-family: var(--el-font-family-mono, monospace); font-size: 13px"
             />
           </div>
         </ElScrollbar>

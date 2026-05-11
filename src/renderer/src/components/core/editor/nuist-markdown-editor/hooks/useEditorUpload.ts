@@ -3,9 +3,9 @@ import { ref } from 'vue'
 import { uploadImage } from '@/api/upload'
 import { ElMessage } from 'element-plus'
 
-export function useEditorUpload(
-  editorInstance: { value: monaco.editor.IStandaloneCodeEditor | null }
-) {
+export function useEditorUpload(editorInstance: {
+  value: monaco.editor.IStandaloneCodeEditor | null
+}) {
   const isDragOver = ref(false)
   const isUploading = ref(false)
 

@@ -1,5 +1,8 @@
 ﻿<template>
-  <div class="note-sidebar" :class="{ collapsed: isCollapsed, 'collapse-btn-always-visible': collapseAlwaysVisible }">
+  <div
+    class="note-sidebar"
+    :class="{ collapsed: isCollapsed, 'collapse-btn-always-visible': collapseAlwaysVisible }"
+  >
     <div v-show="!isCollapsed" class="sidebar-content-wrapper">
       <ElScrollbar class="sidebar-scroll">
         <div v-if="loading" class="loading-state">
@@ -118,7 +121,7 @@ const loadNoteList = async () => {
     noteList.value = res.records || []
 
     if (!props.currentNoteId) {
-      if (props.initialNoteId && noteList.value.some(n => n.id === props.initialNoteId)) {
+      if (props.initialNoteId && noteList.value.some((n) => n.id === props.initialNoteId)) {
         nextTick(() => emit('select', props.initialNoteId as string))
       } else if (noteList.value.length > 0) {
         const sorted = [...noteList.value].sort((a, b) => {

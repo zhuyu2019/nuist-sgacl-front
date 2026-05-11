@@ -1,8 +1,8 @@
 import * as monaco from 'monaco-editor'
 
-export function useEditorOperations(
-  editorInstance: { value: monaco.editor.IStandaloneCodeEditor | null }
-) {
+export function useEditorOperations(editorInstance: {
+  value: monaco.editor.IStandaloneCodeEditor | null
+}) {
   const insertText = (text: string) => {
     if (!editorInstance.value) return
 
@@ -42,7 +42,9 @@ export function useEditorOperations(
           text: before + after
         }
       ])
-      editorInstance.value.setPosition(new monaco.Position(pos.lineNumber, pos.column + before.length))
+      editorInstance.value.setPosition(
+        new monaco.Position(pos.lineNumber, pos.column + before.length)
+      )
     } else {
       const selectedText = model.getValueInRange(selection)
       editorInstance.value.executeEdits('wrap-text', [

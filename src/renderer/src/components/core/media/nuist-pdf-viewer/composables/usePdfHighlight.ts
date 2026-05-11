@@ -1,11 +1,12 @@
 import { ref, watch } from 'vue'
 import { usePdfViewer } from './usePdfViewer'
 import { getSavedSelectionRects } from './useTextSelection'
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+import type { AnnotationType } from '../types'
 
 export interface Highlight {
   id: string
   pageNumber: number
+  type: AnnotationType
   text: string
   color: string
   rects: Array<{ x: number; y: number; width: number; height: number }>
@@ -64,7 +65,7 @@ export function usePdfHighlight() {
     }
   }
 
-  const addHighlight = (pageNumber: number, color?: string) => {
+  const addHighlight = (pageNumber: number, color?: string, type: AnnotationType = 'highlight') => {
     let selectionData = getSelectionRects(pageNumber)
 
     if (!selectionData) {
@@ -97,6 +98,7 @@ export function usePdfHighlight() {
     const highlight: Highlight = {
       id: generateHighlightId(),
       pageNumber,
+      type,
       text: selectionData.text,
       color: color || currentHighlightColor.value,
       rects: selectionData.rects,
@@ -145,12 +147,27 @@ export function usePdfHighlight() {
       rectEl.style.top = `${rect.y}px`
       rectEl.style.width = `${rect.width}px`
       rectEl.style.height = `${rect.height}px`
-      rectEl.style.backgroundColor = highlight.color
-      rectEl.style.opacity = '0.4'
       rectEl.style.pointerEvents = 'auto'
       rectEl.style.cursor = 'pointer'
-      rectEl.className = 'pdf-highlight-rect'
+      rectEl.className = `pdf-highlight-rect pdf-annotation-${highlight.type}`
       rectEl.dataset.highlightId = highlight.id
+
+      switch (highlight.type) {
+        case 'highlight':
+          rectEl.style.backgroundColor = highlight.color
+          rectEl.style.opacity = '0.4'
+          break
+        case 'underline':
+          rectEl.style.borderBottom = `2px solid ${highlight.color}`
+          rectEl.style.boxSizing = 'border-box'
+          break
+        case 'squiggly':
+          rectEl.style.background = `linear-gradient(45deg, transparent 40%, ${highlight.color} 40%, ${highlight.color} 60%, transparent 60%)`
+          rectEl.style.backgroundSize = '4px 2px'
+          rectEl.style.backgroundPosition = '0 100%'
+          rectEl.style.backgroundRepeat = 'repeat-x'
+          break
+      }
 
       rectEl.addEventListener('click', (e) => {
         e.stopPropagation()

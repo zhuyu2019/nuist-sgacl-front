@@ -4,11 +4,7 @@
       <!-- 左侧：牌组列表 -->
       <ElCol :span="7" class="h-full">
         <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
-          <NuistTableHeader
-            :loading="deckLoading"
-            layout="refresh,size"
-            @refresh="loadDecks"
-          >
+          <NuistTableHeader :loading="deckLoading" layout="refresh,size" @refresh="loadDecks">
             <template #left>
               <ElButton v-ripple @click="showDeckDialog('add')">新增牌组</ElButton>
             </template>
@@ -46,32 +42,26 @@
                   :disabled="!currentDeckId"
                   v-ripple
                   @click="showCardDialog('add')"
-                >新增卡片</ElButton>
+                  >新增卡片</ElButton
+                >
                 <ElButton
                   :disabled="!currentDeckId || deckDueCount === 0"
                   v-ripple
                   @click="startReview"
-                >开始复习</ElButton>
-                <ElButton
-                  :disabled="!currentDeckId"
-                  v-ripple
-                  @click="startFullReview"
-                >全量复习</ElButton>
-                <ElButton
-                  :disabled="!currentDeckId"
-                  v-ripple
-                  @click="startRecite"
-                >背诵模式</ElButton>
-                <ElButton
-                  :disabled="!currentDeckId"
-                  v-ripple
-                  @click="startFavoriteReview"
-                >收藏复习</ElButton>
-                <ElButton
-                  :disabled="!currentDeckId"
-                  v-ripple
-                  @click="handleDeckAction('reset')"
-                >重置进度</ElButton>
+                  >开始复习</ElButton
+                >
+                <ElButton :disabled="!currentDeckId" v-ripple @click="startFullReview"
+                  >全量复习</ElButton
+                >
+                <ElButton :disabled="!currentDeckId" v-ripple @click="startRecite"
+                  >背诵模式</ElButton
+                >
+                <ElButton :disabled="!currentDeckId" v-ripple @click="startFavoriteReview"
+                  >收藏复习</ElButton
+                >
+                <ElButton :disabled="!currentDeckId" v-ripple @click="handleDeckAction('reset')"
+                  >重置进度</ElButton
+                >
               </ElSpace>
               <span v-if="currentDeckName" class="deck-title">
                 {{ currentDeckName }}
@@ -268,7 +258,10 @@ const { columns: cardColumns, columnChecks: cardColumnChecks } = useTableColumns
     align: 'center',
     formatter: (row: CardItem) => {
       if (row.totalReviews === 0) return '-'
-      const rate = row.correctCount && row.totalReviews ? Math.round(row.correctCount / row.totalReviews * 100) : 0
+      const rate =
+        row.correctCount && row.totalReviews
+          ? Math.round((row.correctCount / row.totalReviews) * 100)
+          : 0
       return h('span', {}, `${row.totalReviews}次 ${rate}%`)
     }
   },
@@ -354,7 +347,9 @@ const handleDeckSuccess = () => {
 
 const handleDeleteDeck = async (row: DeckItem) => {
   try {
-    await ElMessageBox.confirm(`确定删除牌组 "${row.name}" 吗？牌组内的卡片也会被删除。`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(`确定删除牌组 "${row.name}" 吗？牌组内的卡片也会被删除。`, '提示', {
+      type: 'warning'
+    })
     await fetchDeleteDeck(row.id)
     ElMessage.success('删除成功')
     if (currentDeckId.value === row.id) {
@@ -398,7 +393,11 @@ const handleDeleteCard = async (row: CardItem) => {
 
 const handleResetCard = async (row: CardItem) => {
   try {
-    await ElMessageBox.confirm(`确定重置卡片 "${row.front}" 的复习时间吗？重置后立即进入待复习队列。`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm(
+      `确定重置卡片 "${row.front}" 的复习时间吗？重置后立即进入待复习队列。`,
+      '提示',
+      { type: 'warning' }
+    )
     await fetchResetReview({ cardId: row.id })
     ElMessage.success('学习进度已重置')
     loadCards()
@@ -448,12 +447,16 @@ const handleReviewSuccess = () => {
 const handleDeckAction = async (command: string) => {
   if (command === 'reset') {
     try {
-      await ElMessageBox.confirm('确定重置整个牌组所有卡片的复习时间吗？重置后卡片会立即进入待复习队列。', '提示', { type: 'warning' })
+      await ElMessageBox.confirm(
+        '确定重置整个牌组所有卡片的复习时间吗？重置后卡片会立即进入待复习队列。',
+        '提示',
+        { type: 'warning' }
+      )
       await fetchResetReview({ deckId: currentDeckId.value })
       ElMessage.success('牌组学习进度已重置')
       await loadDecks()
       await loadCards()
-      const found = deckList.value.find(d => d.id === currentDeckId.value)
+      const found = deckList.value.find((d) => d.id === currentDeckId.value)
       if (found) deckDueCount.value = found.dueCount
     } catch (error: any) {
       if (error !== 'cancel') console.error('重置失败:', error)
@@ -485,9 +488,12 @@ onActivated(() => {
   checkFlashcardPreview()
 })
 
-watch(() => route.query.t, () => {
-  checkFlashcardPreview()
-})
+watch(
+  () => route.query.t,
+  () => {
+    checkFlashcardPreview()
+  }
+)
 </script>
 
 <style scoped lang="scss">

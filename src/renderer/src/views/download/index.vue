@@ -41,49 +41,49 @@
             <ElEmpty description="暂无下载记录" />
           </div>
           <div v-else class="record-list">
-          <div v-for="item in records" :key="item.id" class="record-item">
-          <div class="record-left">
-            <NuistSvgIcon
-              :icon="getFileIcon(item.ext).icon"
-              :class="['text-xl shrink-0', getFileIcon(item.ext).color]"
-            />
-            <div class="record-text">
-              <span class="record-name truncate">{{ item.name }}</span>
-              <span class="record-time">{{ formatTime(item.timestamp) }}</span>
+            <div v-for="item in records" :key="item.id" class="record-item">
+              <div class="record-left">
+                <NuistSvgIcon
+                  :icon="getFileIcon(item.ext).icon"
+                  :class="['text-xl shrink-0', getFileIcon(item.ext).color]"
+                />
+                <div class="record-text">
+                  <span class="record-name truncate">{{ item.name }}</span>
+                  <span class="record-time">{{ formatTime(item.timestamp) }}</span>
+                </div>
+              </div>
+              <div class="record-right">
+                <div v-if="item.status === 'downloading'" class="download-progress">
+                  <ElProgress :percentage="item.progress" :stroke-width="4" :show-text="false" />
+                  <span class="progress-text">{{ item.progress }}%</span>
+                </div>
+                <div v-else class="record-actions">
+                  <span v-if="item.status === 'completed'" class="status-badge status-done"
+                    >已完成</span
+                  >
+                  <span v-else class="status-badge status-fail">失败</span>
+                  <ElButton
+                    v-if="item.filePath"
+                    size="small"
+                    text
+                    class="action-btn"
+                    @click="openFolder(item.filePath)"
+                  >
+                    <NuistSvgIcon icon="ri:folder-open-line" class="mr-1" />目录
+                  </ElButton>
+                  <ElButton
+                    v-if="item.status === 'completed' && item.filePath"
+                    size="small"
+                    text
+                    class="action-btn delete-btn"
+                    @click="deleteFile(item)"
+                  >
+                    <NuistSvgIcon icon="ri:delete-bin-line" class="mr-1" />删除
+                  </ElButton>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="record-right">
-            <div v-if="item.status === 'downloading'" class="download-progress">
-              <ElProgress :percentage="item.progress" :stroke-width="4" :show-text="false" />
-              <span class="progress-text">{{ item.progress }}%</span>
-            </div>
-            <div v-else class="record-actions">
-              <span v-if="item.status === 'completed'" class="status-badge status-done"
-                >已完成</span
-              >
-              <span v-else class="status-badge status-fail">失败</span>
-              <ElButton
-                v-if="item.filePath"
-                size="small"
-                text
-                class="action-btn"
-                @click="openFolder(item.filePath)"
-              >
-                <NuistSvgIcon icon="ri:folder-open-line" class="mr-1" />目录
-              </ElButton>
-              <ElButton
-                v-if="item.status === 'completed' && item.filePath"
-                size="small"
-                text
-                class="action-btn delete-btn"
-                @click="deleteFile(item)"
-              >
-                <NuistSvgIcon icon="ri:delete-bin-line" class="mr-1" />删除
-              </ElButton>
-            </div>
-          </div>
-        </div>
-        </div>
         </div>
       </ElScrollbar>
     </div>
@@ -115,32 +115,32 @@ import { useDownloadRecordsStore } from '@/store/modules/downloadRecords'
 import type { DownloadRecord } from '@/store/modules/downloadRecords'
 
 const FILE_ICONS: Record<string, { icon: string; color: string }> = {
-  pdf:  { icon: 'ri:file-pdf-2-line', color: 'text-red-400' },
-  zip:  { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
-  rar:  { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
-  '7z': { icon: 'ri:file-zip-line',   color: 'text-yellow-500' },
-  md:   { icon: 'ri:file-text-line',  color: 'text-blue-400' },
-  txt:  { icon: 'ri:file-text-line',  color: 'text-gray-400' },
-  json: { icon: 'ri:file-json-line',  color: 'text-yellow-400' },
-  jpg:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  pdf: { icon: 'ri:file-pdf-2-line', color: 'text-red-400' },
+  zip: { icon: 'ri:file-zip-line', color: 'text-yellow-500' },
+  rar: { icon: 'ri:file-zip-line', color: 'text-yellow-500' },
+  '7z': { icon: 'ri:file-zip-line', color: 'text-yellow-500' },
+  md: { icon: 'ri:file-text-line', color: 'text-blue-400' },
+  txt: { icon: 'ri:file-text-line', color: 'text-gray-400' },
+  json: { icon: 'ri:file-json-line', color: 'text-yellow-400' },
+  jpg: { icon: 'ri:file-image-line', color: 'text-green-400' },
   jpeg: { icon: 'ri:file-image-line', color: 'text-green-400' },
-  png:  { icon: 'ri:file-image-line', color: 'text-green-400' },
-  gif:  { icon: 'ri:file-image-line', color: 'text-green-400' },
+  png: { icon: 'ri:file-image-line', color: 'text-green-400' },
+  gif: { icon: 'ri:file-image-line', color: 'text-green-400' },
   webp: { icon: 'ri:file-image-line', color: 'text-green-400' },
-  svg:  { icon: 'ri:file-image-line', color: 'text-green-400' },
-  mp4:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
-  avi:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
-  mov:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
-  mkv:  { icon: 'ri:file-video-line', color: 'text-purple-400' },
-  mp3:  { icon: 'ri:file-music-line', color: 'text-pink-400' },
-  wav:  { icon: 'ri:file-music-line', color: 'text-pink-400' },
+  svg: { icon: 'ri:file-image-line', color: 'text-green-400' },
+  mp4: { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  avi: { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mov: { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mkv: { icon: 'ri:file-video-line', color: 'text-purple-400' },
+  mp3: { icon: 'ri:file-music-line', color: 'text-pink-400' },
+  wav: { icon: 'ri:file-music-line', color: 'text-pink-400' },
   flac: { icon: 'ri:file-music-line', color: 'text-pink-400' },
-  doc:  { icon: 'ri:file-word-line',  color: 'text-blue-600' },
-  docx: { icon: 'ri:file-word-line',  color: 'text-blue-600' },
-  xls:  { icon: 'ri:file-excel-line', color: 'text-green-600' },
+  doc: { icon: 'ri:file-word-line', color: 'text-blue-600' },
+  docx: { icon: 'ri:file-word-line', color: 'text-blue-600' },
+  xls: { icon: 'ri:file-excel-line', color: 'text-green-600' },
   xlsx: { icon: 'ri:file-excel-line', color: 'text-green-600' },
-  ppt:  { icon: 'ri:file-ppt-line',   color: 'text-orange-500' },
-  pptx: { icon: 'ri:file-ppt-line',   color: 'text-orange-500' },
+  ppt: { icon: 'ri:file-ppt-line', color: 'text-orange-500' },
+  pptx: { icon: 'ri:file-ppt-line', color: 'text-orange-500' }
 }
 
 const DEFAULT_ICON = { icon: 'ri:file-line', color: 'text-gray-400' }
@@ -478,11 +478,15 @@ onUnmounted(() => {
   &:hover {
     background: var(--el-color-danger);
     color: #fff;
-    :deep(.nuist-svg-icon) { color: #fff; }
+    :deep(.nuist-svg-icon) {
+      color: #fff;
+    }
   }
 }
 
-.is-pinned { color: var(--el-color-primary) !important; }
+.is-pinned {
+  color: var(--el-color-primary) !important;
+}
 
 .settings-form {
   display: flex;

@@ -9,7 +9,9 @@
         <span class="text-lg cursor-pointer text-g-500 hover:text-theme" @click="prevMonth">
           <NuistSvgIcon icon="ri:arrow-left-s-line" />
         </span>
-        <span class="text-sm font-medium text-g-700 min-w-16 text-center">{{ currentYear }}年{{ currentMonth }}月</span>
+        <span class="text-sm font-medium text-g-700 min-w-16 text-center"
+          >{{ currentYear }}年{{ currentMonth }}月</span
+        >
         <span class="text-lg cursor-pointer text-g-500 hover:text-theme" @click="nextMonth">
           <NuistSvgIcon icon="ri:arrow-right-s-line" />
         </span>
@@ -34,7 +36,9 @@
     </div>
 
     <ElDialog v-model="dialogVisible" :title="dialogTitle" width="400px">
-      <div v-if="dialogTodos.length === 0" class="py-4 text-center text-g-400 text-sm">暂无待办</div>
+      <div v-if="dialogTodos.length === 0" class="py-4 text-center text-g-400 text-sm">
+        暂无待办
+      </div>
       <div v-else class="space-y-2">
         <div
           v-for="item in dialogTodos"
@@ -117,7 +121,11 @@ const toggleDialogTodo = async (item: Api.TodoManage.TodoItem) => {
   }
 }
 
-const buildCalendar = (year: number, month: number, todoMap: Map<string, { count: number; completed: number }>) => {
+const buildCalendar = (
+  year: number,
+  month: number,
+  todoMap: Map<string, { count: number; completed: number }>
+) => {
   const firstDay = new Date(year, month - 1, 1)
   const lastDay = new Date(year, month, 0)
   const totalDays = lastDay.getDate()
@@ -157,7 +165,8 @@ const buildCalendar = (year: number, month: number, todoMap: Map<string, { count
     days.push({ label: String(d), color, tooltip, dateStr, hasTodo })
   }
 
-  completionRate.value = totalCount > 0 ? `${Math.round((completedCount / totalCount) * 100)}%` : '0%'
+  completionRate.value =
+    totalCount > 0 ? `${Math.round((completedCount / totalCount) * 100)}%` : '0%'
   calendarDays.value = days
 }
 

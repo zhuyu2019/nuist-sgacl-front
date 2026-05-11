@@ -93,8 +93,9 @@ export interface GlobalComponentConfig {
  */
 export const getEnabledGlobalComponents = () => {
   const result = globalComponentsConfig.filter((config) => config.enabled !== false)
-  const searchCount = result.filter(c => c.key === 'global-search').length
-  if (searchCount > 1) console.warn('[GS] getEnabledGlobalComponents has', searchCount, 'global-search entries!')
+  const searchCount = result.filter((c) => c.key === 'global-search').length
+  if (searchCount > 1)
+    console.warn('[GS] getEnabledGlobalComponents has', searchCount, 'global-search entries!')
   return result
 }
 

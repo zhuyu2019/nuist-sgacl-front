@@ -104,7 +104,17 @@ export function useStreamResponse() {
     },
     callbacks: StreamCallbacks
   ) => {
-    const { onChunk, onDone, onError, onThinking, onToolCalls, onToolResult, onUsage, onAgentChunk, onCitations } = callbacks
+    const {
+      onChunk,
+      onDone,
+      onError,
+      onThinking,
+      onToolCalls,
+      onToolResult,
+      onUsage,
+      onAgentChunk,
+      onCitations
+    } = callbacks
     isGenerating.value = true
 
     try {

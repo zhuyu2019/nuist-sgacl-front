@@ -3,7 +3,9 @@
     <div class="nuist-card-header">
       <div class="title">
         <h4>学习时长趋势</h4>
-        <p>平均每日学习 <span class="text-theme font-medium">{{ avgDailyDuration }}</span></p>
+        <p>
+          平均每日学习 <span class="text-theme font-medium">{{ avgDailyDuration }}</span>
+        </p>
       </div>
       <ElRadioGroup v-model="chartRange">
         <ElRadioButton value="7" label="近7天"></ElRadioButton>

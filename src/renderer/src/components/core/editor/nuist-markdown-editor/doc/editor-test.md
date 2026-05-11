@@ -7,27 +7,32 @@
 ## 一、标题等级
 
 # H1 一级标题
+
 ## H2 二级标题
+
 ### H3 三级标题
+
 #### H4 四级标题
+
 ##### H5 五级标题
+
 ###### H6 六级标题
 
 ---
 
 ## 二、文本格式
 
-**加粗文字** 和 *斜体文字* 以及 ~~删除线文字~~。
+**加粗文字** 和 _斜体文字_ 以及 ~~删除线文字~~。
 
-**加粗中包含 *斜体* 的混合格式**。
+**加粗中包含 _斜体_ 的混合格式**。
 
-~~删除线中也有 **加粗** 和 *斜体*。~~
+~~删除线中也有 **加粗** 和 _斜体_。~~
 
 普通文字 `内联代码` 混合在段落中。
 
 这是一个[超链接](https://github.com)，可以在预览中点击。
 
-这是一个 [带标题的链接](https://example.com "示例站点")。
+这是一个 [带标题的链接](https://example.com '示例站点')。
 
 ---
 
@@ -42,6 +47,7 @@
 > 引用结束
 
 > 引用中包含 **加粗** 和 `内联代码` 以及列表：
+>
 > - 引用内无序列表
 > - 第二项
 >
@@ -65,7 +71,7 @@ const result = Array.from({ length: 10 }, (_, i) => fibonacci(i))
 console.log('Fibonacci:', result)
 
 // 箭头函数 + 数组方法
-const doubled = result.map(x => x * 2)
+const doubled = result.map((x) => x * 2)
 console.log('Doubled:', doubled)
 ```
 
@@ -102,16 +108,16 @@ from typing import List, Optional
 
 class DataProcessor:
     """数据处理基类"""
-    
+
     def __init__(self, name: str):
         self.name = name
         self.data: List[dict] = []
-    
+
     async def load_data(self, source: str) -> None:
         print(f"Loading data from {source}...")
         await asyncio.sleep(0.5)
         self.data = [{"id": 1, "value": "test"}]
-    
+
     def transform(self) -> Optional[dict]:
         if not self.data:
             return None
@@ -135,16 +141,16 @@ import java.util.stream.*;
 public class StreamExample {
     public static void main(String[] args) {
         List<String> items = Arrays.asList("apple", "banana", "cherry", "date");
-        
+
         // Stream API 示例
         List<String> filtered = items.stream()
             .filter(s -> s.startsWith("a") || s.startsWith("b"))
             .map(String::toUpperCase)
             .sorted()
             .collect(Collectors.toList());
-        
+
         System.out.println("Filtered: " + filtered);
-        
+
         // 并行流
         int sum = IntStream.rangeClosed(1, 100)
             .parallel()
@@ -159,31 +165,31 @@ public class StreamExample {
 ```html
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>示例页面</title>
-  <style>
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-    .card {
-      border-radius: 8px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      padding: 16px;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="card">
-      <h1>Hello World</h1>
-      <p>这是一个示例页面</p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>示例页面</title>
+    <style>
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .card {
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        padding: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1>Hello World</h1>
+        <p>这是一个示例页面</p>
+      </div>
     </div>
-  </div>
-</body>
+  </body>
 </html>
 ```
 
@@ -266,7 +272,7 @@ check_port 3000
 
 ```sql
 -- 用户表查询
-SELECT 
+SELECT
   u.id,
   u.username,
   u.email,
@@ -283,7 +289,7 @@ LIMIT 10;
 
 -- 插入数据
 INSERT INTO products (name, price, category, stock)
-VALUES 
+VALUES
   ('无线鼠标', 89.00, '外设', 100),
   ('机械键盘', 299.00, '外设', 50),
   ('显示器', 1299.00, '显示', 30);
@@ -328,7 +334,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      - '3000:3000'
     environment:
       - NODE_ENV=production
       - API_URL=http://backend:8080
@@ -340,7 +346,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - '8080:8080'
     environment:
       - DATABASE_URL=mysql://user:pass@db:3306/sgacl
     depends_on:
@@ -483,16 +489,16 @@ class TreeNode {
 public:
     T value;
     std::vector<std::unique_ptr<TreeNode<T>>> children;
-    
+
     explicit TreeNode(T val) : value(std::move(val)) {}
-    
+
     TreeNode* add_child(T val) {
         auto child = std::make_unique<TreeNode<T>>(std::move(val));
         auto* ptr = child.get();
         children.push_back(std::move(child));
         return ptr;
     }
-    
+
     void print(int depth = 0) const {
         for (int i = 0; i < depth; ++i) std::cout << "  ";
         std::cout << value << std::endl;
@@ -572,28 +578,28 @@ auto main() -> int {
 
 ### 基本表格
 
-| 姓名 | 年龄 | 职位 | 部门 |
-|------|------|------|------|
-| 张三 | 28 | 前端工程师 | 技术部 |
-| 李四 | 32 | 后端工程师 | 技术部 |
-| 王五 | 35 | 产品经理 | 产品部 |
+| 姓名 | 年龄 | 职位       | 部门   |
+| ---- | ---- | ---------- | ------ |
+| 张三 | 28   | 前端工程师 | 技术部 |
+| 李四 | 32   | 后端工程师 | 技术部 |
+| 王五 | 35   | 产品经理   | 产品部 |
 
 ### 对齐表格
 
-| 左对齐 | 居中对齐 | 右对齐 |
-|:-------|:--------:|-------:|
-| 文本 | 文本 | 文本 |
+| 左对齐     |  居中对齐  |     右对齐 |
+| :--------- | :--------: | ---------: |
+| 文本       |    文本    |       文本 |
 | 长文本内容 | 长文本内容 | 长文本内容 |
-| 123 | 456 | 789 |
+| 123        |    456     |        789 |
 
 ### 复杂表格
 
-| 项目 | 描述 | 状态 | 优先级 | 截止日期 |
-|:-----|:-----|:----:|:------:|:--------:|
-| 用户登录 | 实现 JWT 认证流程 | ✅ 完成 | P0 | 2024-01-15 |
-| 笔记编辑器 | 集成 Monaco Editor | 🔄 开发中 | P1 | 2024-02-01 |
-| 文件上传 | 支持拖拽上传 | ⏳ 待开始 | P2 | 2024-02-15 |
-| 性能优化 | 虚拟列表与懒加载 | 📋 规划中 | P3 | 2024-03-01 |
+| 项目       | 描述               |   状态    | 优先级 |  截止日期  |
+| :--------- | :----------------- | :-------: | :----: | :--------: |
+| 用户登录   | 实现 JWT 认证流程  |  ✅ 完成  |   P0   | 2024-01-15 |
+| 笔记编辑器 | 集成 Monaco Editor | 🔄 开发中 |   P1   | 2024-02-01 |
+| 文件上传   | 支持拖拽上传       | ⏳ 待开始 |   P2   | 2024-02-15 |
+| 性能优化   | 虚拟列表与懒加载   | 📋 规划中 |   P3   | 2024-03-01 |
 
 ---
 
@@ -601,7 +607,7 @@ auto main() -> int {
 
 ![编辑器图片测试](https://img2.baidu.com/it/u=2879841577,1535729867&fm=253&fmt=auto&app=138&f=PNG?w=500&h=889)
 
-![占位图片](https://picsum.photos/seed/test/800/400 "鼠标悬停查看标题")
+![占位图片](https://picsum.photos/seed/test/800/400 '鼠标悬停查看标题')
 
 ---
 
@@ -648,11 +654,11 @@ $$
 
 上面是一条水平分割线
 
-***
+---
 
 这是另一条分割线（星号）
 
-___
+---
 
 这是第三条分割线（下划线）
 
@@ -688,11 +694,11 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor i
 
 ### 纯符号
 
-!@#$%^&*()_+-=[]{}|;':",./<>?~`
+!@#$%^&\*()\_+-=[]{}|;':",./<>?~`
 
 ### 带空格的文本
 
-这是一段    包含多个    连续空格    的文本    用于测试    空格显示
+这是一段 包含多个 连续空格 的文本 用于测试 空格显示
 
 ---
 
@@ -700,7 +706,7 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor i
 
 > ## 引用内的标题
 >
-> 引用内的 **加粗** 和 *斜体* 和 `代码`
+> 引用内的 **加粗** 和 _斜体_ 和 `代码`
 >
 > ```javascript
 > // 引用内的代码块
@@ -710,17 +716,17 @@ Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor i
 > - 引用内列表
 > - 第二项
 
-| 功能 | 状态 | 备注 |
-|:-----|:----:|:-----|
-| **加粗** | ✅ | 正常 |
-| *斜体* | ✅ | 正常 |
-| `代码` | ✅ | 正常 |
-| ~~删除线~~ | ✅ | 正常 |
-| [链接](https://example.com) | ✅ | 正常 |
-| 图片 | ✅ | 正常 |
-| > 引用 | ✅ | 正常 |
-| 列表 | ✅ | 正常 |
-| 表格 | ✅ | 正常 |
-| 代码块 | ✅ | 正常 |
+| 功能                        | 状态 | 备注 |
+| :-------------------------- | :--: | :--- |
+| **加粗**                    |  ✅  | 正常 |
+| _斜体_                      |  ✅  | 正常 |
+| `代码`                      |  ✅  | 正常 |
+| ~~删除线~~                  |  ✅  | 正常 |
+| [链接](https://example.com) |  ✅  | 正常 |
+| 图片                        |  ✅  | 正常 |
+| > 引用                      |  ✅  | 正常 |
+| 列表                        |  ✅  | 正常 |
+| 表格                        |  ✅  | 正常 |
+| 代码块                      |  ✅  | 正常 |
 
 测试结束，所有功能验证完毕 🎉

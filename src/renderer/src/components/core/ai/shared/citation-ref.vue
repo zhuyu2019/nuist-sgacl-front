@@ -38,27 +38,25 @@ function onShow() {
   if (!docId.value || !kbId.value || fetched.value) return
   fetched.value = true
   loading.value = true
-  request.get({
-    url: `/api/knowledge/${kbId.value}/chunk/${docId.value}/${chunkIndex.value}`,
-  }).then((res: any) => {
-    chunkText.value = res?.text ?? ''
-  }).catch(() => {
-    chunkText.value = '(加载失败)'
-  }).finally(() => {
-    loading.value = false
-  })
+  request
+    .get({
+      url: `/api/knowledge/${kbId.value}/chunk/${docId.value}/${chunkIndex.value}`
+    })
+    .then((res: any) => {
+      chunkText.value = res?.text ?? ''
+    })
+    .catch(() => {
+      chunkText.value = '(加载失败)'
+    })
+    .finally(() => {
+      loading.value = false
+    })
 }
 </script>
 
 <template>
   <span class="citation-ref-wrapper">
-    <ElPopover
-      trigger="hover"
-      placement="top"
-      :width="320"
-      :show-arrow="true"
-      @show="onShow"
-    >
+    <ElPopover trigger="hover" placement="top" :width="320" :show-arrow="true" @show="onShow">
       <template #reference>
         <sup class="citation-ref">{{ displayText }}</sup>
       </template>
@@ -83,7 +81,8 @@ function onShow() {
             </div>
           </ElScrollbar>
           <div v-else-if="loading" class="citation-card__loading">
-            <span class="loading-dot">●</span><span class="loading-dot">●</span><span class="loading-dot">●</span>
+            <span class="loading-dot">●</span><span class="loading-dot">●</span
+            ><span class="loading-dot">●</span>
           </div>
           <div v-else class="citation-card__loading">悬停加载内容...</div>
         </div>
@@ -167,8 +166,16 @@ function onShow() {
   animation-delay: 0.4s;
 }
 @keyframes loadingPulse {
-  0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
-  40% { opacity: 1; transform: scale(1); }
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 .citation-card--empty {
   color: var(--el-text-color-placeholder);

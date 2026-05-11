@@ -22,12 +22,7 @@
       </ElTag>
     </template>
 
-    <ElOption
-      v-for="tag in tags"
-      :key="tag.id"
-      :label="tag.name"
-      :value="tag.id"
-    >
+    <ElOption v-for="tag in tags" :key="tag.id" :label="tag.name" :value="tag.id">
       <div class="flex items-center gap-2">
         <span
           class="w-3 h-3 rounded-full flex-shrink-0"
@@ -93,9 +88,7 @@ const loadTags = async () => {
 const handleCreateTag = async (name: string) => {
   if (!name.trim()) return
 
-  const existing = tags.value.find(
-    (t) => t.name.toLowerCase() === name.trim().toLowerCase()
-  )
+  const existing = tags.value.find((t) => t.name.toLowerCase() === name.trim().toLowerCase())
   if (existing) {
     if (!selectedTagIds.value.includes(existing.id)) {
       selectedTagIds.value = [...selectedTagIds.value, existing.id]

@@ -2,22 +2,22 @@
 
 ## Package selection
 
-| Host app | Package |
-|----------|---------|
-| Vue 3 / Nuxt 3 | `markstream-vue` |
-| Vue 2.6 / 2.7 | `markstream-vue2` |
-| React 18+ | `markstream-react` |
-| Angular 20+ | `markstream-angular` |
+| Host app       | Package              |
+| -------------- | -------------------- |
+| Vue 3 / Nuxt 3 | `markstream-vue`     |
+| Vue 2.6 / 2.7  | `markstream-vue2`    |
+| React 18+      | `markstream-react`   |
+| Angular 20+    | `markstream-angular` |
 
 ## Peer selection
 
-| Feature | Peers |
-|---------|-------|
+| Feature                             | Peers             |
+| ----------------------------------- | ----------------- |
 | Lightweight highlighted code blocks | `stream-markdown` |
-| Monaco-powered code blocks | `stream-monaco` |
-| Mermaid | `mermaid` |
-| D2 | `@terrastruct/d2` |
-| KaTeX math | `katex` |
+| Monaco-powered code blocks          | `stream-monaco`   |
+| Mermaid                             | `mermaid`         |
+| D2                                  | `@terrastruct/d2` |
+| KaTeX math                          | `katex`           |
 
 ## CSS checklist
 

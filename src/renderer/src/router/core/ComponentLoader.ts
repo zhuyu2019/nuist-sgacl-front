@@ -13,7 +13,6 @@ export class ComponentLoader {
   private modules: Record<string, () => Promise<any>>
 
   constructor() {
-    // 动态导入 views 目录下所有 .vue 组件
     this.modules = import.meta.glob('../../views/**/*.vue')
   }
 
@@ -25,11 +24,9 @@ export class ComponentLoader {
       return this.createEmptyComponent()
     }
 
-    // 构建可能的路径
     const fullPath = `../../views${componentPath}.vue`
     const fullPathWithIndex = `../../views${componentPath}/index.vue`
 
-    // 先尝试直接路径，再尝试添加/index的路径
     const module = this.modules[fullPath] || this.modules[fullPathWithIndex]
 
     if (!module) {
@@ -69,12 +66,20 @@ export class ComponentLoader {
   }
 
   /**
-   * 预加载所有视图组件
-   * 在登录初始化阶段调用，提前触发 Vite 编译，避免导航时等待
+   * 延迟预加载所有视图组件
+   * 在浏览器空闲时执行，避免抢占首屏渲染资源
    */
-  async preloadAll(): Promise<void> {
-    const loaders = Object.values(this.modules)
-    await Promise.all(loaders.map((loader) => loader()))
+  preloadAll(): void {
+    const doPreload = () => {
+      const loaders = Object.values(this.modules)
+      Promise.all(loaders.map((loader) => loader())).catch(() => {})
+    }
+
+    if (typeof requestIdleCallback !== 'undefined') {
+      requestIdleCallback(doPreload, { timeout: 5000 })
+    } else {
+      setTimeout(doPreload, 2000)
+    }
   }
 
   /**

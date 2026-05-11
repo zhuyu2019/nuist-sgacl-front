@@ -1,10 +1,5 @@
 <template>
-  <ElDialog
-    v-model="dialogVisible"
-    title="重命名对话"
-    width="360px"
-    :close-on-click-modal="false"
-  >
+  <ElDialog v-model="dialogVisible" title="重命名对话" width="360px" :close-on-click-modal="false">
     <ElInput
       v-model="newTitle"
       placeholder="请输入新标题"
@@ -14,9 +9,7 @@
     />
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
-      <ElButton type="primary" :disabled="!newTitle.trim()" @click="handleConfirm">
-        确定
-      </ElButton>
+      <ElButton type="primary" :disabled="!newTitle.trim()" @click="handleConfirm"> 确定 </ElButton>
     </template>
   </ElDialog>
 </template>
@@ -41,11 +34,14 @@ const dialogVisible = computed({
 
 const newTitle = ref('')
 
-watch(() => props.visible, (val) => {
-  if (val) {
-    newTitle.value = props.title || ''
+watch(
+  () => props.visible,
+  (val) => {
+    if (val) {
+      newTitle.value = props.title || ''
+    }
   }
-})
+)
 
 const handleConfirm = () => {
   if (newTitle.value.trim()) {
