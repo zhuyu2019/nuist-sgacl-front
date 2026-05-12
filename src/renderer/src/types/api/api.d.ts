@@ -682,12 +682,18 @@ declare namespace Api {
       content?: string
       reasoning_content?: string
       tool_calls?: { id: string; function: { name: string; arguments: string } }[]
+      isAgentThinking?: boolean
     }
 
     interface ToolCallDetail {
       name: string
       arguments: Record<string, any>
       duration: number
+      success: boolean
+      tokens?: {
+        input_tokens: number
+        output_tokens: number
+      }
     }
 
     interface TokenUsage {

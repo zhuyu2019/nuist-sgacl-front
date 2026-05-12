@@ -18,6 +18,8 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
   const streamingChunkCount = ref(0)
   const messagesLoading = ref(false)
 
+  const isAgentProcessing = ref(false)
+
   const { sendMessage: streamSendMessage, stopGeneration, isGenerating } = useStreamResponse()
 
   const loadConversations = async () => {
@@ -253,6 +255,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {},
         ragEnabled: ctxSettings.ragEnabled,
         ragKnowledgeId: ctxSettings.ragKnowledgeId,
+        ragKnowledgeMode: ctxSettings.ragKnowledgeMode,
         ragTopK: ctxSettings.ragTopK,
         ragMinScore: ctxSettings.ragMinScore
       },
@@ -297,6 +300,10 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
         },
         onThinking: enableThinking
           ? (thinking) => {
+              if (isAgentProcessing.value) {
+                // agent 处理期间：主对话 thinking 不追加到 segments，内容已通过 onAgentChunk 处理
+                return
+              }
               const idx = messages.value.findIndex((m) => m.id === streamingId.value)
               if (idx === -1) return
               const msg = messages.value[idx]
@@ -378,6 +385,9 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
               const call = segs[i].calls?.find((c: any) => c.id === result.id)
               if (call) {
                 call.result = result.content
+                if (result.duration !== undefined) {
+                  segs[i] = { ...segs[i], toolDuration: result.duration }
+                }
                 break
               }
             }
@@ -393,6 +403,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           msg.completion_tokens = usage.completion_tokens
           msg.reasoning_tokens = usage.reasoning_tokens
           msg.duration_ms = usage.duration_ms
+        },
+        onAgentProcessingStart: () => {
+          isAgentProcessing.value = true
+        },
+        onAgentProcessingEnd: () => {
+          isAgentProcessing.value = false
         },
         onAgentChunk: (ac) => {
           const idx = messages.value.findIndex((m) => m.id === streamingId.value)
@@ -422,7 +438,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
             if (last && last.role === 'assistant' && last.reasoning_content !== undefined) {
               last.reasoning_content = (last.reasoning_content || '') + ac.data
             } else {
-              ams.push({ role: 'assistant', reasoning_content: ac.data, content: '' })
+              ams.push({ role: 'assistant', reasoning_content: ac.data, content: '', isAgentThinking: true })
             }
           } else if (ac.type === 'assistant_msg') {
             const last = ams.length > 0 ? ams[ams.length - 1] : null
@@ -492,6 +508,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
     streamingChunkCount,
     messagesLoading,
     isGenerating,
+    isAgentProcessing,
     loadConversations,
     selectConversation,
     createConversation,

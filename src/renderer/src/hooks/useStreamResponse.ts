@@ -54,7 +54,10 @@ interface StreamCallbacks {
   onToolResult?: (result: ToolResultInfo) => void
   onUsage?: (usage: UsageInfo) => void
   onAgentChunk?: (chunk: AgentChunkInfo) => void
+  onAgentProcessingStart?: (info: { agent_name: string }) => void
+  onAgentProcessingEnd?: (info: { agent_name: string }) => void
   onCitations?: (citations: CitationInfo[]) => void
+  onThinkingStart?: (data: { session_id: string; timestamp: number }) => void
 }
 
 export function useStreamResponse() {
@@ -99,6 +102,7 @@ export function useStreamResponse() {
       agentTools?: Record<string, string[]>
       ragEnabled?: boolean
       ragKnowledgeId?: string | number
+      ragKnowledgeMode?: 'auto' | 'manual'
       ragTopK?: number
       ragMinScore?: number
     },
@@ -113,7 +117,10 @@ export function useStreamResponse() {
       onToolResult,
       onUsage,
       onAgentChunk,
-      onCitations
+      onAgentProcessingStart,
+      onAgentProcessingEnd,
+      onCitations,
+      onThinkingStart
     } = callbacks
     isGenerating.value = true
 
@@ -212,9 +219,21 @@ export function useStreamResponse() {
                 onAgentChunk(data.agent_chunk)
               }
 
+              if (data.agent_processing_start && onAgentProcessingStart) {
+                onAgentProcessingStart(data.agent_processing_start)
+              }
+
+              if (data.agent_processing_end && onAgentProcessingEnd) {
+                onAgentProcessingEnd(data.agent_processing_end)
+              }
+
               if (currentEvent === 'citations' && onCitations && Array.isArray(data)) {
                 console.warn('[sse] citations event received', data.length, 'items')
                 onCitations(data)
+              }
+
+              if (currentEvent === 'thinking_start' && onThinkingStart) {
+                onThinkingStart(data)
               }
             } catch {
               // JSON 解析失败，忽略

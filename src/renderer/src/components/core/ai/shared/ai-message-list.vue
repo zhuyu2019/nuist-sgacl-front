@@ -50,6 +50,7 @@
                 <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
                   <NuistSvgIcon icon="ri:atom-line" :size="16" />
                   <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                  <span v-if="seg.thinkingTime" class="thinking-duration">· {{ seg.thinkingTime.toFixed(1) }}s</span>
                   <NuistSvgIcon
                     :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
                     :size="16"
@@ -105,9 +106,10 @@
                 </ElScrollbar>
               </div>
               <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
-                <div class="card-header" @click="seg.showToolCalls = !seg.showToolCalls">
+                <div class="tool-calls-header" @click="seg.showToolCalls = !seg.showToolCalls">
                   <NuistSvgIcon icon="ri:tools-line" :size="16" />
                   <span>工具调用</span>
+                  <span v-if="seg.toolDuration" class="tool-duration">· {{ seg.toolDuration.toFixed(1) }}s</span>
                   <span class="header-status">{{
                     seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…'
                   }}</span>
@@ -193,7 +195,7 @@
               </div>
             </slot>
             <div v-if="msg.toolRounds?.length" class="tool-calls-card">
-              <div class="card-header" @click="msg.showToolCalls = !msg.showToolCalls">
+              <div class="tool-calls-header" @click="msg.showToolCalls = !msg.showToolCalls">
                 <NuistSvgIcon :icon="toolCardIcon(msg.toolRounds)" :size="16" />
                 <span>工具调用（共{{ totalCalls(msg.toolRounds) }}次）</span>
                 <span class="header-status">{{
@@ -398,6 +400,7 @@ interface Segment {
   result?: string
   agentMessages?: Api.AiManage.AgentMessage[]
   thinkingTime?: number
+  toolDuration?: number
   totalTime?: number
   toolCallsDetail?: Api.AiManage.ToolCallDetail[]
   tokenUsage?: Api.AiManage.TokenUsage
@@ -860,6 +863,11 @@ watch(
           &:hover {
             background: var(--el-fill-color);
           }
+
+          .thinking-duration {
+            font-size: 11px;
+            color: var(--el-text-color-placeholder);
+          }
         }
 
         .thinking-content {
@@ -879,7 +887,7 @@ watch(
         border-radius: 8px;
         overflow: hidden;
 
-        .card-header {
+        .tool-calls-header {
           display: flex;
           align-items: center;
           gap: 6px;
@@ -894,6 +902,11 @@ watch(
 
           &:hover {
             background: var(--el-fill-color);
+          }
+
+          .tool-duration {
+            font-size: 11px;
+            color: var(--el-text-color-placeholder);
           }
 
           .header-status {
@@ -1115,10 +1128,43 @@ watch(
             flex: 0 0 auto;
           }
           .agent-block-stat {
+            padding: 1px 8px;
+            border-radius: 10px;
             font-size: 11px;
             font-weight: 400;
-            color: var(--el-text-color-placeholder);
+            background: var(--el-color-warning-light-9);
+            color: var(--el-color-warning);
           }
+
+          .token-item {
+            padding: 1px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            white-space: nowrap;
+            line-height: 1.6;
+          }
+
+          .token-prompt {
+            background: var(--el-color-primary-light-9);
+            color: var(--el-color-primary);
+          }
+
+          .token-reasoning {
+            background: #b37feb20;
+            color: #b37feb;
+          }
+
+          .token-completion {
+            background: var(--el-color-success-light-9);
+            color: var(--el-color-success);
+          }
+
+          .token-total {
+            background: var(--el-fill-color);
+            color: var(--el-text-color-primary);
+            font-weight: 600;
+          }
+
           .header-status {
             margin-left: auto;
             font-size: 11px;

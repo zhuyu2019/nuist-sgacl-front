@@ -14,6 +14,7 @@ export interface AiContextSettings {
   customPrompt: string
   ragEnabled: boolean
   ragKnowledgeId: string | number | undefined
+  ragKnowledgeMode: 'auto' | 'manual'
   ragTopK: number
   ragMinScore: number
 }
@@ -33,6 +34,7 @@ const defaultSettings = (): AiContextSettings => ({
   customPrompt: '',
   ragEnabled: false,
   ragKnowledgeId: undefined,
+  ragKnowledgeMode: 'manual',
   ragTopK: 5,
   ragMinScore: 0.65
 })
@@ -70,6 +72,7 @@ export const useAiSettingsStore = defineStore(
       if (settings.customPrompt !== undefined) current.customPrompt = settings.customPrompt
       if (settings.ragEnabled !== undefined) current.ragEnabled = settings.ragEnabled
       if (settings.ragKnowledgeId !== undefined) current.ragKnowledgeId = settings.ragKnowledgeId
+      if (settings.ragKnowledgeMode !== undefined) current.ragKnowledgeMode = settings.ragKnowledgeMode
       if (settings.ragTopK !== undefined) current.ragTopK = settings.ragTopK
       if (settings.ragMinScore !== undefined) current.ragMinScore = settings.ragMinScore
     }

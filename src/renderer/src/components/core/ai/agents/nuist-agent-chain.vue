@@ -5,12 +5,17 @@
       <div class="chain-block-header" @click="showBefore = !showBefore">
         <NuistSvgIcon icon="ri:atom-line" :size="16" />
         <span>{{ showBefore ? '收起思考过程' : '查看思考过程' }}</span>
+        <span v-if="hasAgentThinking" class="agent-thinking-tag">子助手思考中</span>
         <NuistSvgIcon
           :icon="showBefore ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
           :size="16"
         />
       </div>
-      <ElScrollbar v-show="showBefore" class="chain-block-content" max-height="300px">
+      <ElScrollbar
+        v-show="showBefore"
+        :class="['chain-block-content', { 'agent-thinking-content': hasAgentThinking }]"
+        max-height="300px"
+      >
         {{ beforeThinking }}
       </ElScrollbar>
     </div>
@@ -21,10 +26,43 @@
         <NuistSvgIcon icon="ri:tools-line" :size="16" />
         <span>工具调用</span>
         <span class="header-status">{{ mergedToolCalls.length }} 项</span>
+        <span v-if="totalDuration" class="stat-badge" @click.stop="showStatsDetail = !showStatsDetail">{{ totalDuration }}</span>
+        <span v-if="totalTokens" class="stat-badge" @click.stop="showStatsDetail = !showStatsDetail">{{ totalTokens }}</span>
         <NuistSvgIcon
           :icon="showTools ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
           :size="16"
         />
+      </div>
+      <!-- 统计详情展开面板 -->
+      <div class="stats-detail-panel" :class="{ 'is-open': showStatsDetail }">
+        <div class="stats-summary-grid">
+          <div class="stats-summary-item">
+            <span class="stats-label">总耗时</span>
+            <span class="stats-value">{{ totalDuration || '0s' }}</span>
+          </div>
+          <div class="stats-summary-item">
+            <span class="stats-label">输入</span>
+            <span class="stats-value">{{ inputTokens }}</span>
+          </div>
+          <div class="stats-summary-item">
+            <span class="stats-label">输出</span>
+            <span class="stats-value">{{ outputTokens }}</span>
+          </div>
+        </div>
+        <div v-if="props.toolCallsDetail?.length" class="stats-tool-list">
+          <div class="stats-tool-list-title">工具调用</div>
+          <div v-for="(d, i) in props.toolCallsDetail" :key="i" class="stats-tool-item">
+            <NuistSvgIcon
+              :icon="d.success ? 'ri:checkbox-circle-line' : 'ri:close-circle-line'"
+              :size="13"
+              class="stats-tool-status"
+              :class="d.success ? 'is-success' : 'is-error'"
+            />
+            <span class="stats-tool-name">{{ d.name }}</span>
+            <span class="is-spacer" />
+            <span class="stats-tool-duration">{{ d.duration.toFixed(1) }}s</span>
+          </div>
+        </div>
       </div>
       <div v-show="showTools" class="chain-block-body">
         <div
@@ -100,6 +138,10 @@ function toggleTool(i: number) {
   toolOpen[i] = !toolOpen[i]
 }
 
+const hasAgentThinking = computed(() => {
+  return props.messages.some((m: any) => m.isAgentThinking === true)
+})
+
 const beforeThinking = computed(() => {
   const msgs = props.messages
   const idx = msgs.findIndex((m) => m.role === 'assistant' && m.reasoning_content)
@@ -138,13 +180,45 @@ const mergedToolCalls = computed(() => {
       }
     }
     if (m.role === 'tool') {
-      const callId = (m as any).tool_call_id
+      const callId = (m as { tool_call_id?: string }).tool_call_id
       if (callId && toolMap.has(callId)) {
         toolMap.get(callId)!.result = m.content || ''
       }
     }
   }
   return Array.from(toolMap.values())
+})
+
+const totalDuration = computed(() => {
+  if (!props.toolCallsDetail || props.toolCallsDetail.length === 0) return ''
+  const total = props.toolCallsDetail.reduce((sum, d) => sum + (d.duration || 0), 0)
+  return total.toFixed(1) + 's'
+})
+
+const totalTokens = computed(() => {
+  if (!props.toolCallsDetail || props.toolCallsDetail.length === 0) return ''
+  const total = props.toolCallsDetail.reduce((sum, d) => {
+    return sum + (d.tokens?.input_tokens || 0) + (d.tokens?.output_tokens || 0)
+  }, 0)
+  if (total === 0) return ''
+  if (total >= 1000) return (total / 1000).toFixed(1) + 'k'
+  return String(total)
+})
+
+const showStatsDetail = ref(false)
+
+const inputTokens = computed(() => {
+  if (!props.toolCallsDetail || props.toolCallsDetail.length === 0) return '0'
+  const total = props.toolCallsDetail.reduce((sum, d) => sum + (d.tokens?.input_tokens || 0), 0)
+  if (total >= 1000) return (total / 1000).toFixed(1) + 'k'
+  return String(total)
+})
+
+const outputTokens = computed(() => {
+  if (!props.toolCallsDetail || props.toolCallsDetail.length === 0) return '0'
+  const total = props.toolCallsDetail.reduce((sum, d) => sum + (d.tokens?.output_tokens || 0), 0)
+  if (total >= 1000) return (total / 1000).toFixed(1) + 'k'
+  return String(total)
 })
 
 const mergedReply = computed(() => {
@@ -273,6 +347,32 @@ const mergedReply = computed(() => {
       }
     }
 
+    .agent-thinking-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--el-color-warning-light-9);
+      color: var(--el-color-warning);
+      margin-left: 4px;
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+
+    .stat-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--el-color-info-light-9);
+      color: var(--el-color-info);
+      margin-left: 4px;
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+
+    .agent-thinking-content {
+      background: var(--el-color-warning-light-9) !important;
+    }
+
     .expand-icon {
       flex-shrink: 0;
       color: var(--el-text-color-placeholder);
@@ -288,6 +388,98 @@ const mergedReply = computed(() => {
       word-break: break-word;
       :deep(.el-scrollbar__wrap) {
         max-height: 120px;
+      }
+    }
+  }
+
+  .stats-detail-panel {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s ease, opacity 0.3s ease, padding 0.3s ease;
+    opacity: 0;
+    padding: 0 12px;
+    background: var(--el-bg-color);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    &.is-open {
+      max-height: 400px;
+      opacity: 1;
+      padding: 10px 12px;
+    }
+
+    .stats-summary-grid {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 8px;
+
+      .stats-summary-item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1;
+        min-width: 0;
+
+        .stats-label {
+          font-size: 10px;
+          color: var(--el-text-color-placeholder);
+          line-height: 1.4;
+        }
+
+        .stats-value {
+          font-size: 14px;
+          font-weight: 600;
+          color: var(--el-text-color-primary);
+          font-variant-numeric: tabular-nums;
+        }
+      }
+    }
+
+    .stats-tool-list {
+      border-top: 1px solid var(--el-border-color-lighter);
+      padding-top: 8px;
+
+      .stats-tool-list-title {
+        font-size: 10px;
+        color: var(--el-text-color-placeholder);
+        margin-bottom: 6px;
+        line-height: 1.4;
+      }
+
+      .stats-tool-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 0;
+        font-size: 12px;
+
+        .stats-tool-status {
+          flex-shrink: 0;
+          &.is-success {
+            color: var(--el-color-success);
+          }
+          &.is-error {
+            color: var(--el-color-danger);
+          }
+        }
+
+        .stats-tool-name {
+          color: var(--el-text-color-regular);
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .is-spacer {
+          flex: 1;
+          min-width: 4px;
+        }
+
+        .stats-tool-duration {
+          color: var(--el-text-color-secondary);
+          flex-shrink: 0;
+          font-variant-numeric: tabular-nums;
+        }
       }
     }
   }

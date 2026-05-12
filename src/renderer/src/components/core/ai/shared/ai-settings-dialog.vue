@@ -110,15 +110,27 @@
           </ElFormItem>
           <div v-if="ragEnabled" class="tools-list">
             <div class="tool-group" style="margin-bottom: 8px">
+              <div class="tool-group-label">选择模式</div>
+              <div class="mode-switch">
+                <span class="mode-label" :class="{ active: !ragAutoMode }">手动</span>
+                <ElSwitch v-model="ragAutoMode" />
+                <span class="mode-label" :class="{ active: ragAutoMode }">自动</span>
+              </div>
+            </div>
+            <div class="tool-group" style="margin-bottom: 8px">
               <div class="tool-group-label">关联知识库</div>
               <ElSelect
                 v-model="ragKnowledgeId"
+                :disabled="ragAutoMode"
                 placeholder="选择知识库"
                 style="width: 100%"
                 teleported
               >
                 <ElOption v-for="kb in kbList" :key="kb.id" :value="kb.id" :label="kb.name" />
               </ElSelect>
+              <div v-if="ragAutoMode" class="auto-mode-hint">
+                AI 将根据消息内容自动选择最相关的知识库
+              </div>
             </div>
             <div class="tool-group" style="margin-bottom: 0">
               <div class="tool-group-label">检索条数 (Top-K)</div>
@@ -253,6 +265,7 @@ const proxyTools = ref<string[]>([])
 
 const ragEnabled = ref(false)
 const ragKnowledgeId = ref<string | number | undefined>(undefined)
+const ragAutoMode = ref(false)
 const ragTopK = ref(5)
 const ragMinScore = ref(0.65)
 const kbList = ref<Api.Knowledge.KnowledgeItem[]>([])
@@ -383,6 +396,7 @@ watch(drawerVisible, (val) => {
     ragEnabled.value = settings.ragEnabled ?? false
     ragKnowledgeId.value =
       settings.ragKnowledgeId != null ? String(settings.ragKnowledgeId) : undefined
+    ragAutoMode.value = settings.ragKnowledgeMode === 'auto'
     ragTopK.value = settings.ragTopK ?? 5
     ragMinScore.value = settings.ragMinScore ?? 0.65
     const savedAgentTools = settings.agentTools || {}
@@ -436,6 +450,7 @@ const handleSave = () => {
       maxHistoryRounds: maxHistoryRounds.value,
       ragEnabled: ragEnabled.value,
       ragKnowledgeId: ragKnowledgeId.value,
+      ragKnowledgeMode: ragAutoMode.value ? 'auto' : 'manual',
       ragTopK: ragTopK.value,
       ragMinScore: ragMinScore.value
     })
@@ -637,6 +652,34 @@ const doRetrieveTest = async () => {
     font-weight: 500;
     color: var(--el-text-color-secondary);
     margin-bottom: 8px;
+  }
+
+  .mode-switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .mode-label {
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+      user-select: none;
+      transition: color 0.2s;
+
+      &.active {
+        color: var(--el-color-primary);
+        font-weight: 600;
+      }
+    }
+  }
+
+  .auto-mode-hint {
+    font-size: 12px;
+    color: var(--el-text-color-placeholder);
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: var(--el-fill-color);
+    border-radius: 6px;
+    line-height: 1.5;
   }
 }
 

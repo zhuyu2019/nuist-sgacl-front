@@ -7,6 +7,8 @@ import '@styles/core/tailwind.css'
 import '@styles/index.scss'
 import 'markstream-vue/index.css'
 import '@styles/core/markdown-overrides.scss'
+import { enableMermaid } from 'markstream-vue'
+enableMermaid()
 import '@utils/sys/console'
 import { setupGlobDirectives } from './directives'
 import { setupErrorHandle } from './utils/sys/error-handle'
