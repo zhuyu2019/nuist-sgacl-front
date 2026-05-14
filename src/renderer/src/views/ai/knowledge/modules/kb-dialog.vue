@@ -114,7 +114,7 @@ const loadCategoryDict = async () => {
     const data = await fetchGetDictDataByType('knowledge_category')
     categoryOptions.value = data.map((item) => ({
       label: item.dictLabel,
-      value: item.dictValue
+      value: item.dictValue.trim()
     }))
   } catch (error) {
     console.error('加载分类字典失败:', error)

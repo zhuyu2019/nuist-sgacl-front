@@ -186,7 +186,7 @@ const loadCategoryDict = async () => {
   try {
     const data = await fetchGetDictDataByType('knowledge_category')
     data.forEach((item) => {
-      categoryMap.value[item.dictValue] = {
+      categoryMap.value[item.dictValue.trim()] = {
         label: item.dictLabel,
         value: item.dictValue
       }
@@ -237,11 +237,16 @@ const { columns: kbColumns } = useTableColumns(() => [
   {
     prop: 'operation',
     label: t('knowledge.table.operation'),
-    width: 100,
+    width: 130,
     align: 'center',
     fixed: 'right',
     formatter: (row: KnowledgeItem) => {
       return h('div', { class: 'flex justify-center gap-1' }, [
+        h(NuistButtonTable, {
+          icon: 'ri:edit-line',
+          iconClass: 'bg-primary/12 text-primary',
+          onClick: () => showKbDialog('edit', row)
+        }),
         h(NuistButtonTable, {
           type: 'delete',
           onClick: () => handleDeleteKb(row)
@@ -459,8 +464,8 @@ const handleRebuildDoc = async (row: DocumentItem) => {
   }
 }
 
-onMounted(() => {
-  loadCategoryDict()
+onMounted(async () => {
+  await loadCategoryDict()
   loadKnowledgeBases()
 })
 </script>

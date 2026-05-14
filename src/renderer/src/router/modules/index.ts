@@ -10,6 +10,7 @@ import { exceptionRoutes } from './exception'
 import { safeguardRoutes } from './safeguard'
 import { helpRoutes } from './help'
 import { aiRoutes } from './ai'
+import { logRoutes } from './log'
 
 /**
  * 导出所有模块化路由
@@ -25,5 +26,6 @@ export const routeModules: AppRouteRecord[] = [
   exceptionRoutes,
   safeguardRoutes,
   ...helpRoutes,
+  logRoutes,
   aiRoutes
 ]

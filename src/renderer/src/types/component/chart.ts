@@ -170,6 +170,12 @@ export interface LineChartProps extends BaseChartProps, AxisDisplayProps, Intera
   symbolSize?: number
   /** 多数据动画延迟间隔（毫秒） */
   animationDelay?: number
+  /** 启用追加模式，数据变化时增量更新而非重建 */
+  append?: boolean
+  /** 追加模式下最大数据点数，超限时自动截断（默认 120） */
+  maxDataPoints?: number
+  /** Y 轴最大值，不传则自动根据数据计算 */
+  yMax?: number
 }
 
 // 雷达图数据项接口

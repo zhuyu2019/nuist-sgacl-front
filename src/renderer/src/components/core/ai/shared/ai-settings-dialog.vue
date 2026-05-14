@@ -159,6 +159,11 @@
             <div class="tool-group" style="margin-bottom: 8px">
               <div class="tool-group-label">代理地址</div>
               <ElInput v-model="proxyUrl" placeholder="http://127.0.0.1:7890" />
+              <div style="margin-top: 8px">
+                <ElButton type="primary" size="small" plain :loading="proxyTesting" @click="handleTestProxy" style="width: 100%">测试连接</ElButton>
+                <div v-if="proxyTestResult === true" style="margin-top: 4px; font-size: 12px; color: var(--el-color-success); text-align: center">连接正常</div>
+                <div v-else-if="proxyTestMessage" style="margin-top: 4px; font-size: 12px; color: var(--el-color-danger); text-align: center">{{ proxyTestMessage }}</div>
+              </div>
             </div>
             <div class="tool-group" style="margin-bottom: 0">
               <div class="tool-group-label">适用工具</div>
@@ -226,6 +231,7 @@ import { useAiSettingsStore } from '@/store/modules/aiSettings'
 import { uploadImage } from '@/api/upload'
 import { fetchGetToolList, fetchGetAvailableKeys } from '@/api/ai-chat'
 import { fetchKnowledgeList, fetchRetrieveTest } from '@/api/knowledge'
+import request from '@/utils/http'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import aiDefaultAvatar from '@/assets/images/avatar/avatar10.webp'
 
@@ -262,6 +268,9 @@ const maxHistoryRounds = ref(0)
 const proxyEnabled = ref(false)
 const proxyUrl = ref('http://127.0.0.1:7890')
 const proxyTools = ref<string[]>([])
+const proxyTesting = ref(false)
+const proxyTestResult = ref<boolean | undefined>(undefined)
+const proxyTestMessage = ref('')
 
 const ragEnabled = ref(false)
 const ragKnowledgeId = ref<string | number | undefined>(undefined)
@@ -504,6 +513,31 @@ const doRetrieveTest = async () => {
     testLoading.value = false
   }
 }
+
+const handleTestProxy = async () => {
+  if (!proxyUrl.value) return
+  proxyTesting.value = true
+  proxyTestResult.value = undefined
+  proxyTestMessage.value = ''
+
+  try {
+    const res = await request.post<{ reachable: boolean; statusCode: number | null; message: string }>({
+      url: '/api/ai/proxy/test',
+      data: { proxy_url: proxyUrl.value }
+    })
+    if (res?.reachable) {
+      proxyTestResult.value = true
+    } else {
+      proxyTestResult.value = false
+      proxyTestMessage.value = res?.message || '连接失败'
+    }
+  } catch (error: any) {
+    proxyTestResult.value = false
+    proxyTestMessage.value = error?.message || '请求失败'
+  } finally {
+    proxyTesting.value = false
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -511,10 +545,6 @@ const doRetrieveTest = async () => {
   display: flex;
   flex-direction: column;
   height: 100%;
-
-  :deep(.el-drawer__header) {
-    margin-bottom: 0;
-  }
 
   :deep(.el-drawer__close-btn) {
     &:hover {
@@ -731,5 +761,11 @@ const doRetrieveTest = async () => {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+</style>
+
+<style>
+.el-drawer__header {
+  margin-bottom: 0 !important;
 }
 </style>

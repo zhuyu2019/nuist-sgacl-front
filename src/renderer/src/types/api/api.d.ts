@@ -878,13 +878,211 @@ declare namespace Api {
       quality: number
     }
 
-    interface DeckStats {
+    interface     DeckStats {
       total: number
       dueToday: number
       reviewedToday: number
       retentionRate: number
       deckId?: string
       deckName?: string
+    }
+  }
+
+  /** 系统监控类型 */
+  namespace Monitor {
+    /** CPU 信息 */
+    interface CpuInfo {
+      percent: number
+      per_cpu: number[]
+      cores: number
+    }
+
+    /** 内存信息 */
+    interface MemoryInfo {
+      total: string
+      used: string
+      percent: number
+    }
+
+    /** 磁盘分区信息 */
+    interface DiskInfo {
+      mountpoint: string
+      total: string
+      used: string
+      free: string
+      percent: number
+    }
+
+    /** 系统资源数据 */
+    interface SystemResources {
+      cpu: CpuInfo
+      memory: MemoryInfo
+      disks: DiskInfo[]
+      timestamp: number
+    }
+
+    /** Redis 内存详情 */
+    interface RedisMemoryInfo {
+      used_memory: string
+      used_memory_rss: string
+      peak_memory: string
+      mem_fragmentation_ratio: number
+      maxmemory: string
+      maxmemory_policy: string
+    }
+
+    /** Redis 客户端信息 */
+    interface RedisClientInfo {
+      connected_clients: number
+      blocked_clients: number
+      maxclients: number
+    }
+
+    /** Redis 键空间 */
+    interface RedisKeyspaceInfo {
+      db: string
+      keys: number
+      expires: number
+      avg_ttl: number
+    }
+
+    /** Redis 持久化信息 */
+    interface RedisPersistenceInfo {
+      rdb_last_save_time: number
+      rdb_changes_since_last: number
+      aof_enabled: boolean
+      aof_size: string
+    }
+
+    /** Redis 统计信息 */
+    interface RedisStatsInfo {
+      total_commands_processed: number
+      ops_per_sec: number
+      hit_rate: number
+      miss_rate: number
+    }
+
+    /** Redis 慢查询记录 */
+    interface RedisSlowLogItem {
+      id: number
+      timestamp: number
+      duration: number
+      command: string
+    }
+
+    /** Redis 状态数据 */
+    interface RedisStatusInfo {
+      connected: boolean
+      used_memory: string
+      total_keys: number
+      uptime_days: number
+      server_version: string
+      memory: RedisMemoryInfo | null
+      clients: RedisClientInfo | null
+      keyspace: RedisKeyspaceInfo[]
+      persistence: RedisPersistenceInfo | null
+      stats: RedisStatsInfo | null
+      slowlog: RedisSlowLogItem[]
+    }
+
+    /** API 统计 - 热门端点 */
+    interface TopEndpoint {
+      path: string
+      count: number
+      avg_time: number
+      method: string
+    }
+
+    /** API 统计信息 */
+    interface ApiStats {
+      total_requests: number
+      avg_response_time: number
+      status_codes: Record<string, number>
+      top_endpoints: TopEndpoint[]
+    }
+
+    /** 全量监控数据 */
+    interface MonitorAllData {
+      system: SystemResources
+      redis: RedisStatusInfo
+      api_stats: ApiStats
+    }
+  }
+
+  /** 日志管理类型 */
+  namespace Log {
+    /** 登录日志搜索参数 */
+    interface LoginLogSearchParams {
+      current: number
+      size: number
+      username?: string
+      status?: number
+      ipAddress?: string
+      startDate?: string
+      endDate?: string
+    }
+
+    /** 登录日志项 */
+    interface LoginLogItem {
+      id: string
+      username: string
+      ipAddress: string | null
+      userAgent: string | null
+      status: number
+      message: string | null
+      loginTime: string | null
+      createdAt: string | null
+      createdBy: string | null
+      updatedAt: string | null
+      updatedBy: string | null
+    }
+
+    /** 登录日志列表响应 */
+    interface LoginLogListResponse {
+      records: LoginLogItem[]
+      total: number
+      current: number
+      size: number
+    }
+
+    /** 操作日志搜索参数 */
+    interface OperationLogSearchParams {
+      current: number
+      size: number
+      username?: string
+      method?: string
+      resource?: string
+      result?: number
+      startDate?: string
+      endDate?: string
+    }
+
+    /** 操作日志项 */
+    interface OperationLogItem {
+      id: string
+      username: string
+      method: string | null
+      path: string | null
+      queryParams: string | null
+      body: string | null
+      statusCode: number | null
+      durationMs: number | null
+      ipAddress: string | null
+      action: string | null
+      resource: string | null
+      resourceId: string | null
+      result: number
+      responseBody: string | null
+      createdAt: string | null
+      createdBy: string | null
+    }
+
+    /** 操作日志列表响应 */
+    interface OperationLogListResponse {
+      records: OperationLogItem[]
+      total: number
+      current: number
+      size: number
     }
   }
 }

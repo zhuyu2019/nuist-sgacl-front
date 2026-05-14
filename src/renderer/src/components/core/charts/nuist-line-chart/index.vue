@@ -8,7 +8,7 @@
 </template>
 
 <script setup lang="ts">
-import { graphic, type EChartsOption } from '@/plugins/echarts'
+import { echarts, graphic, type EChartsOption } from '@/plugins/echarts'
 import { getCssVar, hexToRgba } from '@/utils/ui'
 import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
 import type { LineChartProps, LineDataItem } from '@/types/component/chart'
@@ -33,7 +33,10 @@ const props = withDefaults(defineProps<LineChartProps>(), {
   showSplitLine: true,
   showTooltip: true,
   showLegend: false,
-  legendPosition: 'bottom'
+  legendPosition: 'bottom',
+  append: false,
+  maxDataPoints: 120,
+  yMax: undefined
 })
 
 const isAnimating = ref(false)
@@ -189,7 +192,7 @@ const generateChartOptions = (isInitial = false): EChartsOption => {
     yAxis: {
       type: 'value',
       min: 0,
-      max: maxValue.value,
+      max: props.yMax ?? maxValue.value,
       axisLabel: getAxisLabelStyle(props.showAxisLabel),
       axisLine: getAxisLineStyle(props.showAxisLine),
       splitLine: getSplitLineStyle(props.showSplitLine)
@@ -238,6 +241,12 @@ const updateChartOptions = (options: EChartsOption) => {
 }
 
 const initChartWithAnimation = () => {
+  if (props.append) {
+    animatedData.value = copyRealData()
+    updateChartOptions(generateChartOptions(true))
+    return
+  }
+
   clearAnimationTimers()
   isAnimating.value = true
 
@@ -306,7 +315,7 @@ const {
 } = useChartComponent({
   props,
   checkEmpty: checkIsEmpty,
-  watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
+  watchSources: props.append ? [] : [() => props.data, () => props.xAxisData, () => props.colors],
   onVisible: () => {
     if (!isEmpty.value) {
       initChartWithAnimation()
@@ -321,7 +330,42 @@ const renderChart = () => {
   }
 }
 
-watch([() => props.data, () => props.xAxisData, () => props.colors], renderChart, { deep: true })
+const handleAppendUpdate = () => {
+  if (!chartRef.value || isEmpty.value) return
+
+  const chartInstance = echarts.getInstanceByDom(chartRef.value)
+  if (!chartInstance) return
+
+  const newData = props.data as number[]
+  const newLabels = props.xAxisData as string[]
+  const yAxisUpdate = props.yMax !== undefined ? { max: props.yMax } : {}
+
+  if (newData.length <= props.maxDataPoints) {
+    chartInstance.setOption({
+      series: [{ data: newData }],
+      xAxis: { data: newLabels },
+      yAxis: yAxisUpdate
+    })
+  } else {
+    const trimStart = newData.length - props.maxDataPoints
+    chartInstance.setOption(
+      {
+        series: [{ data: newData.slice(trimStart) }],
+        xAxis: { data: newLabels.slice(trimStart) },
+        yAxis: yAxisUpdate
+      },
+      { notMerge: true }
+    )
+  }
+}
+
+watch([() => props.data, () => props.xAxisData, () => props.colors], () => {
+  if (props.append) {
+    handleAppendUpdate()
+  } else {
+    renderChart()
+  }
+}, { deep: true })
 
 onMounted(() => {
   renderChart()

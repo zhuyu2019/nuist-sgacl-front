@@ -301,3 +301,21 @@ export function fetchDeleteDictData(dataId: string) {
     url: `/api/dict/data/${dataId}`
   })
 }
+
+// ==================== 系统监控 ====================
+
+export function fetchGetSystemResources() {
+  return request.get({ url: '/api/monitor/resources' })
+}
+
+export function fetchGetRedisStatus() {
+  return request.get({ url: '/api/monitor/redis' })
+}
+
+export function fetchGetApiStats() {
+  return request.get({ url: '/api/monitor/api-stats' })
+}
+
+export function fetchGetAllMonitorData() {
+  return request.get({ url: '/api/monitor/all' })
+}

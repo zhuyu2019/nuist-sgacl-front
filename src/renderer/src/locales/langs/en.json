@@ -231,7 +231,9 @@
       "analysis": "Analysis",
       "ecommerce": "Ecommerce",
       "studystats": "Study Stats",
-      "tokenstats": "Token Stats"
+      "studyStats": "Study Stats",
+      "tokenstats": "Token Stats",
+      "tokenStats": "Token Stats"
     },
     "widgets": {
       "title": "Components",
@@ -299,6 +301,7 @@
       "userCenter": "User Center",
       "menu": "Menu Manage",
       "dict": "Dict Manage",
+      "monitor": "System Monitor",
       "nested": "Nested Menu",
       "menu1": "Menu 1",
       "menu2": "Menu 2",
@@ -315,8 +318,10 @@
     "studyspace": {
       "title": "Study Space",
       "paperlib": "Paper Library",
+      "paperLib": "Paper Library",
       "notebook": "Notebook",
-      "flashcardlib": "Flashcard Library"
+      "flashcardlib": "Flashcard Library",
+      "flashcardLib": "Flashcard Library"
     },
     "help": {
       "title": "Help Center",
@@ -325,8 +330,13 @@
     "ai": {
       "title": "AI Management",
       "apiKey": "API Key Management",
-      "knowledge": "Knowledge Base",
-      "aiknowledge": "Knowledge Base"
+      "aiknowledge": "Knowledge Base",
+      "aiKnowledge": "Knowledge Base"
+    },
+    "log": {
+      "title": "Log Management",
+      "loginLog": "Login Log",
+      "operationLog": "Operation Log"
     }
   },
   "table": {

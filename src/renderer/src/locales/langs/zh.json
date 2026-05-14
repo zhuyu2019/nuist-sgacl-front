@@ -231,7 +231,9 @@
       "analysis": "分析页",
       "ecommerce": "电子商务",
       "studystats": "学习统计",
-      "tokenstats": "Token 统计"
+      "studyStats": "学习统计",
+      "tokenstats": "Token 统计",
+      "tokenStats": "Token 统计"
     },
     "widgets": {
       "title": "组件中心",
@@ -299,6 +301,7 @@
       "userCenter": "个人中心",
       "menu": "菜单管理",
       "dict": "字典管理",
+      "monitor": "系统监控",
       "nested": "嵌套菜单",
       "menu1": "菜单1",
       "menu2": "菜单2",
@@ -315,8 +318,10 @@
     "studyspace": {
       "title": "自习空间",
       "paperlib": "论文库",
+      "paperLib": "论文库",
       "notebook": "笔记库",
-      "flashcardlib": "闪卡库"
+      "flashcardlib": "闪卡库",
+      "flashcardLib": "闪卡库"
     },
     "help": {
       "title": "帮助"
@@ -324,8 +329,13 @@
     "ai": {
       "title": "AI 管理",
       "apiKey": "API Key 管理",
-      "knowledge": "知识库管理",
-      "aiknowledge": "知识库管理"
+      "aiknowledge": "知识库管理",
+      "aiKnowledge": "知识库管理"
+    },
+    "log": {
+      "title": "日志管理",
+      "loginLog": "登录日志",
+      "operationLog": "操作日志"
     }
   },
   "table": {

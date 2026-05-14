@@ -67,28 +67,32 @@
                 <div class="agent-block-header" @click="seg.showAgentDetail = !seg.showAgentDetail">
                   <NuistSvgIcon icon="ri:robot-line" :size="16" />
                   <span class="agent-block-label">{{ seg.label || seg.agentName }}</span>
-                  <span v-if="seg.totalTime" class="agent-block-stat">{{ seg.totalTime }}s</span>
-                  <template v-if="seg.tokenUsage?.total_tokens">
-                    <span class="token-item token-prompt"
-                      >输入：{{ seg.tokenUsage.prompt_tokens }}</span
+                  <span class="header-right">
+                    <template v-if="seg.tokenUsage?.total_tokens">
+                      <span class="token-item token-prompt"
+                        >输入：{{ seg.tokenUsage.prompt_tokens }}</span
+                      >
+                      <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning"
+                        >思考：{{ seg.tokenUsage.reasoning_tokens }}</span
+                      >
+                      <span class="token-item token-completion"
+                        >输出：{{
+                          Math.max(
+                            0,
+                            (seg.tokenUsage.completion_tokens || 0) -
+                              (seg.tokenUsage.reasoning_tokens || 0)
+                          )
+                        }}</span
+                      >
+                      <span class="token-item token-total"
+                        >总消耗：{{ seg.tokenUsage.total_tokens }}</span
+                      >
+                    </template>
+                    <span v-if="seg.totalTime" class="token-item token-duration"
+                      >耗时：{{ formatDuration(seg.totalTime * 1000) }}</span
                     >
-                    <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning"
-                      >思考：{{ seg.tokenUsage.reasoning_tokens }}</span
-                    >
-                    <span class="token-item token-completion"
-                      >输出：{{
-                        Math.max(
-                          0,
-                          (seg.tokenUsage.completion_tokens || 0) -
-                            (seg.tokenUsage.reasoning_tokens || 0)
-                        )
-                      }}</span
-                    >
-                    <span class="token-item token-total"
-                      >总消耗：{{ seg.tokenUsage.total_tokens }}</span
-                    >
-                  </template>
-                  <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
+                    <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
+                  </span>
                   <NuistSvgIcon
                     :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
                     :size="16"
@@ -1113,6 +1117,7 @@ watch(
           gap: 6px;
           padding: 8px 12px;
           font-size: 12px;
+          line-height: 20px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
           cursor: pointer;
@@ -1127,46 +1132,41 @@ watch(
           .agent-block-label {
             flex: 0 0 auto;
           }
-          .agent-block-stat {
-            padding: 1px 8px;
-            border-radius: 10px;
-            font-size: 11px;
-            font-weight: 400;
-            background: var(--el-color-warning-light-9);
-            color: var(--el-color-warning);
-          }
 
           .token-item {
-            padding: 1px 8px;
-            border-radius: 10px;
             font-size: 11px;
             white-space: nowrap;
-            line-height: 1.6;
           }
 
           .token-prompt {
-            background: var(--el-color-primary-light-9);
             color: var(--el-color-primary);
           }
 
           .token-reasoning {
-            background: #b37feb20;
             color: #b37feb;
           }
 
           .token-completion {
-            background: var(--el-color-success-light-9);
             color: var(--el-color-success);
           }
 
           .token-total {
-            background: var(--el-fill-color);
             color: var(--el-text-color-primary);
-            font-weight: 600;
+            font-weight: 500;
+          }
+
+          .token-duration {
+            color: var(--el-text-color-secondary);
+          }
+
+          .header-right {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
           }
 
           .header-status {
-            margin-left: auto;
             font-size: 11px;
             font-weight: 400;
             color: var(--el-text-color-placeholder);

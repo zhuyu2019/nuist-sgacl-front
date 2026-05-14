@@ -60,6 +60,17 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'monitor',
+      name: 'Monitor',
+      component: '/system/monitor',
+      meta: {
+        title: 'menus.system.monitor',
+        icon: 'ri:monitor-line',
+        keepAlive: true,
+        roles: ['R_SUPER', 'R_ADMIN']
+      }
+    },
+    {
       path: 'user-center',
       name: 'UserCenter',
       component: '/system/user-center',
