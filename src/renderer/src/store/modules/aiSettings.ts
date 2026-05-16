@@ -17,6 +17,7 @@ export interface AiContextSettings {
   ragKnowledgeMode: 'auto' | 'manual'
   ragTopK: number
   ragMinScore: number
+  terminalPermission: 'ask' | 'trust' | 'disabled'
 }
 
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
@@ -36,7 +37,8 @@ const defaultSettings = (): AiContextSettings => ({
   ragKnowledgeId: undefined,
   ragKnowledgeMode: 'manual',
   ragTopK: 5,
-  ragMinScore: 0.65
+  ragMinScore: 0.65,
+  terminalPermission: 'ask'
 })
 
 export const useAiSettingsStore = defineStore(
@@ -75,6 +77,8 @@ export const useAiSettingsStore = defineStore(
       if (settings.ragKnowledgeMode !== undefined) current.ragKnowledgeMode = settings.ragKnowledgeMode
       if (settings.ragTopK !== undefined) current.ragTopK = settings.ragTopK
       if (settings.ragMinScore !== undefined) current.ragMinScore = settings.ragMinScore
+      if (settings.terminalPermission !== undefined)
+        current.terminalPermission = settings.terminalPermission
     }
 
     function setSortOrder(order: SortOrder) {

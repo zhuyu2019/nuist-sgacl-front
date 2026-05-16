@@ -113,6 +113,38 @@
       </ElScrollbar>
     </div>
 
+    <!-- 终端命令执行 -->
+    <template v-for="(seg, i) in segments || []" :key="i">
+      <div class="chain-block">
+        <div class="chain-block-header" @click="toggleTerminal(i)">
+          <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
+          <span>{{ seg.description || seg.command }}</span>
+          <span class="header-status">{{
+            seg.status === 'done' ? '已完成' :
+            seg.status === 'error' ? '失败' : '等待确认'
+          }}</span>
+          <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
+          <NuistSvgIcon
+            :icon="terminalOpen[i] !== false ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+            :size="16"
+          />
+        </div>
+        <div v-show="terminalOpen[i] !== false" class="terminal-content">
+          <div class="terminal-header">
+            <span class="terminal-prompt">$ {{ seg.command }}</span>
+            <span v-if="seg.exitCode != null" class="terminal-exit-code" :class="{ error: seg.exitCode !== 0 }">
+              exit {{ seg.exitCode }}
+            </span>
+          </div>
+          <pre v-if="seg.output" class="terminal-output"><code>{{ seg.output }}</code></pre>
+          <pre v-if="seg.stderr" class="terminal-output stderr"><code>{{ seg.stderr }}</code></pre>
+          <div v-if="!seg.output && !seg.stderr && seg.status === 'pending'" class="terminal-pending">
+            等待执行...
+          </div>
+        </div>
+      </div>
+    </template>
+
     <!-- 回复 -->
     <div v-if="mergedReply" class="chain-reply">
       {{ mergedReply }}
@@ -124,18 +156,35 @@
 import { ref, computed, reactive } from 'vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 
+interface AgentTerminalSegment {
+  type: 'terminal'
+  command: string
+  output?: string
+  stderr?: string
+  exitCode?: number | null
+  status: 'pending' | 'running' | 'done' | 'error'
+  description?: string
+  duration?: number
+}
+
 const props = defineProps<{
   messages: Api.AiManage.AgentMessage[]
   toolCallsDetail?: Api.AiManage.ToolCallDetail[]
+  segments?: AgentTerminalSegment[]
 }>()
 
 const showBefore = ref(true)
 const showTools = ref(true)
 const showAfter = ref(true)
 const toolOpen = reactive<Record<number, boolean>>({})
+const terminalOpen = reactive<Record<number, boolean>>({})
 
 function toggleTool(i: number) {
   toolOpen[i] = !toolOpen[i]
+}
+
+function toggleTerminal(i: number) {
+  terminalOpen[i] = !terminalOpen[i]
 }
 
 const hasAgentThinking = computed(() => {
@@ -494,6 +543,61 @@ const mergedReply = computed(() => {
     border: 1px solid var(--el-border-color-lighter);
     border-radius: 6px;
     margin-bottom: 6px;
+  }
+
+  .terminal-content {
+    background: #0d1117;
+    border-radius: 0 0 8px 8px;
+    padding: 12px 16px;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+
+      .terminal-prompt {
+        color: #00ff00;
+        font-size: 13px;
+      }
+
+      .terminal-exit-code {
+        font-size: 11px;
+        color: #8b949e;
+
+        &.error {
+          color: #ff5555;
+        }
+      }
+    }
+
+    .terminal-output {
+      margin: 0;
+      padding: 8px 12px;
+      background: #161b22;
+      border-radius: 6px;
+      max-height: 300px;
+      overflow: auto;
+
+      code {
+        color: #c9d1d9;
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+
+      &.stderr code {
+        color: #ff8b8b;
+      }
+    }
+
+    .terminal-pending {
+      color: #8b949e;
+      font-size: 12px;
+      padding: 8px 0;
+    }
   }
 }
 </style>

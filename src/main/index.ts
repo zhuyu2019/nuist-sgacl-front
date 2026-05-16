@@ -16,6 +16,7 @@ import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync } from 'fs'
 import { windowManager } from './window-manager'
 import { createSplash, closeSplash } from './splash'
+import { executeLocalTool } from './local-tool-executor'
 
 const maxInstances: Record<string, number> = {
   pdfReader: 0,
@@ -496,6 +497,13 @@ app.whenReady().then(() => {
 
   registerDownloadIpc()
   registerWindowIpc()
+
+  ipcMain.handle(
+    'local-tool:execute',
+    async (_event, args: { command: string; workdir?: string }) => {
+      return await executeLocalTool(args.command, args.workdir)
+    }
+  )
 
   createSplash()
   windowManager.create('login')

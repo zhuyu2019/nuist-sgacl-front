@@ -45,6 +45,16 @@ interface CitationInfo {
   kb_id: string
 }
 
+interface ToolcallDelegateInfo {
+  tool_call_id: string
+  name: string
+  label: string
+  icon: string
+  arguments: Record<string, any>
+  arguments_json: string
+  is_sensitive: boolean
+}
+
 interface StreamCallbacks {
   onChunk: (chunk: string) => void
   onDone: (data: { conversationId: string; messageId: string; usage?: UsageInfo }) => void
@@ -58,6 +68,7 @@ interface StreamCallbacks {
   onAgentProcessingEnd?: (info: { agent_name: string }) => void
   onCitations?: (citations: CitationInfo[]) => void
   onThinkingStart?: (data: { session_id: string; timestamp: number }) => void
+  onToolcallDelegate?: (data: ToolcallDelegateInfo) => void
 }
 
 export function useStreamResponse() {
@@ -120,7 +131,8 @@ export function useStreamResponse() {
       onAgentProcessingStart,
       onAgentProcessingEnd,
       onCitations,
-      onThinkingStart
+      onThinkingStart,
+      onToolcallDelegate
     } = callbacks
     isGenerating.value = true
 
@@ -234,6 +246,10 @@ export function useStreamResponse() {
 
               if (currentEvent === 'thinking_start' && onThinkingStart) {
                 onThinkingStart(data)
+              }
+
+              if (data.toolcall_delegate && onToolcallDelegate) {
+                onToolcallDelegate(data.toolcall_delegate)
               }
             } catch {
               // JSON 解析失败，忽略

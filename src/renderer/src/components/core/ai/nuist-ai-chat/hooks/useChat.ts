@@ -8,6 +8,7 @@ import {
 } from '@/api/ai-chat'
 import { useStreamResponse } from '@/hooks/useStreamResponse'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
+import { useLocalToolcall } from '@/hooks/useLocalToolcall'
 
 export function useChat(contextType = 'global', contextId?: string, initialConvId?: string) {
   const aiSettings = useAiSettingsStore()
@@ -21,6 +22,55 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
   const isAgentProcessing = ref(false)
 
   const { sendMessage: streamSendMessage, stopGeneration, isGenerating } = useStreamResponse()
+
+  // 注册终端执行结果回调——更新消息中的终端段
+  const { setOnResultCallback } = useLocalToolcall()
+  setOnResultCallback((result) => {
+    // 用 tool_call_id 精确匹配终端段（比 status 更可靠）
+    const targetId = result.tool_call_id
+    for (let mi = 0; mi < messages.value.length; mi++) {
+      const msg = messages.value[mi]
+      const segs = msg.segments || []
+      const segIdx = segs.findIndex(
+        (s: any) => s.type === 'terminal' && s.toolCallId === targetId
+      )
+      if (segIdx !== -1) {
+        const newSegs = [...segs]
+        newSegs[segIdx] = {
+          ...newSegs[segIdx],
+          status: result.status === 'done' ? 'done' : 'error',
+          output: result.stdout,
+          stderr: result.stderr,
+          exitCode: result.exit_code,
+          duration: result.duration_ms ? result.duration_ms / 1000 : undefined
+        }
+        msg.segments = newSegs
+        return
+      }
+    }
+    // 没找到对应 toolCallId 的终端段，按 status 兜底
+    for (let mi = 0; mi < messages.value.length; mi++) {
+      const msg = messages.value[mi]
+      const segs = msg.segments || []
+      const segIdx = segs.findIndex(
+        (s: any) => s.type === 'terminal' && s.status === 'pending'
+      )
+      if (segIdx !== -1) {
+        const newSegs = [...segs]
+        newSegs[segIdx] = {
+          ...newSegs[segIdx],
+          toolCallId: result.tool_call_id,
+          status: result.status === 'done' ? 'done' : 'error',
+          output: result.stdout,
+          stderr: result.stderr,
+          exitCode: result.exit_code,
+          duration: result.duration_ms ? result.duration_ms / 1000 : undefined
+        }
+        msg.segments = newSegs
+        return
+      }
+    }
+  })
 
   const loadConversations = async () => {
     try {
@@ -105,7 +155,12 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
             try {
               const rawCalls: any[] = JSON.parse(m.toolCalls)
 
-              const toolCalls = rawCalls.filter((c: any) => !c.is_agent)
+              const terminalCalls = rawCalls.filter(
+                (c: any) => c.function?.name === 'execute_terminal' || c.name === 'execute_terminal'
+              )
+              const toolCalls = rawCalls.filter(
+                (c: any) => !c.is_agent && c.function?.name !== 'execute_terminal' && c.name !== 'execute_terminal'
+              )
               const agentCalls = rawCalls.filter((c: any) => c.is_agent)
 
               if (toolCalls.length) {
@@ -125,6 +180,38 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
                   type: 'tool',
                   calls,
                   showToolCalls: false
+                })
+              }
+
+              for (const tc of terminalCalls) {
+                let args = {}
+                try {
+                  args =
+                    typeof tc.function?.arguments === 'string'
+                      ? JSON.parse(tc.function.arguments)
+                      : tc.function?.arguments || {}
+                } catch {}
+
+                let resultData = null
+                if (tc.result) {
+                  try {
+                    resultData = JSON.parse(tc.result)
+                  } catch {}
+                }
+
+                currentGroup.segments.push({
+                  _id: Date.now() + Math.random(),
+                  type: 'terminal',
+                  toolCallId: tc.id,
+                  command: (args as any).command || '',
+                  description: (args as any).description || '',
+                  workdir: (args as any).workdir || '',
+                  output: resultData?.stdout || '',
+                  stderr: resultData?.stderr || '',
+                  exitCode: resultData?.exit_code ?? null,
+                  status: tc.result ? (resultData?.exit_code === 0 ? 'done' : 'error') : 'pending',
+                  duration: resultData?.duration_ms ? resultData.duration_ms / 1000 : undefined,
+                  showTerminal: false
                 })
               }
 
@@ -328,7 +415,7 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
           const msg = messages.value[idx]
           const segs = msg.segments || []
 
-          const toolCalls = calls.filter((c: any) => c.category !== 'agent')
+          const toolCalls = calls.filter((c: any) => c.category !== 'agent' && c.name !== 'execute_terminal')
           const agentCalls = calls.filter((c: any) => c.category === 'agent')
 
           if (toolCalls.length) {
@@ -392,6 +479,31 @@ export function useChat(contextType = 'global', contextId?: string, initialConvI
               }
             }
           }
+          msg.segments = [...segs]
+        },
+        onToolcallDelegate: (data) => {
+          // Use singleton to trigger dialog or auto-execute
+          useLocalToolcall().onDelegate(data)
+
+          // Add terminal segment to streaming message
+          const idx = messages.value.findIndex((m) => m.id === streamingId.value)
+          if (idx === -1) return
+          const msg = messages.value[idx]
+          const segs = msg.segments || []
+
+          segs.push({
+            _id: Date.now() + Math.random(),
+            type: 'terminal',
+            toolCallId: data.tool_call_id,
+            command: data.arguments?.command || '',
+            description: data.arguments?.description || '',
+            workdir: data.arguments?.workdir || '',
+            output: '',
+            stderr: '',
+            exitCode: null,
+            status: 'pending',
+            showTerminal: true
+          })
           msg.segments = [...segs]
         },
         onUsage: (usage) => {

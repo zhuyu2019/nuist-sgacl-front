@@ -69,6 +69,47 @@
             :active="deepThinking"
             @click="deepThinking = !deepThinking"
           />
+          <ElDropdown
+            trigger="click"
+            placement="top-start"
+            @command="(val: string) => aiSettings.updateContextSettings('global', { terminalPermission: val as any })"
+          >
+            <AiActionButton
+              icon="ri:terminal-box-line"
+              :text="terminalLabel"
+              :type="terminalType"
+              :size="28"
+              :icon-size="14"
+              shape="rounded"
+              :radius="10"
+              bordered
+            />
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem command="ask" :class="{ 'is-active': terminalPermission === 'ask' }">
+                  <div class="dropdown-option">
+                    <NuistSvgIcon icon="ri:question-line" :size="14" />
+                    <span>每次询问</span>
+                    <NuistSvgIcon v-if="terminalPermission === 'ask'" icon="ri:check-line" :size="14" class="check-icon" />
+                  </div>
+                </ElDropdownItem>
+                <ElDropdownItem command="trust" :class="{ 'is-active': terminalPermission === 'trust' }">
+                  <div class="dropdown-option">
+                    <NuistSvgIcon icon="ri:flashlight-line" :size="14" />
+                    <span>完全托管</span>
+                    <NuistSvgIcon v-if="terminalPermission === 'trust'" icon="ri:check-line" :size="14" class="check-icon" />
+                  </div>
+                </ElDropdownItem>
+                <ElDropdownItem command="disabled" :class="{ 'is-active': terminalPermission === 'disabled' }">
+                  <div class="dropdown-option">
+                    <NuistSvgIcon icon="ri:forbid-line" :size="14" />
+                    <span>禁用</span>
+                    <NuistSvgIcon v-if="terminalPermission === 'disabled'" icon="ri:check-line" :size="14" class="check-icon" />
+                  </div>
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
         </template>
       </AiInput>
     </div>
@@ -80,6 +121,13 @@
     />
 
     <AiSettingsDialog v-model:visible="showSettingsDialog" context-type="global" />
+    <NuistLocalToolConfirm
+      :visible="showConfirm"
+      :delegate="confirmingDelegate"
+      @confirm="confirmAndExecute"
+      @cancel="cancelExecute"
+      @update:visible="showConfirm = $event"
+    />
   </div>
 </template>
 
@@ -97,6 +145,8 @@ import QuickActions from '@/components/core/ai/nuist-ai-assistant/modules/quick-
 import CitationRef from '@/components/core/ai/shared/citation-ref.vue'
 import { useChat } from './hooks/useChat'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
+import { useLocalToolcall } from '@/hooks/useLocalToolcall'
+import NuistLocalToolConfirm from '@/components/core/ai/shared/nuist-local-tool-confirm.vue'
 import './styles/index.scss'
 
 setCustomComponents('chat', {
@@ -139,6 +189,8 @@ const {
   deleteMessage
 } = useChat('global', undefined, props.initialConvId)
 
+const { showConfirm, confirmingDelegate, confirmAndExecute, cancelExecute } = useLocalToolcall()
+
 const inputRef = ref()
 const attachments = ref<AttachmentFile[]>([])
 const deepThinking = ref(useAiSettingsStore().getContextSettings('global').defaultThinking)
@@ -148,6 +200,17 @@ watch(
     deepThinking.value = val
   }
 )
+const aiSettings = useAiSettingsStore()
+const terminalPermission = computed(() => aiSettings.getContextSettings('global').terminalPermission)
+const terminalLabel = computed(() => {
+  const map: Record<string, string> = { ask: '每次询问', trust: '完全托管', disabled: '禁用' }
+  return map[terminalPermission.value] || '终端权限'
+})
+const terminalType = computed(() => {
+  const map: Record<string, string> = { ask: 'default', trust: 'success', disabled: 'info' }
+  return map[terminalPermission.value] || 'default'
+})
+
 const renameDialogVisible = ref(false)
 const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)

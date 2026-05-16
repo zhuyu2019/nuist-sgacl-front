@@ -86,7 +86,9 @@ const api = {
   saveCredentials: (username: string, password: string) =>
     ipcRenderer.invoke('save-credentials', username, password),
   loadCredentials: () => ipcRenderer.invoke('load-credentials'),
-  clearCredentials: () => ipcRenderer.invoke('clear-credentials')
+  clearCredentials: () => ipcRenderer.invoke('clear-credentials'),
+  executeLocalTool: (args: { command: string; workdir?: string }) =>
+    ipcRenderer.invoke('local-tool:execute', args)
 }
 
 if (process.contextIsolated) {

@@ -175,6 +175,37 @@
                   </div>
                 </ElScrollbar>
               </div>
+
+              <!-- 终端命令执行 -->
+              <div v-else-if="seg.type === 'terminal'" class="terminal-card">
+                <div class="terminal-card-header" @click="seg.showTerminal = !seg.showTerminal">
+                  <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
+                  <span>{{ seg.description || seg.command }}</span>
+                  <span class="header-status">{{
+                    seg.status === 'done' ? '已完成' :
+                    seg.status === 'error' ? '失败' : '等待确认'
+                  }}</span>
+                  <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
+                  <NuistSvgIcon
+                    :icon="seg.showTerminal ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                    :size="16"
+                  />
+                </div>
+                <div v-show="seg.showTerminal" class="terminal-card-body">
+                  <div class="terminal-line">
+                    <span class="terminal-prompt">$</span>
+                    <span class="terminal-command">{{ seg.command }}</span>
+                    <span v-if="seg.exitCode != null" :class="['terminal-exit', seg.exitCode !== 0 ? 'error' : '']">
+                      exit {{ seg.exitCode }}
+                    </span>
+                  </div>
+                  <pre v-if="seg.output" class="terminal-output"><code>{{ seg.output }}</code></pre>
+                  <pre v-if="seg.stderr" class="terminal-output stderr"><code>{{ seg.stderr }}</code></pre>
+                  <div v-if="!seg.output && !seg.stderr && seg.status === 'pending'" class="terminal-waiting">
+                    等待执行...
+                  </div>
+                </div>
+              </div>
             </template>
           </template>
 
@@ -1101,6 +1132,106 @@ watch(
                 opacity: 1;
               }
             }
+          }
+        }
+      }
+
+      .terminal-card {
+        margin-bottom: 8px;
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: 8px;
+        overflow: hidden;
+
+        .terminal-card-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 12px;
+          font-size: 12px;
+          font-weight: 500;
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          background: var(--el-fill-color-light);
+          border-bottom: 1px solid var(--el-border-color-lighter);
+          user-select: none;
+
+          &:hover {
+            background: var(--el-fill-color);
+          }
+
+          .header-status {
+            margin-left: auto;
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--el-text-color-placeholder);
+          }
+
+          .stat-badge {
+            font-size: 11px;
+            color: var(--el-text-color-placeholder);
+            white-space: nowrap;
+          }
+        }
+
+        .terminal-card-body {
+          background: #0d1117;
+          padding: 12px 16px;
+          font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+
+          .terminal-line {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+
+            .terminal-prompt {
+              color: #00ff00;
+              font-size: 13px;
+              flex-shrink: 0;
+              user-select: none;
+            }
+
+            .terminal-command {
+              color: #e0e0e0;
+              font-size: 13px;
+            }
+
+            .terminal-exit {
+              margin-left: auto;
+              font-size: 11px;
+              color: #8b949e;
+
+              &.error {
+                color: #ff5555;
+              }
+            }
+          }
+
+          .terminal-output {
+            margin: 0;
+            padding: 8px 12px;
+            background: #161b22;
+            border-radius: 6px;
+            max-height: 300px;
+            overflow: auto;
+
+            code {
+              color: #c9d1d9;
+              font-size: 12px;
+              line-height: 1.5;
+              white-space: pre-wrap;
+              word-break: break-all;
+            }
+
+            &.stderr code {
+              color: #ff8b8b;
+            }
+          }
+
+          .terminal-waiting {
+            color: #8b949e;
+            font-size: 12px;
+            padding: 4px 0;
           }
         }
       }
