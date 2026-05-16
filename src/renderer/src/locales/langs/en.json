@@ -321,7 +321,8 @@
       "paperLib": "Paper Library",
       "notebook": "Notebook",
       "flashcardlib": "Flashcard Library",
-      "flashcardLib": "Flashcard Library"
+      "flashcardLib": "Flashcard Library",
+      "latexproject": "LaTeX Project"
     },
     "help": {
       "title": "Help Center",

@@ -349,7 +349,7 @@
     </TransitionGroup>
   </ElScrollbar>
 
-  <NuistExportProgress
+  <NuistProgressDialog
     v-model="exportVisible"
     :progress="exportProgress"
     :message="exportMessage"
@@ -362,7 +362,7 @@ import MarkdownRender from 'markstream-vue'
 import 'markstream-vue/index.css'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
-import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
 import { useTaskStore } from '@/store/modules/task'
 import { fetchTaskStatus } from '@/api/knowledge'
 import request from '@/utils/http'

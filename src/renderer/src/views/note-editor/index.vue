@@ -59,7 +59,7 @@
     </div>
     <EditorSettingsDialog v-model:visible="showSettingsDialog" />
 
-    <NuistExportProgress
+    <NuistProgressDialog
       v-model="exportVisible"
       :progress="exportProgress"
       :message="exportMessage"
@@ -85,7 +85,7 @@ import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 import { useStudyTimer } from '@/hooks/useStudyTimer'
 import { fetchTaskStatus } from '@/api/knowledge'
 import { useTaskStore } from '@/store/modules/task'
-import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
 
 defineOptions({ name: 'NoteEditor' })
 

@@ -81,7 +81,7 @@
       @success="handleAddDocSuccess"
     />
 
-    <NuistExportProgress
+    <NuistProgressDialog
       v-model="taskProgressVisible"
       title="正在处理文档..."
       :progress="taskProgress"
@@ -104,7 +104,7 @@ import {
 import { fetchGetDictDataByType } from '@/api/system-manage'
 import { ElTag, ElMessageBox, ElMessage } from 'element-plus'
 import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
-import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
 import { fetchTaskStatus } from '@/api/knowledge'
 import { useTaskStore } from '@/store/modules/task'
 import KbDialog from './modules/kb-dialog.vue'

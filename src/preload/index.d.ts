@@ -31,6 +31,7 @@ interface Api {
   removeNavigateMainListeners: () => void
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) => void
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
+  openLatexEditor: (params: { projectId: string }) => void
   updateMaxInstances: (type: string, count: number) => void
   openDownloadWindow: (url?: string, name?: string) => void
   openAiAssistant: (convId?: string) => void

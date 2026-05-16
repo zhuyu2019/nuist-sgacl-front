@@ -21,6 +21,8 @@ const api = {
     ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId, convId),
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) =>
     ipcRenderer.send('open-note-editor', { notebookId, noteId, convId }),
+  openLatexEditor: (params: { projectId: string }) =>
+    ipcRenderer.send('open-latex-editor', params),
   updateMaxInstances: (type: string, count: number) =>
     ipcRenderer.invoke('update-max-instances', type, count),
   openDownloadWindow: (url?: string, name?: string) =>

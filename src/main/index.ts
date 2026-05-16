@@ -19,7 +19,8 @@ import { createSplash, closeSplash } from './splash'
 
 const maxInstances: Record<string, number> = {
   pdfReader: 0,
-  noteEditor: 0
+  noteEditor: 0,
+  latexEditor: 0
 }
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
@@ -377,7 +378,7 @@ function registerWindowIpc(): void {
   })
 
   ipcMain.handle('update-max-instances', (_, type: string, count: number) => {
-    if (type === 'pdfReader' || type === 'noteEditor') {
+    if (type === 'pdfReader' || type === 'noteEditor' || type === 'latexEditor') {
       maxInstances[type] = count
     }
     return true
@@ -413,6 +414,12 @@ function registerWindowIpc(): void {
     const params: Record<string, string> = {}
     if (convId) params.convId = convId
     windowManager.create('aiAssistant', params)
+  })
+
+  ipcMain.on('open-latex-editor', (_, params: { projectId: string }) => {
+    enforceMaxInstances('latexEditor')
+    const { projectId } = params
+    windowManager.create('latexEditor', { projectId })
   })
 
   ipcMain.handle('get-theme', () => {

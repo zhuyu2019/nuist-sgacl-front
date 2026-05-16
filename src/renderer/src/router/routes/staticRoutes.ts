@@ -43,6 +43,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'AI 助手', isHideTab: true }
   },
   {
+    path: '/latex-editor',
+    name: 'LatexEditor',
+    component: () => import('@views/latex-editor/index.vue'),
+    meta: { title: 'LaTeX编辑器', isHideTab: true }
+  },
+  {
     path: '/auth/login',
     name: 'Login',
     component: () => import('@views/auth/login/index.vue'),

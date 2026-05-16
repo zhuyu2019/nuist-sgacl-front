@@ -4,3 +4,4 @@
  */
 
 export * from './echarts'
+export { registerLatexLanguage, unregisterLatexLanguage, latexLanguage, LATEX_ENVIRONMENTS } from './monaco-latex'

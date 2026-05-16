@@ -24,7 +24,7 @@
 
 <script setup lang="ts">
 import { watch } from 'vue'
-defineOptions({ name: 'NuistExportProgress' })
+defineOptions({ name: 'NuistProgressDialog' })
 
 const props = withDefaults(
   defineProps<{

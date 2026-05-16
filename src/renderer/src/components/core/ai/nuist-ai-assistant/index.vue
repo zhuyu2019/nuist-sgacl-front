@@ -80,7 +80,7 @@
       </template>
     </AiMessageList>
 
-    <NuistExportProgress
+    <NuistProgressDialog
       v-model="exportVisible"
       :progress="exportProgress"
       :message="exportMessage"
@@ -124,7 +124,7 @@ import AiMessageList from '@/components/core/ai/shared/ai-message-list.vue'
 import AiInput from '@/components/core/ai/shared/ai-input.vue'
 import AiSettingsDialog from '@/components/core/ai/shared/ai-settings-dialog.vue'
 import AiActionButton from '@/components/core/ai/ai-action-button.vue'
-import NuistExportProgress from '@/components/core/progress/nuist-export-progress/index.vue'
+import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
 import CitationRef from '@/components/core/ai/shared/citation-ref.vue'
 import { useTaskStore } from '@/store/modules/task'
 import { fetchTaskStatus } from '@/api/knowledge'

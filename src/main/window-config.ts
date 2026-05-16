@@ -12,7 +12,7 @@ export function getDefaultBgColor(): string {
   return nativeTheme.shouldUseDarkColors ? THEME_BG.dark : THEME_BG.light
 }
 
-export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEditor' | 'aiAssistant'
+export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEditor' | 'aiAssistant' | 'latexEditor'
 
 export interface WindowConfig {
   width: number
@@ -66,6 +66,14 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     resizable: true,
     route: '/ai-assistant',
     single: true
+  },
+  latexEditor: {
+    width: 1600,
+    height: 900,
+    minWidth: 1200,
+    resizable: true,
+    route: '/latex-editor',
+    single: false
   }
 }
 
