@@ -218,18 +218,18 @@
                         exit {{ seg.exitCode }}
                       </span>
                     </div>
-                    <div v-if="seg.output" class="terminal-output">
+                    <div v-if="getTerminalOutput(seg)" class="terminal-output">
                       <ElScrollbar max-height="300px">
-                        <pre><code>{{ seg.output }}</code></pre>
+                        <pre><code>{{ getTerminalOutput(seg) }}</code></pre>
                       </ElScrollbar>
                     </div>
-                    <div v-if="seg.stderr" class="terminal-output stderr">
+                    <div v-if="getTerminalStderr(seg)" class="terminal-output stderr">
                       <ElScrollbar max-height="300px">
-                        <pre><code>{{ seg.stderr }}</code></pre>
+                        <pre><code>{{ getTerminalStderr(seg) }}</code></pre>
                       </ElScrollbar>
                     </div>
                     <div
-                      v-if="!seg.output && !seg.stderr && seg.status === 'pending'"
+                      v-if="!hasTerminalResult(seg) && seg.status === 'pending'"
                       class="terminal-waiting"
                     >
                       等待执行...
@@ -455,11 +455,23 @@ interface ToolRound {
 
 interface Segment {
   _id: number
-  type: 'thinking' | 'tool' | 'agent'
+  type: 'thinking' | 'tool' | 'agent' | 'terminal'
   thinkingContent?: string
   showThinking?: boolean
   calls?: ToolCallItem[]
   showToolCalls?: boolean
+  // 终端调用
+  toolCallId?: string
+  command?: string
+  description?: string
+  workdir?: string
+  output?: string
+  stdout?: string
+  stderr?: string
+  exitCode?: number | null
+  status?: 'pending' | 'running' | 'done' | 'error'
+  duration?: number
+  showTerminal?: boolean
   // Agent 相关
   agentName?: string
   label?: string
@@ -558,6 +570,18 @@ const formatTime = (time?: string): string => {
   const month = date.getMonth() + 1
   const day = date.getDate()
   return `${month}/${day} ${timeStr}`
+}
+
+const getTerminalOutput = (seg: Segment): string => {
+  return seg.output || seg.stdout || ''
+}
+
+const getTerminalStderr = (seg: Segment): string => {
+  return seg.stderr || ''
+}
+
+const hasTerminalResult = (seg: Segment): boolean => {
+  return Boolean(getTerminalOutput(seg) || getTerminalStderr(seg))
 }
 
 const taskStore = useTaskStore()
