@@ -1,155 +1,174 @@
 <template>
   <div class="agent-chain">
     <ChainSegment v-if="beforeThinking" branch dot-color="blue">
-    <!-- 思考（工具调用前） -->
-    <div class="chain-block">
-      <div class="chain-block-header" @click="showBefore = !showBefore">
-        <NuistSvgIcon icon="ri:atom-line" :size="16" />
-        <span>{{ showBefore ? '收起思考过程' : '查看思考过程' }}</span>
-        <span v-if="hasAgentThinking" class="agent-thinking-tag">子助手思考中</span>
-        <NuistSvgIcon
-          :icon="showBefore ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-          :size="16"
-        />
+      <!-- 思考（工具调用前） -->
+      <div class="chain-block">
+        <div class="chain-block-header" @click="showBefore = !showBefore">
+          <NuistSvgIcon icon="ri:atom-line" :size="16" />
+          <span>{{ showBefore ? '收起思考过程' : '查看思考过程' }}</span>
+          <span v-if="hasAgentThinking" class="agent-thinking-tag">子助手思考中</span>
+          <NuistSvgIcon
+            :icon="showBefore ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+            :size="16"
+          />
+        </div>
+        <ElScrollbar
+          v-show="showBefore"
+          :class="['chain-block-content', { 'agent-thinking-content': hasAgentThinking }]"
+          max-height="300px"
+        >
+          {{ beforeThinking }}
+        </ElScrollbar>
       </div>
-      <ElScrollbar
-        v-show="showBefore"
-        :class="['chain-block-content', { 'agent-thinking-content': hasAgentThinking }]"
-        max-height="300px"
-      >
-        {{ beforeThinking }}
-      </ElScrollbar>
-    </div>
     </ChainSegment>
 
     <ChainSegment v-if="mergedToolCalls.length" branch dot-color="blue">
-    <!-- 工具调用 -->
-    <div class="chain-block">
-      <div class="chain-block-header" @click="showTools = !showTools">
-        <NuistSvgIcon icon="ri:tools-line" :size="16" />
-        <span>工具调用</span>
-        <span class="header-status">{{ mergedToolCalls.length }} 项</span>
-        <span v-if="totalDuration" class="stat-badge" @click.stop="showStatsDetail = !showStatsDetail">{{ totalDuration }}</span>
-        <span v-if="totalTokens" class="stat-badge" @click.stop="showStatsDetail = !showStatsDetail">{{ totalTokens }}</span>
-        <NuistSvgIcon
-          :icon="showTools ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-          :size="16"
-        />
-      </div>
-      <!-- 统计详情展开面板 -->
-      <div class="stats-detail-panel" :class="{ 'is-open': showStatsDetail }">
-        <div class="stats-summary-grid">
-          <div class="stats-summary-item">
-            <span class="stats-label">总耗时</span>
-            <span class="stats-value">{{ totalDuration || '0s' }}</span>
-          </div>
-          <div class="stats-summary-item">
-            <span class="stats-label">输入</span>
-            <span class="stats-value">{{ inputTokens }}</span>
-          </div>
-          <div class="stats-summary-item">
-            <span class="stats-label">输出</span>
-            <span class="stats-value">{{ outputTokens }}</span>
-          </div>
-        </div>
-        <div v-if="props.toolCallsDetail?.length" class="stats-tool-list">
-          <div class="stats-tool-list-title">工具调用</div>
-          <div v-for="(d, i) in props.toolCallsDetail" :key="i" class="stats-tool-item">
-            <NuistSvgIcon
-              :icon="d.success ? 'ri:checkbox-circle-line' : 'ri:close-circle-line'"
-              :size="13"
-              class="stats-tool-status"
-              :class="d.success ? 'is-success' : 'is-error'"
-            />
-            <span class="stats-tool-name">{{ d.name }}</span>
-            <span class="is-spacer" />
-            <span class="stats-tool-duration">{{ d.duration.toFixed(1) }}s</span>
-          </div>
-        </div>
-      </div>
-      <div v-show="showTools" class="chain-block-body">
-        <div
-          v-for="(tc, i) in mergedToolCalls"
-          :key="i"
-          class="chain-tool-row"
-          @click="toggleTool(i)"
-        >
-          <div class="chain-row-main">
-            <NuistSvgIcon icon="ri:tools-line" :size="14" class="tool-icon" />
-            <span class="chain-tc-label">{{ tc.name }}</span>
-            <span class="chain-tc-args">{{ tc.args }}</span>
-            <span class="spacer" />
-            <span v-if="tc.result" class="status-badge is-done">
-              <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
-            </span>
-            <NuistSvgIcon
-              v-if="tc.result"
-              :icon="toolOpen[i] ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-              :size="14"
-              class="expand-icon"
-            />
-          </div>
-          <ElScrollbar
-            v-if="toolOpen[i] && tc.result"
-            class="chain-row-result"
-            max-height="120px"
-            @click.stop
+      <!-- 工具调用 -->
+      <div class="chain-block">
+        <div class="chain-block-header" @click="showTools = !showTools">
+          <NuistSvgIcon icon="ri:tools-line" :size="16" />
+          <span>工具调用</span>
+          <span class="header-status">{{ mergedToolCalls.length }} 项</span>
+          <span
+            v-if="totalDuration"
+            class="stat-badge"
+            @click.stop="showStatsDetail = !showStatsDetail"
+            >{{ totalDuration }}</span
           >
-            {{ tc.result }}
-          </ElScrollbar>
+          <span
+            v-if="totalTokens"
+            class="stat-badge"
+            @click.stop="showStatsDetail = !showStatsDetail"
+            >{{ totalTokens }}</span
+          >
+          <NuistSvgIcon
+            :icon="showTools ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+            :size="16"
+          />
+        </div>
+        <!-- 统计详情展开面板 -->
+        <div class="stats-detail-panel" :class="{ 'is-open': showStatsDetail }">
+          <div class="stats-summary-grid">
+            <div class="stats-summary-item">
+              <span class="stats-label">总耗时</span>
+              <span class="stats-value">{{ totalDuration || '0s' }}</span>
+            </div>
+            <div class="stats-summary-item">
+              <span class="stats-label">输入</span>
+              <span class="stats-value">{{ inputTokens }}</span>
+            </div>
+            <div class="stats-summary-item">
+              <span class="stats-label">输出</span>
+              <span class="stats-value">{{ outputTokens }}</span>
+            </div>
+          </div>
+          <div v-if="props.toolCallsDetail?.length" class="stats-tool-list">
+            <div class="stats-tool-list-title">工具调用</div>
+            <div v-for="(d, i) in props.toolCallsDetail" :key="i" class="stats-tool-item">
+              <NuistSvgIcon
+                :icon="d.success ? 'ri:checkbox-circle-line' : 'ri:close-circle-line'"
+                :size="13"
+                class="stats-tool-status"
+                :class="d.success ? 'is-success' : 'is-error'"
+              />
+              <span class="stats-tool-name">{{ d.name }}</span>
+              <span class="is-spacer" />
+              <span class="stats-tool-duration">{{ d.duration.toFixed(1) }}s</span>
+            </div>
+          </div>
+        </div>
+        <div v-show="showTools" class="chain-block-body">
+          <div
+            v-for="(tc, i) in mergedToolCalls"
+            :key="i"
+            class="chain-tool-row"
+            @click="toggleTool(i)"
+          >
+            <div class="chain-row-main">
+              <NuistSvgIcon icon="ri:tools-line" :size="14" class="tool-icon" />
+              <span class="chain-tc-label">{{ tc.name }}</span>
+              <span class="chain-tc-args">{{ tc.args }}</span>
+              <span class="spacer" />
+              <span v-if="tc.result" class="status-badge is-done">
+                <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+              </span>
+              <NuistSvgIcon
+                v-if="tc.result"
+                :icon="toolOpen[i] ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                :size="14"
+                class="expand-icon"
+              />
+            </div>
+            <ElScrollbar
+              v-if="toolOpen[i] && tc.result"
+              class="chain-row-result"
+              max-height="120px"
+              @click.stop
+            >
+              {{ tc.result }}
+            </ElScrollbar>
+          </div>
         </div>
       </div>
-    </div>
     </ChainSegment>
 
     <ChainSegment v-if="afterThinking" branch dot-color="blue">
-    <!-- 思考（工具调用后） -->
-    <div class="chain-block">
-      <div class="chain-block-header" @click="showAfter = !showAfter">
-        <NuistSvgIcon icon="ri:atom-line" :size="16" />
-        <span>{{ showAfter ? '收起思考过程' : '查看思考过程' }}</span>
-        <NuistSvgIcon
-          :icon="showAfter ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-          :size="16"
-        />
+      <!-- 思考（工具调用后） -->
+      <div class="chain-block">
+        <div class="chain-block-header" @click="showAfter = !showAfter">
+          <NuistSvgIcon icon="ri:atom-line" :size="16" />
+          <span>{{ showAfter ? '收起思考过程' : '查看思考过程' }}</span>
+          <NuistSvgIcon
+            :icon="showAfter ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+            :size="16"
+          />
+        </div>
+        <ElScrollbar v-show="showAfter" class="chain-block-content" max-height="300px">
+          {{ afterThinking }}
+        </ElScrollbar>
       </div>
-      <ElScrollbar v-show="showAfter" class="chain-block-content" max-height="300px">
-        {{ afterThinking }}
-      </ElScrollbar>
-    </div>
     </ChainSegment>
 
     <!-- 终端命令执行 -->
     <template v-for="(seg, i) in segments || []" :key="i">
       <ChainSegment branch dot-color="blue">
-      <div class="chain-block">
-        <div class="chain-block-header" @click="toggleTerminal(i)">
-          <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
-          <span>{{ seg.description || seg.command }}</span>
-          <span class="header-status">{{
-            seg.status === 'done' ? '已完成' :
-            seg.status === 'error' ? '失败' : '等待确认'
-          }}</span>
-          <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
-          <NuistSvgIcon
-            :icon="terminalOpen[i] !== false ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-            :size="16"
-          />
-        </div>
-        <div v-show="terminalOpen[i] !== false" class="terminal-content">
-          <div class="terminal-header">
-            <span class="terminal-prompt">$ {{ seg.command }}</span>
-            <span v-if="seg.exitCode != null" class="terminal-exit-code" :class="{ error: seg.exitCode !== 0 }">
-              exit {{ seg.exitCode }}
-            </span>
+        <div class="chain-block">
+          <div class="chain-block-header" @click="toggleTerminal(i)">
+            <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
+            <span>{{ seg.description || seg.command }}</span>
+            <span class="header-status">{{
+              seg.status === 'done' ? '已完成' : seg.status === 'error' ? '失败' : '等待确认'
+            }}</span>
+            <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
+            <NuistSvgIcon
+              :icon="terminalOpen[i] !== false ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+              :size="16"
+            />
           </div>
-          <pre v-if="seg.output" class="terminal-output"><code>{{ seg.output }}</code></pre>
-          <pre v-if="seg.stderr" class="terminal-output stderr"><code>{{ seg.stderr }}</code></pre>
-          <div v-if="!seg.output && !seg.stderr && seg.status === 'pending'" class="terminal-pending">
-            等待执行...
+          <div v-show="terminalOpen[i] !== false" class="terminal-content">
+            <div class="terminal-header">
+              <span class="terminal-prompt">$ {{ seg.command }}</span>
+              <span
+                v-if="seg.exitCode != null"
+                class="terminal-exit-code"
+                :class="{ error: seg.exitCode !== 0 }"
+              >
+                exit {{ seg.exitCode }}
+              </span>
+            </div>
+            <pre v-if="seg.output" class="terminal-output"><code>{{ seg.output }}</code></pre>
+            <pre
+              v-if="seg.stderr"
+              class="terminal-output stderr"
+            ><code>{{ seg.stderr }}</code></pre>
+            <div
+              v-if="!seg.output && !seg.stderr && seg.status === 'pending'"
+              class="terminal-pending"
+            >
+              等待执行...
+            </div>
           </div>
         </div>
-      </div>
       </ChainSegment>
     </template>
 
@@ -307,14 +326,14 @@ const mergedReply = computed(() => {
 
   .chain-block {
     position: relative;
-    margin: 3px 0;
+    margin: 1px 0;
 
     .chain-block-header {
       display: flex;
       align-items: center;
       gap: 6px;
       position: relative;
-      padding: 6px 20px 6px 0;
+      padding: 4px 20px 4px 0;
       font-size: 12px;
       color: var(--el-text-color-secondary);
       cursor: pointer;
@@ -496,7 +515,10 @@ const mergedReply = computed(() => {
   .stats-detail-panel {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.35s ease, opacity 0.3s ease, padding 0.3s ease;
+    transition:
+      max-height 0.35s ease,
+      opacity 0.3s ease,
+      padding 0.3s ease;
     opacity: 0;
     padding: 0 12px;
     background: var(--el-bg-color);

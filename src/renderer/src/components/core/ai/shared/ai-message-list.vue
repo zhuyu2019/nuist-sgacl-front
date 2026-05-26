@@ -923,14 +923,14 @@ watch(
 
       .thinking-block {
         width: 100%;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
 
         .thinking-header {
           display: flex;
           align-items: center;
           gap: 6px;
           position: relative;
-          padding: 6px 20px 6px 0;
+          padding: 4px 20px 4px 0;
           font-size: 12px;
           color: var(--el-text-color-secondary);
           cursor: pointer;
@@ -971,14 +971,14 @@ watch(
 
       .tool-calls-card {
         width: 100%;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
 
         .tool-calls-header {
           display: flex;
           align-items: center;
           gap: 6px;
           position: relative;
-          padding: 6px 20px 6px 0;
+          padding: 4px 20px 4px 0;
           font-size: 12px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
@@ -1013,7 +1013,7 @@ watch(
         }
 
         .card-body {
-          padding: 4px 0;
+          padding: 2px 0;
 
           :deep(.el-scrollbar__wrap) {
             max-height: 420px;
@@ -1196,14 +1196,14 @@ watch(
 
       .terminal-card {
         width: 100%;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
 
         .terminal-card-header {
           display: flex;
           align-items: center;
           gap: 6px;
           position: relative;
-          padding: 6px 20px 6px 0;
+          padding: 4px 20px 4px 0;
           font-size: 12px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
@@ -1240,7 +1240,7 @@ watch(
 
         .terminal-card-body {
           background: #0d1117;
-          padding: 12px 16px;
+          padding: 10px 14px;
           font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
 
           .terminal-line {
@@ -1303,14 +1303,14 @@ watch(
 
       .agent-block {
         width: 100%;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
 
         .agent-block-header {
           display: flex;
           align-items: center;
           gap: 6px;
           position: relative;
-          padding: 6px 20px 6px 0;
+          padding: 4px 20px 4px 0;
           font-size: 12px;
           line-height: 20px;
           font-weight: 500;
