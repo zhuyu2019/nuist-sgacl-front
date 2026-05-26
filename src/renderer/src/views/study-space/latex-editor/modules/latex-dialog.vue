@@ -7,18 +7,18 @@
     :close-on-click-modal="false"
   >
     <ElForm ref="formRef" :model="formData" :rules="rules" label-width="100px">
-      <!-- 项目名称 -->
-      <ElFormItem label="项目名称" prop="name">
-        <ElInput v-model="formData.name" placeholder="请输入项目名称" />
+      <!-- 文稿名称 -->
+      <ElFormItem label="文稿名称" prop="name">
+        <ElInput v-model="formData.name" placeholder="请输入文稿名称" />
       </ElFormItem>
 
-      <!-- 项目描述 -->
+      <!-- 文稿描述 -->
       <ElFormItem label="描述" prop="description">
         <ElInput
           v-model="formData.description"
           type="textarea"
           :rows="4"
-          placeholder="请输入项目描述（可选）"
+          placeholder="请输入文稿描述（可选）"
         />
       </ElFormItem>
 
@@ -71,7 +71,7 @@ const dialogVisible = computed({
 const dialogType = computed(() => props.type)
 
 const TEMPLATE_OPTIONS = [
-  { label: '空白项目', value: 'blank', description: '从零开始' },
+  { label: '空白文稿', value: 'blank', description: '从零开始' },
   { label: '学术论文', value: 'academic-paper', description: '学术论文模板' },
   { label: '简历', value: 'resume', description: '个人简历模板' },
   { label: '报告', value: 'report', description: '通用报告模板' }
@@ -90,7 +90,7 @@ const formData = reactive({
 
 const rules: FormRules = {
   name: [
-    { required: true, message: '请输入项目名称', trigger: 'blur' },
+    { required: true, message: '请输入文稿名称', trigger: 'blur' },
     { min: 1, max: 200, message: '长度在 1 到 200 个字符', trigger: 'blur' }
   ]
 }
@@ -132,7 +132,7 @@ const handleSubmit = async () => {
     dialogVisible.value = false
     emit('submit')
   } catch (error) {
-    console.error('创建项目失败:', error)
+    console.error('创建文稿失败:', error)
   } finally {
     submitting.value = false
   }

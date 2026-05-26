@@ -320,10 +320,10 @@
       "paperlib": "Paper Library",
       "paperLib": "Paper Library",
       "notebook": "Notebook",
-      "projectRep": "Project Repository",
+      "projectRep": "Project Library",
       "flashcardlib": "Flashcard Library",
       "flashcardLib": "Flashcard Library",
-      "latexproject": "LaTeX Project"
+      "latexproject": "Manuscript Library"
     },
     "help": {
       "title": "Help Center",

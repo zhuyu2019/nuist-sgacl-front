@@ -320,10 +320,10 @@
       "paperlib": "论文库",
       "paperLib": "论文库",
       "notebook": "笔记库",
-      "projectRep": "项目仓库",
+      "projectRep": "项目库",
       "flashcardlib": "闪卡库",
       "flashcardLib": "闪卡库",
-      "latexproject": "LaTeX 项目"
+      "latexproject": "文稿库"
     },
     "help": {
       "title": "帮助"

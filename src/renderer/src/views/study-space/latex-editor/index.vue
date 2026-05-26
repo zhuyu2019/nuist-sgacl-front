@@ -10,7 +10,7 @@
       <NuistTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left>
           <ElSpace wrap>
-            <ElButton @click="showDialog('add')" v-ripple>创建 LaTeX 项目</ElButton>
+            <ElButton @click="showDialog('add')" v-ripple>创建文稿</ElButton>
           </ElSpace>
         </template>
       </NuistTableHeader>
@@ -89,7 +89,7 @@ const {
       { type: 'index', width: 60, label: '序号', align: 'center' },
       {
         prop: 'name',
-        label: '项目名称',
+        label: '文稿名称',
         minWidth: 180,
         align: 'center',
         showOverflowTooltip: true
@@ -176,8 +176,8 @@ const openProject = (row: LatexProjectItem) => {
 const deleteProject = async (row: LatexProjectItem) => {
   try {
     await ElMessageBox.confirm(
-      `确定要删除 LaTeX 项目 "${row.name}" 吗？删除后项目内所有文件将被删除。`,
-      '删除项目',
+      `确定要删除文稿 "${row.name}" 吗？删除后文稿内所有文件将被删除。`,
+      '删除文稿',
       {
         confirmButtonText: '确定',
         cancelButtonText: '取消',
@@ -189,7 +189,7 @@ const deleteProject = async (row: LatexProjectItem) => {
     getData()
   } catch (error: any) {
     if (error !== 'cancel') {
-      console.error('删除项目失败:', error)
+      console.error('删除文稿失败:', error)
     }
   }
 }

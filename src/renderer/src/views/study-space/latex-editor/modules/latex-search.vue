@@ -39,7 +39,7 @@ const formItems = computed(() => [
     label: '名称',
     key: 'name',
     type: 'input',
-    placeholder: '请输入项目名称',
+    placeholder: '请输入文稿名称',
     clearable: true
   }
 ])
