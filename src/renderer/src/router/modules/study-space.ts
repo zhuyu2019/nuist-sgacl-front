@@ -33,17 +33,6 @@ export const studySpaceRoutes: AppRouteRecord = {
       }
     },
     {
-      path: 'project-rep',
-      name: 'ProjectRep',
-      component: '/study-space/projectRep',
-      meta: {
-        title: 'menus.studyspace.projectRep',
-        icon: 'ri:folder-3-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
-      }
-    },
-    {
       path: 'flashcard',
       name: 'FlashcardLib',
       component: '/study-space/flashcard',
@@ -61,6 +50,17 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.latexproject',
         icon: 'ri:file-edit-line',
+        keepAlive: true,
+        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+      }
+    },
+    {
+      path: 'project-rep',
+      name: 'ProjectRep',
+      component: '/study-space/projectRep',
+      meta: {
+        title: 'menus.studyspace.projectRep',
+        icon: 'ri:folder-3-line',
         keepAlive: true,
         roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
       }
