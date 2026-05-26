@@ -890,6 +890,10 @@ watch(
         }
       }
 
+      .message-header + :deep(.chain-segment)::before {
+        top: calc(var(--chain-dot-top) + 3px);
+      }
+
       .message-bubble {
         display: block;
         box-sizing: border-box;
