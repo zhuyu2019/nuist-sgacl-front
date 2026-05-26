@@ -1,62 +1,13 @@
 /**
- * 快速入口配置
- * 包含：应用列表、快速链接等配置
+ * 快捷入口配置。
+ *
+ * 主导航已收敛为前端静态业务菜单，避免保留模板示例或已移除路由的快捷入口。
  */
-import { WEB_LINKS } from '@/utils/constants'
 import type { FastEnterConfig } from '@/types/config'
 
 const fastEnterConfig: FastEnterConfig = {
-  // 显示条件（屏幕宽度）
   minWidth: 1200,
-  // 应用列表
-  applications: [
-    {
-      name: '工作台',
-      description: '系统概览与数据统计',
-      icon: 'ri:pie-chart-line',
-      iconColor: '#377dff',
-      enabled: true,
-      order: 1,
-      routeName: 'Console'
-    },
-    {
-      name: '分析页',
-      description: '数据分析与可视化',
-      icon: 'ri:game-line',
-      iconColor: '#ff3b30',
-      enabled: true,
-      order: 2,
-      routeName: 'Analysis'
-    },
-    {
-      name: '礼花效果',
-      description: '动画特效展示',
-      icon: 'ri:loader-line',
-      iconColor: '#7A7FFF',
-      enabled: true,
-      order: 3,
-      routeName: 'Fireworks'
-    },
-    {
-      name: '聊天',
-      description: '即时通讯功能',
-      icon: 'ri:user-line',
-      iconColor: '#13DEB9',
-      enabled: true,
-      order: 4,
-      routeName: 'Chat'
-    },
-    {
-      name: '哔哩哔哩',
-      description: '技术分享与交流',
-      icon: 'ri:bilibili-line',
-      iconColor: '#FB7299',
-      enabled: true,
-      order: 5,
-      link: WEB_LINKS.BILIBILI
-    }
-  ],
-  // 快速链接
+  applications: [],
   quickLinks: [
     {
       name: '登录',
