@@ -48,6 +48,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'LaTeX编辑器', isHideTab: true }
   },
   {
+    path: '/tiptap-editor-test',
+    name: 'TiptapEditorTest',
+    component: () => import('@views/tiptap-editor-test/index.vue'),
+    meta: { title: 'TipTap 编辑器测试', isHideTab: true }
+  },
+  {
     path: '/auth/login',
     name: 'Login',
     component: () => import('@views/auth/login/index.vue'),
