@@ -49,8 +49,9 @@ defineProps<{
   background: var(--el-color-primary);
   z-index: 1;
 }
+.chain-segment:first-child::before,
 .chain-segment.is-branch:first-child::before {
-  top: var(--chain-dot-top);
+  top: calc(var(--chain-dot-top) + 3px);
 }
 .chain-segment.is-branch:last-child::before {
   width: 16px;
