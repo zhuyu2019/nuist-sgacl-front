@@ -33,7 +33,7 @@
           </div>
         </div>
         <ul class="py-4 mt-3 border-t border-g-300/80">
-          <li class="btn-item" @click="goPage('/system/user-center')">
+          <li class="btn-item" @click="goPage('/user-center')">
             <NuistSvgIcon icon="ri:user-3-line" />
             <span>{{ $t('topBar.user.userCenter') }}</span>
           </li>
@@ -60,7 +60,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/store/modules/user'
-import { WEB_LINKS } from '@/utils/constants'
+import { useWorktabStore } from '@/store/modules/worktab'
 import { mittBus } from '@/utils/sys'
 
 defineOptions({ name: 'NuistUserMenu' })
