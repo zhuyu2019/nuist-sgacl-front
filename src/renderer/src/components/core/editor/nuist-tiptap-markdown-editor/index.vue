@@ -168,6 +168,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
@@ -178,6 +179,7 @@ import { Table } from '@tiptap/extension-table'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import TableRow from '@tiptap/extension-table-row'
+import { common, createLowlight } from 'lowlight'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 
 defineOptions({ name: 'NuistTiptapMarkdownEditor' })
@@ -205,6 +207,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const headingLevels = [1, 2, 3, 4, 5, 6] as const
+const lowlight = createLowlight(common)
 const showSource = ref(props.defaultShowSource)
 const currentMarkdown = ref(props.modelValue)
 const sourceDraft = ref(props.modelValue)
@@ -223,7 +226,16 @@ const editor = useEditor({
       }
     }),
     StarterKit.configure({
-      link: false
+      link: false,
+      codeBlock: false
+    }),
+    CodeBlockLowlight.configure({
+      lowlight,
+      defaultLanguage: 'plaintext',
+      languageClassPrefix: 'language-',
+      HTMLAttributes: {
+        class: 'nuist-code-block'
+      }
     }),
     Placeholder.configure({
       placeholder: () => props.placeholder
@@ -457,6 +469,16 @@ defineExpose({
 
 <style scoped lang="scss">
 .nuist-tiptap-markdown-editor {
+  --tiptap-code-bg: #0f172a;
+  --tiptap-code-border: rgba(148, 163, 184, 0.22);
+  --tiptap-code-text: #d6deeb;
+  --tiptap-code-muted: #7f8ea3;
+  --tiptap-code-keyword: #c792ea;
+  --tiptap-code-title: #82aaff;
+  --tiptap-code-string: #c3e88d;
+  --tiptap-code-number: #f78c6c;
+  --tiptap-code-type: #ffcb6b;
+  --tiptap-code-meta: #89ddff;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -624,24 +646,85 @@ defineExpose({
   code {
     padding: 2px 5px;
     border-radius: 4px;
-    background: var(--el-fill-color);
+    border: 1px solid var(--el-border-color-lighter);
+    background: var(--el-fill-color-light);
+    color: var(--el-color-danger);
     font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
     font-size: 0.92em;
   }
 
   pre {
+    position: relative;
     margin: 16px 0;
-    padding: 14px 16px;
+    padding: 16px 18px;
+    border: 1px solid var(--tiptap-code-border);
     border-radius: 8px;
     overflow-x: auto;
-    background: #202124;
-    color: #f2f4f8;
+    background: var(--tiptap-code-bg);
+    color: var(--tiptap-code-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    tab-size: 2;
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
 
     code {
+      display: block;
       padding: 0;
+      border: none;
       background: transparent;
       color: inherit;
+      font-size: 13px;
+      line-height: 1.65;
+      white-space: pre;
+      word-break: normal;
     }
+  }
+
+  .hljs-comment,
+  .hljs-quote {
+    color: var(--tiptap-code-muted);
+    font-style: italic;
+  }
+
+  .hljs-keyword,
+  .hljs-doctag,
+  .hljs-formula {
+    color: var(--tiptap-code-keyword);
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-name,
+  .hljs-selector-tag {
+    color: var(--tiptap-code-title);
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-addition,
+  .hljs-attribute,
+  .hljs-meta-string {
+    color: var(--tiptap-code-string);
+  }
+
+  .hljs-number,
+  .hljs-literal,
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-attr {
+    color: var(--tiptap-code-number);
+  }
+
+  .hljs-type,
+  .hljs-class,
+  .hljs-built_in {
+    color: var(--tiptap-code-type);
+  }
+
+  .hljs-meta,
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-link {
+    color: var(--tiptap-code-meta);
   }
 
   ul,
