@@ -664,12 +664,14 @@ const mergedReply = computed(() => {
 }
 
 .chain-reply {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
   padding: 8px 10px;
   font-size: 13px;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   word-break: break-word;
-  margin-bottom: 6px;
+  margin: 8px 0 6px 16px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
   background: var(--el-fill-color-lighter);
