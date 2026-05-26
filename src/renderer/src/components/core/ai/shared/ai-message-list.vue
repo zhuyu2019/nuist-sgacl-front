@@ -767,6 +767,9 @@ watch(
 
   :deep(.ai-message-scroll-view) {
     min-height: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
   }
 
   .messages-loading {
@@ -852,7 +855,8 @@ watch(
     align-items: center;
     justify-content: center;
     flex: 1;
-    height: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
     gap: 12px;
     color: var(--el-text-color-placeholder);
     p {
