@@ -120,6 +120,7 @@
                         :label="seg.label"
                         :duration="seg.duration"
                         :type="seg.type"
+                        :is-first="isFirstExpandableSegment(msg.segments, segIndex)"
                         :is-streaming="msg.isStreaming && segIndex === msg.segments.length - 1"
                         :icon="Connection"
                       />
@@ -144,6 +145,7 @@
                       :label="seg.label"
                       :duration="seg.duration || getLiveDuration(seg)"
                       :type="seg.type"
+                      :is-first="isFirstExpandableSegment(streamingSegments, segIndex)"
                       :is-streaming="true"
                       :icon="Connection"
                     />
@@ -799,6 +801,10 @@ function getLiveDuration(segment: Segment): string {
   return formatDuration((segment.finishedAt || Date.now()) - segment.startedAt)
 }
 
+function isFirstExpandableSegment(segments: Segment[], index: number): boolean {
+  return segments.findIndex((seg) => seg.type === 'thinking' || seg.type === 'tool') === index
+}
+
 function getFileName(path: string): string {
   return path.split('\\').pop()?.split('/').pop() || path
 }
@@ -869,7 +875,12 @@ async function send(asCommand = false): Promise<void> {
     if (isSlashCommand && slashMatch) {
       const commandName = slashMatch[1]
       const commandArgs = (slashMatch[2] || '').trim()
-      await executeSlashCommand(sessionId.value, commandName, commandArgs, props.rootPath || undefined)
+      await executeSlashCommand(
+        sessionId.value,
+        commandName,
+        commandArgs,
+        props.rootPath || undefined
+      )
       messages.value = parseMsgs(await getMessages(sessionId.value, props.rootPath || undefined))
       cursorVisible.value = false
       streamingSegments.value = []
@@ -934,7 +945,10 @@ async function send(asCommand = false): Promise<void> {
 
         // 回退：从服务端加载完整消息以确保内容完整
         try {
-          const serverMsgs = await getMessages<OpenCodeMessage>(sessionId.value, props.rootPath || undefined)
+          const serverMsgs = await getMessages<OpenCodeMessage>(
+            sessionId.value,
+            props.rootPath || undefined
+          )
           if (serverMsgs && Array.isArray(serverMsgs)) {
             const parsed = parseMsgs(serverMsgs)
             if (parsed.length > 0) {

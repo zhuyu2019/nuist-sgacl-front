@@ -1,5 +1,5 @@
 <template>
-  <div class="expandable-segment" :class="'is-' + type">
+  <div class="expandable-segment" :class="['is-' + type, { 'is-first': isFirst }]">
     <div class="segment-header" @click="expanded = !expanded">
       <span class="header-icon">
         <ElIcon v-if="!isStreaming" :size="14"><component :is="icon" /></ElIcon>
@@ -28,6 +28,7 @@ interface Props {
   duration?: string
   icon?: Component | null
   type?: 'thinking' | 'tool'
+  isFirst?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
@@ -35,13 +36,15 @@ withDefaults(defineProps<Props>(), {
   label: '',
   duration: '',
   icon: null,
-  type: 'tool'
+  type: 'tool',
+  isFirst: false
 })
 const expanded = ref(true)
 </script>
 
 <style scoped>
 .expandable-segment {
+  --segment-dot-top: 10px;
   position: relative;
   max-width: 100%;
   margin: 2px 0;
@@ -52,7 +55,7 @@ const expanded = ref(true)
   content: '';
   position: absolute;
   top: 0;
-  bottom: -6px;
+  bottom: -4px;
   left: 5px;
   width: 1px;
   background: var(--nuist-gray-200);
@@ -61,7 +64,7 @@ const expanded = ref(true)
 .expandable-segment::after {
   content: '';
   position: absolute;
-  top: 10px;
+  top: var(--segment-dot-top);
   left: 2px;
   width: 7px;
   height: 7px;
@@ -71,6 +74,10 @@ const expanded = ref(true)
 
 .expandable-segment.is-thinking::after {
   background: var(--el-color-warning);
+}
+
+.expandable-segment.is-first::before {
+  top: calc(var(--segment-dot-top) + 3px);
 }
 
 .segment-header {
