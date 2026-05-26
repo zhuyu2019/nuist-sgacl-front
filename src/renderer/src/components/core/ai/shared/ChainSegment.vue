@@ -19,6 +19,7 @@ defineProps<{
 
 <style scoped>
 .chain-segment {
+  --chain-dot-top: 10px;
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -40,7 +41,7 @@ defineProps<{
 .chain-segment::after {
   content: '';
   position: absolute;
-  top: 8px;
+  top: var(--chain-dot-top);
   left: 2px;
   width: 7px;
   height: 7px;
@@ -49,7 +50,7 @@ defineProps<{
   z-index: 1;
 }
 .chain-segment.is-branch:first-child::before {
-  top: 8px;
+  top: var(--chain-dot-top);
 }
 .chain-segment.is-branch:last-child::before {
   width: 16px;
@@ -57,7 +58,7 @@ defineProps<{
   border-bottom: 1.5px solid var(--nuist-gray-200, #e8edf5);
   border-left: 1.5px solid var(--nuist-gray-200, #e8edf5);
   border-bottom-left-radius: 6px;
-  height: 11px;
+  height: calc(var(--chain-dot-top) + 3px);
 }
 .chain-segment.dot-yellow::after {
   background: var(--el-color-warning);
@@ -70,6 +71,6 @@ defineProps<{
 }
 .chain-segment:last-child::before {
   bottom: auto;
-  height: 11px;
+  height: calc(var(--chain-dot-top) + 3px);
 }
 </style>
