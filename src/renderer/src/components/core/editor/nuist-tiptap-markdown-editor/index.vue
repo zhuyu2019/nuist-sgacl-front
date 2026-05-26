@@ -1,5 +1,8 @@
 <template>
-  <div class="nuist-tiptap-markdown-editor" :class="{ 'is-readonly': !editable }">
+  <div
+    class="nuist-tiptap-markdown-editor"
+    :class="{ 'is-readonly': !editable, 'show-code-line-numbers': showCodeLineNumbers }"
+  >
     <div class="tiptap-toolbar">
       <div class="toolbar-scroll bg-[var(--default-box-color)] nuist-card-xs shadow-md">
         <div class="toolbar-inner p-1.5">
@@ -139,7 +142,7 @@
     </div>
 
     <div class="tiptap-main" :class="{ 'show-source': showSource }">
-      <div class="editor-panel" @click="focus">
+      <div ref="editorPanelRef" class="editor-panel" @click="focus">
         <EditorContent v-if="editor" :editor="editor" class="tiptap-content" />
       </div>
 
@@ -164,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
@@ -189,6 +192,7 @@ interface Props {
   placeholder?: string
   editable?: boolean
   defaultShowSource?: boolean
+  showCodeLineNumbers?: boolean
 }
 
 interface Emits {
@@ -201,7 +205,8 @@ const props = withDefaults(defineProps<Props>(), {
   modelValue: '',
   placeholder: '开始编写笔记...',
   editable: true,
-  defaultShowSource: false
+  defaultShowSource: false,
+  showCodeLineNumbers: true
 })
 
 const emit = defineEmits<Emits>()
@@ -212,7 +217,42 @@ const showSource = ref(props.defaultShowSource)
 const currentMarkdown = ref(props.modelValue)
 const sourceDraft = ref(props.modelValue)
 const isEditingSource = ref(false)
+const editorPanelRef = ref<HTMLElement | null>(null)
 let sourceUpdateTimer: ReturnType<typeof setTimeout> | null = null
+let codeLineNumberFrame: number | null = null
+
+function updateCodeBlockLineNumbers(): void {
+  const panel = editorPanelRef.value
+  if (!panel) return
+
+  const codeBlocks = panel.querySelectorAll<HTMLElement>('.ProseMirror pre')
+  codeBlocks.forEach((block) => {
+    if (!props.showCodeLineNumbers) {
+      block.removeAttribute('data-line-numbers')
+      return
+    }
+
+    const code = block.querySelector('code')
+    const text = code?.innerText ?? ''
+    const normalized = text.endsWith('\n') ? text.slice(0, -1) : text
+    const lineCount = Math.max(1, normalized.split('\n').length)
+    const lineNumbers = Array.from({ length: lineCount }, (_, index) => `${index + 1}`).join('\n')
+    block.setAttribute('data-line-numbers', lineNumbers)
+  })
+}
+
+function queueCodeBlockLineNumberUpdate(): void {
+  if (codeLineNumberFrame !== null) {
+    cancelAnimationFrame(codeLineNumberFrame)
+  }
+
+  nextTick(() => {
+    codeLineNumberFrame = requestAnimationFrame(() => {
+      codeLineNumberFrame = null
+      updateCodeBlockLineNumbers()
+    })
+  })
+}
 
 const editor = useEditor({
   content: props.modelValue,
@@ -260,6 +300,9 @@ const editor = useEditor({
     TableHeader,
     TableCell
   ],
+  onCreate: () => {
+    queueCodeBlockLineNumberUpdate()
+  },
   onUpdate: ({ editor }) => {
     const markdown = editor.getMarkdown()
     currentMarkdown.value = markdown
@@ -268,6 +311,7 @@ const editor = useEditor({
     }
     emit('update:modelValue', markdown)
     emit('change', markdown)
+    queueCodeBlockLineNumberUpdate()
   }
 })
 
@@ -292,6 +336,7 @@ const setMarkdown = (value: string): void => {
   })
   currentMarkdown.value = value
   sourceDraft.value = value
+  queueCodeBlockLineNumberUpdate()
 }
 
 const getMarkdown = (): string => getEditor()?.getMarkdown() ?? currentMarkdown.value
@@ -448,9 +493,19 @@ watch(
   }
 )
 
+watch(
+  () => props.showCodeLineNumbers,
+  () => {
+    queueCodeBlockLineNumberUpdate()
+  }
+)
+
 onBeforeUnmount(() => {
   if (sourceUpdateTimer) {
     clearTimeout(sourceUpdateTimer)
+  }
+  if (codeLineNumberFrame !== null) {
+    cancelAnimationFrame(codeLineNumberFrame)
   }
   editor.value?.destroy()
 })
@@ -655,8 +710,10 @@ defineExpose({
 
   pre {
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(36px, auto) minmax(0, 1fr);
     margin: 16px 0;
-    padding: 16px 18px;
+    padding: 0;
     border: 1px solid var(--tiptap-code-border);
     border-radius: 8px;
     overflow-x: auto;
@@ -666,8 +723,23 @@ defineExpose({
     tab-size: 2;
     scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
 
+    &::before {
+      content: attr(data-line-numbers);
+      grid-column: 1;
+      padding: 16px 10px 16px 14px;
+      border-right: 1px solid rgba(148, 163, 184, 0.18);
+      color: var(--tiptap-code-muted);
+      font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.65;
+      text-align: right;
+      white-space: pre;
+      user-select: none;
+    }
+
     code {
       display: block;
+      grid-column: 2;
       padding: 0;
       border: none;
       background: transparent;
@@ -676,6 +748,7 @@ defineExpose({
       line-height: 1.65;
       white-space: pre;
       word-break: normal;
+      padding: 16px 18px 16px 14px;
     }
   }
 
@@ -797,6 +870,21 @@ defineExpose({
     height: 0;
     color: var(--el-text-color-placeholder);
     pointer-events: none;
+  }
+}
+
+.nuist-tiptap-markdown-editor:not(.show-code-line-numbers) :deep(.ProseMirror) {
+  pre {
+    display: block;
+    padding: 16px 18px;
+
+    &::before {
+      display: none;
+    }
+
+    code {
+      padding: 0;
+    }
   }
 }
 
