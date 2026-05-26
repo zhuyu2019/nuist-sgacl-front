@@ -27,7 +27,7 @@ defineProps<{
   margin: 0;
 }
 .chain-content {
-  width: 100%;
+  width: calc(100% - 10px);
 }
 .chain-segment::before {
   content: '';
