@@ -218,14 +218,16 @@
                         exit {{ seg.exitCode }}
                       </span>
                     </div>
-                    <pre
-                      v-if="seg.output"
-                      class="terminal-output"
-                    ><code>{{ seg.output }}</code></pre>
-                    <pre
+                    <ElScrollbar v-if="seg.output" class="terminal-output" max-height="300px">
+                      <pre><code>{{ seg.output }}</code></pre>
+                    </ElScrollbar>
+                    <ElScrollbar
                       v-if="seg.stderr"
                       class="terminal-output stderr"
-                    ><code>{{ seg.stderr }}</code></pre>
+                      max-height="300px"
+                    >
+                      <pre><code>{{ seg.stderr }}</code></pre>
+                    </ElScrollbar>
                     <div
                       v-if="!seg.output && !seg.stderr && seg.status === 'pending'"
                       class="terminal-waiting"
@@ -1245,6 +1247,8 @@ watch(
         .terminal-card-body {
           background: #0d1117;
           padding: 10px 14px;
+          border-radius: 6px;
+          overflow: hidden;
           font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
 
           .terminal-line {
@@ -1277,12 +1281,20 @@ watch(
           }
 
           .terminal-output {
-            margin: 0;
-            padding: 8px 12px;
             background: #161b22;
             border-radius: 6px;
-            max-height: 300px;
-            overflow: auto;
+
+            & + .terminal-output {
+              margin-top: 8px;
+            }
+
+            :deep(.el-scrollbar__view) {
+              padding: 8px 12px;
+            }
+
+            pre {
+              margin: 0;
+            }
 
             code {
               color: #c9d1d9;
