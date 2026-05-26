@@ -11,7 +11,7 @@ import { userCenterRoutes } from './user-center'
  */
 export const routeModules: AppRouteRecord[] = [
   dashboardRoutes,
-  aiRoutes,
   studySpaceRoutes,
+  aiRoutes,
   userCenterRoutes
 ]
