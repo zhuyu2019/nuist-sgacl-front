@@ -50,166 +50,190 @@
                 :dot-color="seg.type === 'thinking' ? 'yellow' : 'blue'"
                 :branch="seg.type === 'agent'"
               >
-              <div v-if="seg.type === 'thinking'" class="thinking-block">
-                <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
-                  <NuistSvgIcon icon="ri:atom-line" :size="16" />
-                  <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
-                  <span v-if="seg.thinkingTime" class="thinking-duration">· {{ seg.thinkingTime.toFixed(1) }}s</span>
-                  <NuistSvgIcon
-                    :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-                    :size="16"
-                  />
-                </div>
-                <ElScrollbar
-                  v-show="seg.showThinking"
-                  class="thinking-content"
-                  max-height="300px"
-                  >{{ seg.thinkingContent }}</ElScrollbar
-                >
-              </div>
-              <div v-else-if="seg.type === 'agent'" class="agent-block">
-                <div class="agent-block-header" @click="seg.showAgentDetail = !seg.showAgentDetail">
-                  <NuistSvgIcon icon="ri:robot-line" :size="16" />
-                  <span class="agent-block-label">{{ seg.label || seg.agentName }}</span>
-                  <span class="header-right">
-                    <template v-if="seg.tokenUsage?.total_tokens">
-                      <span class="token-item token-prompt"
-                        >输入：{{ seg.tokenUsage.prompt_tokens }}</span
-                      >
-                      <span v-if="seg.tokenUsage.reasoning_tokens" class="token-item token-reasoning"
-                        >思考：{{ seg.tokenUsage.reasoning_tokens }}</span
-                      >
-                      <span class="token-item token-completion"
-                        >输出：{{
-                          Math.max(
-                            0,
-                            (seg.tokenUsage.completion_tokens || 0) -
-                              (seg.tokenUsage.reasoning_tokens || 0)
-                          )
-                        }}</span
-                      >
-                      <span class="token-item token-total"
-                        >总消耗：{{ seg.tokenUsage.total_tokens }}</span
-                      >
-                    </template>
-                    <span v-if="seg.totalTime" class="token-item token-duration"
-                      >耗时：{{ formatDuration(seg.totalTime * 1000) }}</span
+                <div v-if="seg.type === 'thinking'" class="thinking-block">
+                  <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
+                    <NuistSvgIcon icon="ri:atom-line" :size="16" />
+                    <span>{{ seg.showThinking ? '收起思考过程' : '查看思考过程' }}</span>
+                    <span v-if="seg.thinkingTime" class="thinking-duration"
+                      >· {{ seg.thinkingTime.toFixed(1) }}s</span
                     >
-                    <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
-                  </span>
-                  <NuistSvgIcon
-                    :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-                    :size="16"
-                  />
-                </div>
-                <ElScrollbar
-                  v-if="seg.showAgentDetail && seg.agentMessages?.length"
-                  class="agent-block-body"
-                  max-height="400px"
-                >
-                  <NuistAgentChain
-                    :messages="seg.agentMessages || []"
-                    :tool-calls-detail="seg.toolCallsDetail"
-                  />
-                </ElScrollbar>
-              </div>
-              <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
-                <div class="tool-calls-header" @click="seg.showToolCalls = !seg.showToolCalls">
-                  <NuistSvgIcon icon="ri:tools-line" :size="16" />
-                  <span>工具调用</span>
-                  <span v-if="seg.toolDuration" class="tool-duration">· {{ seg.toolDuration.toFixed(1) }}s</span>
-                  <span class="header-status">{{
-                    seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…'
-                  }}</span>
-                  <NuistSvgIcon
-                    :icon="seg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-                    :size="16"
-                  />
-                </div>
-                <ElScrollbar v-show="seg.showToolCalls" class="card-body" max-height="420px">
-                  <div
-                    v-for="tc in seg.calls"
-                    :key="tc.id"
-                    :class="['tool-call-row', tc.category || 'other']"
-                    @click="toggleExpand(tc)"
+                    <NuistSvgIcon
+                      :icon="seg.showThinking ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                      :size="16"
+                    />
+                  </div>
+                  <ElScrollbar
+                    v-show="seg.showThinking"
+                    class="thinking-content"
+                    max-height="300px"
+                    >{{ seg.thinkingContent }}</ElScrollbar
                   >
-                    <div class="row-main">
-                      <NuistSvgIcon
-                        :icon="'ri:' + (tc.icon || 'tools') + '-line'"
-                        :size="14"
-                        :class="['tool-icon', tc.category || 'other']"
-                      />
-                      <span class="tc-label">{{ tc.label || tc.name }}</span>
-                      <span v-if="Object.keys(tc.arguments).length" class="tc-args">
-                        <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
-                          {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
-                        </span>
-                      </span>
-                      <span class="spacer" />
-                      <span v-if="tc.result !== undefined" class="status">
-                        <span class="status-badge is-done">
-                          <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
-                        </span>
-                      </span>
-                      <span v-else class="status running">
-                        <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
-                      </span>
-                      <NuistSvgIcon
-                        v-if="tc.result"
-                        :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-                        :size="16"
-                        class="expand-icon"
-                      />
-                    </div>
-                    <div v-if="tc._expanded && tc.result" class="row-result-wrapper">
-                      <ElScrollbar class="row-result" max-height="120px" @click.stop>
-                        {{ tc.result }}
-                      </ElScrollbar>
-                      <AiActionButton
-                        icon="ri:file-copy-line"
-                        :size="22"
-                        :icon-size="12"
-                        :bordered="false"
-                        shape="rounded"
-                        :radius="4"
-                        class="copy-result-btn"
-                        @click.stop="handleCopy(tc.result || '')"
-                      />
-                    </div>
-                  </div>
-                </ElScrollbar>
-              </div>
-
-              <!-- 终端命令执行 -->
-              <div v-else-if="seg.type === 'terminal'" class="terminal-card">
-                <div class="terminal-card-header" @click="seg.showTerminal = !seg.showTerminal">
-                  <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
-                  <span>{{ seg.description || seg.command }}</span>
-                  <span class="header-status">{{
-                    seg.status === 'done' ? '已完成' :
-                    seg.status === 'error' ? '失败' : '等待确认'
-                  }}</span>
-                  <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
-                  <NuistSvgIcon
-                    :icon="seg.showTerminal ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-                    :size="16"
-                  />
                 </div>
-                <div v-show="seg.showTerminal" class="terminal-card-body">
-                  <div class="terminal-line">
-                    <span class="terminal-prompt">$</span>
-                    <span class="terminal-command">{{ seg.command }}</span>
-                    <span v-if="seg.exitCode != null" :class="['terminal-exit', seg.exitCode !== 0 ? 'error' : '']">
-                      exit {{ seg.exitCode }}
+                <div v-else-if="seg.type === 'agent'" class="agent-block">
+                  <div
+                    class="agent-block-header"
+                    @click="seg.showAgentDetail = !seg.showAgentDetail"
+                  >
+                    <NuistSvgIcon icon="ri:robot-line" :size="16" />
+                    <span class="agent-block-label">{{ seg.label || seg.agentName }}</span>
+                    <span class="header-right">
+                      <template v-if="seg.tokenUsage?.total_tokens">
+                        <span class="token-item token-prompt"
+                          >输入：{{ seg.tokenUsage.prompt_tokens }}</span
+                        >
+                        <span
+                          v-if="seg.tokenUsage.reasoning_tokens"
+                          class="token-item token-reasoning"
+                          >思考：{{ seg.tokenUsage.reasoning_tokens }}</span
+                        >
+                        <span class="token-item token-completion"
+                          >输出：{{
+                            Math.max(
+                              0,
+                              (seg.tokenUsage.completion_tokens || 0) -
+                                (seg.tokenUsage.reasoning_tokens || 0)
+                            )
+                          }}</span
+                        >
+                        <span class="token-item token-total"
+                          >总消耗：{{ seg.tokenUsage.total_tokens }}</span
+                        >
+                      </template>
+                      <span v-if="seg.totalTime" class="token-item token-duration"
+                        >耗时：{{ formatDuration(seg.totalTime * 1000) }}</span
+                      >
+                      <span class="header-status">{{ seg.result ? '完成' : '执行中…' }}</span>
                     </span>
+                    <NuistSvgIcon
+                      :icon="seg.showAgentDetail ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                      :size="16"
+                    />
                   </div>
-                  <pre v-if="seg.output" class="terminal-output"><code>{{ seg.output }}</code></pre>
-                  <pre v-if="seg.stderr" class="terminal-output stderr"><code>{{ seg.stderr }}</code></pre>
-                  <div v-if="!seg.output && !seg.stderr && seg.status === 'pending'" class="terminal-waiting">
-                    等待执行...
+                  <ElScrollbar
+                    v-if="seg.showAgentDetail && seg.agentMessages?.length"
+                    class="agent-block-body"
+                    max-height="400px"
+                  >
+                    <NuistAgentChain
+                      :messages="seg.agentMessages || []"
+                      :tool-calls-detail="seg.toolCallsDetail"
+                    />
+                  </ElScrollbar>
+                </div>
+                <div v-else-if="seg.type === 'tool'" class="tool-calls-card">
+                  <div class="tool-calls-header" @click="seg.showToolCalls = !seg.showToolCalls">
+                    <NuistSvgIcon icon="ri:tools-line" :size="16" />
+                    <span>工具调用</span>
+                    <span v-if="seg.toolDuration" class="tool-duration"
+                      >· {{ seg.toolDuration.toFixed(1) }}s</span
+                    >
+                    <span class="header-status">{{
+                      seg.calls?.every((c: any) => c.result !== undefined) ? '完成' : '执行中…'
+                    }}</span>
+                    <NuistSvgIcon
+                      :icon="seg.showToolCalls ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                      :size="16"
+                    />
+                  </div>
+                  <ElScrollbar v-show="seg.showToolCalls" class="card-body" max-height="420px">
+                    <div
+                      v-for="tc in seg.calls"
+                      :key="tc.id"
+                      :class="['tool-call-row', tc.category || 'other']"
+                      @click="toggleExpand(tc)"
+                    >
+                      <div class="row-main">
+                        <NuistSvgIcon
+                          :icon="'ri:' + (tc.icon || 'tools') + '-line'"
+                          :size="14"
+                          :class="['tool-icon', tc.category || 'other']"
+                        />
+                        <span class="tc-label">{{ tc.label || tc.name }}</span>
+                        <span v-if="Object.keys(tc.arguments).length" class="tc-args">
+                          <span v-for="(val, key) in tc.arguments" :key="key" class="arg">
+                            {{ key }}=<em>{{ truncate(String(val), 30) }}</em>
+                          </span>
+                        </span>
+                        <span class="spacer" />
+                        <span v-if="tc.result !== undefined" class="status">
+                          <span class="status-badge is-done">
+                            <NuistSvgIcon icon="ri:check-line" :size="12" /> 完成
+                          </span>
+                        </span>
+                        <span v-else class="status running">
+                          <NuistSvgIcon icon="ri:loader-4-line" :size="14" class="loading-icon" />
+                        </span>
+                        <NuistSvgIcon
+                          v-if="tc.result"
+                          :icon="tc._expanded ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                          :size="16"
+                          class="expand-icon"
+                        />
+                      </div>
+                      <div v-if="tc._expanded && tc.result" class="row-result-wrapper">
+                        <ElScrollbar class="row-result" max-height="120px" @click.stop>
+                          {{ tc.result }}
+                        </ElScrollbar>
+                        <AiActionButton
+                          icon="ri:file-copy-line"
+                          :size="22"
+                          :icon-size="12"
+                          :bordered="false"
+                          shape="rounded"
+                          :radius="4"
+                          class="copy-result-btn"
+                          @click.stop="handleCopy(tc.result || '')"
+                        />
+                      </div>
+                    </div>
+                  </ElScrollbar>
+                </div>
+
+                <!-- 终端命令执行 -->
+                <div v-else-if="seg.type === 'terminal'" class="terminal-card">
+                  <div class="terminal-card-header" @click="seg.showTerminal = !seg.showTerminal">
+                    <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
+                    <span>{{ seg.description || seg.command }}</span>
+                    <span class="header-status">{{
+                      seg.status === 'done'
+                        ? '已完成'
+                        : seg.status === 'error'
+                          ? '失败'
+                          : '等待确认'
+                    }}</span>
+                    <span v-if="seg.duration" class="stat-badge">{{ seg.duration }}s</span>
+                    <NuistSvgIcon
+                      :icon="seg.showTerminal ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                      :size="16"
+                    />
+                  </div>
+                  <div v-show="seg.showTerminal" class="terminal-card-body">
+                    <div class="terminal-line">
+                      <span class="terminal-prompt">$</span>
+                      <span class="terminal-command">{{ seg.command }}</span>
+                      <span
+                        v-if="seg.exitCode != null"
+                        :class="['terminal-exit', seg.exitCode !== 0 ? 'error' : '']"
+                      >
+                        exit {{ seg.exitCode }}
+                      </span>
+                    </div>
+                    <pre
+                      v-if="seg.output"
+                      class="terminal-output"
+                    ><code>{{ seg.output }}</code></pre>
+                    <pre
+                      v-if="seg.stderr"
+                      class="terminal-output stderr"
+                    ><code>{{ seg.stderr }}</code></pre>
+                    <div
+                      v-if="!seg.output && !seg.stderr && seg.status === 'pending'"
+                      class="terminal-waiting"
+                    >
+                      等待执行...
+                    </div>
                   </div>
                 </div>
-              </div>
               </ChainSegment>
             </template>
           </template>
@@ -842,10 +866,10 @@ watch(
 
     .message-content {
       display: flex;
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       flex-direction: column;
       align-items: flex-start;
-      width: auto;
+      width: fit-content;
       min-width: 0;
       max-width: min(85%, calc(100% - 48px));
 
@@ -867,8 +891,9 @@ watch(
       }
 
       .message-bubble {
-        display: inline-block;
+        display: block;
         box-sizing: border-box;
+        width: fit-content;
         max-width: 100%;
         padding: 12px 16px;
 
@@ -1354,7 +1379,6 @@ watch(
         }
 
         .agent-block-body {
-
           :deep(.el-scrollbar__wrap) {
             max-height: 400px;
           }
@@ -1373,6 +1397,9 @@ watch(
 
       .message-actions {
         display: flex;
+        align-self: stretch;
+        box-sizing: border-box;
+        max-width: 100%;
         gap: 8px;
         margin-top: 8px;
 
@@ -1477,6 +1504,4 @@ watch(
 .message-leave-active {
   animation: slideIn 0.2s ease reverse;
 }
-
-
 </style>
