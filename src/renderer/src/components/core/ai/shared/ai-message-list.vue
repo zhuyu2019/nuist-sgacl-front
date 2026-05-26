@@ -1,5 +1,10 @@
 ﻿<template>
-  <ElScrollbar ref="scrollbarRef" class="ai-message-list markstream-vue" :class="{ compact }">
+  <ElScrollbar
+    ref="scrollbarRef"
+    class="ai-message-list markstream-vue"
+    view-class="ai-message-scroll-view"
+    :class="{ compact }"
+  >
     <div v-if="loading && messages.length === 0" class="messages-loading">
       <slot name="skeleton">
         <div class="loading-skeleton">
@@ -753,14 +758,15 @@ watch(
 <style scoped lang="scss">
 .ai-message-list {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 
   :deep(.el-scrollbar__wrap) {
     height: 100% !important;
   }
 
-  :deep(.el-scrollbar__view) {
-    height: 100%;
+  :deep(.ai-message-scroll-view) {
+    min-height: 100%;
   }
 
   .messages-loading {
