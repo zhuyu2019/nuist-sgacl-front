@@ -3,11 +3,26 @@ import { usePdfState } from './core/usePdfState'
 import { usePdfViewport } from './core/usePdfViewport'
 import { usePdfCursor } from './interaction/usePdfCursor'
 import { usePdfViewer } from './usePdfViewer'
+import { usePdfEvents } from './usePdfEvents'
+import { RenderQueue } from './infra/RenderQueue'
+import { VirtualScrollManager } from './infra/VirtualScrollManager'
 
 const TEXT_CONTENT_PARAMS = {
   includeMarkedContent: true,
   disableNormalization: true
 }
+
+const renderQueue = new RenderQueue(2)
+const virtualScroll = new VirtualScrollManager({
+  bufferAbove: 2,
+  bufferBelow: 2,
+  maxRendered: 8,
+  releaseDistance: 8
+})
+
+let renderGeneration = 0
+let virtualScrollCleanup: (() => void) | null = null
+let visibleRenderFrame = 0
 
 export function usePdfRender() {
   const {
@@ -20,55 +35,51 @@ export function usePdfRender() {
   } = usePdfState()
   const viewport = usePdfViewport()
   const cursor = usePdfCursor()
+  const events = usePdfEvents()
 
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const loadPdfFromUrl = async (pdfUrl: string) => {
-    if (!pdfContainer.value) return
-
-    const { initPdfDocument, totalPages } = usePdfViewer()
-    await initPdfDocument(pdfUrl)
-
-    const containerPromises: Promise<void>[] = []
-    for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value!))
-    }
-    await Promise.all(containerPromises)
-
-    const renderPromises: Promise<void>[] = []
-    for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      renderPromises.push(renderPage(pageNumber, pdfContainer.value!))
-    }
-    await Promise.all(renderPromises)
-
-    cursor.updateTextSelectionState()
+    await loadPdfSource(pdfUrl)
   }
 
   const loadPdfFromData = async (data: ArrayBuffer) => {
     if (!pdfContainer.value) return
 
+    await loadPdfSource(new Uint8Array(data))
+  }
+
+  const loadPdfSource = async (source: string | Uint8Array) => {
+    if (!pdfContainer.value) return
+
+    cleanupVirtualScroll()
+    renderQueue.clear()
+    renderGeneration++
+
     const { initPdfDocument, totalPages } = usePdfViewer()
-    await initPdfDocument(new Uint8Array(data))
+    await initPdfDocument(source)
 
-    const containerPromises: Promise<void>[] = []
-    for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      containerPromises.push(createPageContainer(pageNumber, pdfContainer.value!))
-    }
-    await Promise.all(containerPromises)
+    pdfContainer.value.innerHTML = ''
+    createAllPageContainers(totalPages.value, pdfContainer.value)
+    bindVirtualScroll()
 
-    const renderPromises: Promise<void>[] = []
-    for (let pageNumber = 1; pageNumber <= totalPages.value; pageNumber++) {
-      renderPromises.push(renderPage(pageNumber, pdfContainer.value!))
-    }
-    await Promise.all(renderPromises)
-
+    await renderVisiblePages(true)
+    setIsInitialLoading(false)
     cursor.updateTextSelectionState()
   }
 
-  const createPageContainer = async (pageNumber: number, pdfContainer: HTMLElement) => {
+  const createAllPageContainers = (total: number, container: HTMLElement) => {
+    const fragment = document.createDocumentFragment()
+    for (let pageNumber = 1; pageNumber <= total; pageNumber++) {
+      fragment.appendChild(createPageContainerElement(pageNumber))
+    }
+    container.appendChild(fragment)
+  }
+
+  const createPageContainerElement = (pageNumber: number) => {
     const container = document.createElement('div')
     container.className = 'pdf-page-container relative block'
     container.style.width = 'fit-content'
-    container.style.maxWidth = '100%'
+    container.style.maxWidth = 'none'
     container.style.margin = '0 auto 16px auto'
     container.setAttribute('data-page-number', pageNumber.toString())
 
@@ -79,16 +90,22 @@ export function usePdfRender() {
     placeholder.style.margin = '0 auto'
 
     container.appendChild(placeholder)
-    pdfContainer.appendChild(container)
+    return container
   }
 
-  const renderPage = async (pageNumber: number, pdfContainer: HTMLElement) => {
+  const renderPage = async (
+    pageNumber: number,
+    pdfContainer: HTMLElement,
+    generation = renderGeneration
+  ) => {
+    if (generation !== renderGeneration) return
+
     const container = pdfContainer.querySelector(
       `[data-page-number="${pageNumber}"]`
     ) as HTMLElement
     if (!container) return
 
-    if (container.querySelector('canvas')) return
+    if (container.querySelector('canvas.pdf-page')) return
 
     const canvas = document.createElement('canvas')
     canvas.className = 'pdf-page bg-white shadow-sm'
@@ -97,11 +114,12 @@ export function usePdfRender() {
     if (placeholder) {
       container.replaceChild(canvas, placeholder)
     } else {
-      container.appendChild(canvas)
+      container.insertBefore(canvas, container.firstChild)
     }
 
     if (!pdfDocument.value) return
     const page = await pdfDocument.value.getPage(pageNumber)
+    if (generation !== renderGeneration) return
 
     viewport.cachePageDimensions(pageNumber, page)
     await renderCanvas(canvas, page)
@@ -112,6 +130,7 @@ export function usePdfRender() {
 
     setIsInitialLoading(false)
     renderedPages.add(pageNumber)
+    events.emit('page:rendered', { pageNumber })
   }
 
   const renderCanvas = async (canvas: HTMLCanvasElement, page: any) => {
@@ -173,34 +192,136 @@ export function usePdfRender() {
     ;(textLayerDiv as any)._viewport = view
   }
 
+  const bindVirtualScroll = () => {
+    const wrapper = pdfContainer.value?.closest('.pdf-viewer-wrapper') as HTMLElement | null
+    if (!wrapper) return
+
+    const schedule = () => {
+      if (visibleRenderFrame) return
+      visibleRenderFrame = requestAnimationFrame(() => {
+        visibleRenderFrame = 0
+        void renderVisiblePages()
+      })
+    }
+
+    wrapper.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+
+    virtualScrollCleanup = () => {
+      wrapper.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      if (visibleRenderFrame) {
+        cancelAnimationFrame(visibleRenderFrame)
+        visibleRenderFrame = 0
+      }
+    }
+  }
+
+  const cleanupVirtualScroll = () => {
+    virtualScrollCleanup?.()
+    virtualScrollCleanup = null
+    renderQueue.clear()
+    renderGeneration++
+  }
+
+  const renderVisiblePages = async (forceFirstPage = false) => {
+    if (!pdfDocument.value || !pdfContainer.value || usePdfState().totalPages.value === 0) return
+
+    const total = usePdfState().totalPages.value
+    const visibleRange = forceFirstPage
+      ? { start: 1, end: Math.min(total, 3) }
+      : viewport.getVisiblePageRange()
+    const renderRange = virtualScroll.getRenderRange(visibleRange.start, visibleRange.end, total)
+    const generation = renderGeneration
+
+    Array.from(renderedPages).forEach((pageNumber) => {
+      if (virtualScroll.shouldRelease(pageNumber, renderRange.start, renderRange.end)) {
+        releasePage(pageNumber)
+      }
+    })
+
+    const tasks: Promise<void>[] = []
+    for (let pageNumber = renderRange.start; pageNumber <= renderRange.end; pageNumber++) {
+      const container = pdfContainer.value.querySelector(
+        `[data-page-number="${pageNumber}"]`
+      ) as HTMLElement | null
+      if (!container || container.querySelector('canvas.pdf-page')) continue
+
+      tasks.push(
+        renderQueue.add(async () => {
+          if (!pdfContainer.value || generation !== renderGeneration) return
+          await renderPage(pageNumber, pdfContainer.value, generation)
+        })
+      )
+    }
+
+    await Promise.allSettled(tasks)
+    cursor.updateTextSelectionState()
+  }
+
+  const releasePage = (pageNumber: number) => {
+    if (!pdfContainer.value) return
+
+    const container = pdfContainer.value.querySelector(
+      `[data-page-number="${pageNumber}"]`
+    ) as HTMLElement | null
+    if (!container) return
+
+    container.querySelector('canvas.pdf-page')?.remove()
+    container.querySelector('.textLayer')?.remove()
+
+    if (!container.querySelector('.pdf-placeholder')) {
+      const placeholder = document.createElement('div')
+      placeholder.className = 'pdf-placeholder bg-gray-100'
+      placeholder.style.width = `${viewport.getPageWidth(pageNumber)}px`
+      placeholder.style.height = `${viewport.getPageHeight(pageNumber)}px`
+      placeholder.style.margin = '0 auto'
+      container.insertBefore(placeholder, container.firstChild)
+    }
+
+    renderedPages.delete(pageNumber)
+    events.emit('page:released', { pageNumber })
+  }
+
   const updateAllPages = async () => {
     if (!pdfDocument.value || !pdfContainer.value) return
 
     const renderedPageNumbers = Array.from(renderedPages)
     const updatePromises: Promise<void>[] = []
+    const generation = renderGeneration
 
     for (const pageNumber of renderedPageNumbers) {
       const container = pdfContainer.value?.querySelector(
         `[data-page-number="${pageNumber}"]`
       ) as HTMLElement
       if (container) {
-        updatePromises.push(updatePageScale(container, pageNumber))
+        updatePromises.push(
+          renderQueue.add(async () => {
+            if (generation !== renderGeneration) return
+            await updatePageScale(container, pageNumber, generation)
+          })
+        )
       }
     }
 
-    await Promise.all(updatePromises)
+    await Promise.allSettled(updatePromises)
+    await renderVisiblePages()
     cursor.updateTextSelectionState()
   }
 
-  const updatePageScale = async (container: HTMLElement, pageNumber: number) => {
+  const updatePageScale = async (
+    container: HTMLElement,
+    pageNumber: number,
+    generation = renderGeneration
+  ) => {
     if (!pdfDocument.value) return
 
-    const canvas = container.querySelector('canvas') as HTMLCanvasElement
+    const canvas = container.querySelector('canvas.pdf-page') as HTMLCanvasElement
     const textLayer = container.querySelector('.textLayer') as HTMLElement
 
     if (!canvas || !textLayer) {
       if (pdfContainer.value) {
-        await renderPage(pageNumber, pdfContainer.value)
+        await renderPage(pageNumber, pdfContainer.value, generation)
       }
       return
     }
@@ -210,6 +331,7 @@ export function usePdfRender() {
     canvas.style.marginRight = ''
 
     const page = await pdfDocument.value.getPage(pageNumber)
+    if (generation !== renderGeneration) return
     await renderCanvas(canvas, page)
 
     if (isEnableTextSelection.value) {
@@ -243,6 +365,8 @@ export function usePdfRender() {
     loadPdfFromData,
     updateAllPlaceholders: viewport.updateAllPlaceholders,
     updateCanvasesSizeOnly: viewport.updateCanvasCssSizes,
-    updateAllPages
+    updateAllPages,
+    renderVisiblePages,
+    cleanupVirtualScroll
   }
 }

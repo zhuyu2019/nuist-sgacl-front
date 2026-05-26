@@ -140,7 +140,7 @@ const {
   setDrawingTool,
   setPanMode
 } = usePdfViewer()
-const { loadPdfFromUrl, loadPdfFromData } = usePdfRender()
+const { loadPdfFromUrl, loadPdfFromData, cleanupVirtualScroll } = usePdfRender()
 const { setIsResizing } = usePdfControls()
 
 const {
@@ -457,6 +457,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   handleBeforeUnload()
+  cleanupVirtualScroll()
   document.removeEventListener('keydown', handleKeyDown, true)
   window.removeEventListener('beforeunload', handleBeforeUnload)
   unbindAllListeners()

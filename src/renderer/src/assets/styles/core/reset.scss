@@ -1,5 +1,20 @@
 @charset "UTF-8";
 
+html,
+body,
+#app {
+  width: 100vw;
+  height: 100vh;
+  min-width: 100vw;
+  min-height: 100vh;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  position: relative;
+}
+
 /*滚动条*/
 /*滚动条整体部分,必须要设置*/
 ::-webkit-scrollbar {

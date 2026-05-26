@@ -11,6 +11,7 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  - "**/terminal-server/**"
 win:
   executableName: nuist-sgacl-front
 nsis:

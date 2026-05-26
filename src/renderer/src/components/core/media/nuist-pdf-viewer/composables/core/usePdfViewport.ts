@@ -34,7 +34,7 @@ export function usePdfViewport() {
       ) as HTMLElement
       if (!container) return
 
-      const canvas = container.querySelector('canvas') as HTMLCanvasElement
+      const canvas = container.querySelector('canvas.pdf-page') as HTMLCanvasElement
       if (!canvas) return
 
       const w = Math.round(baseDim.width * currentScale.value)
@@ -75,8 +75,8 @@ export function usePdfViewport() {
     const wrapperRect = viewerWrapper.getBoundingClientRect()
     const totalPages = usePdfState().totalPages.value
 
-    let start = 1
-    let end = Math.min(totalPages, 1)
+    let start = totalPages + 1
+    let end = 0
 
     for (let p = 1; p <= totalPages; p++) {
       const container = pdfContainer.value.querySelector(`[data-page-number="${p}"]`) as HTMLElement
@@ -86,9 +86,13 @@ export function usePdfViewport() {
       const isVisible = rect.bottom > wrapperRect.top && rect.top < wrapperRect.bottom
 
       if (isVisible) {
-        if (start > end || p < start) start = p
+        if (p < start) start = p
         if (p > end) end = p
       }
+    }
+
+    if (end === 0) {
+      return { start: 1, end: Math.min(totalPages, 1) }
     }
 
     return { start, end }

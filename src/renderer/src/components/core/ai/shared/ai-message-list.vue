@@ -46,6 +46,10 @@
           <!-- segments (streaming assistant message) -->
           <template v-if="msg.segments?.length">
             <template v-for="seg in msg.segments" :key="seg._id">
+              <ChainSegment
+                :dot-color="seg.type === 'thinking' ? 'yellow' : 'blue'"
+                :branch="seg.type === 'agent'"
+              >
               <div v-if="seg.type === 'thinking'" class="thinking-block">
                 <div class="thinking-header" @click="seg.showThinking = !seg.showThinking">
                   <NuistSvgIcon icon="ri:atom-line" :size="16" />
@@ -206,6 +210,7 @@
                   </div>
                 </div>
               </div>
+              </ChainSegment>
             </template>
           </template>
 
@@ -401,6 +406,7 @@ import aiAvatar from '@/assets/images/avatar/avatar10.webp'
 import defaultUserAvatar from '@/assets/images/avatar/avatar5.webp'
 import { useUserStore } from '@/store/modules/user'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
+import ChainSegment from './ChainSegment.vue'
 
 defineOptions({ name: 'AiMessageList' })
 
@@ -812,6 +818,9 @@ watch(
 
     &.user {
       flex-direction: row-reverse;
+      .message-content {
+        align-items: flex-end;
+      }
       .message-header {
         flex-direction: row-reverse;
       }
@@ -832,7 +841,13 @@ watch(
     }
 
     .message-content {
-      max-width: 70%;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      align-items: flex-start;
+      width: auto;
+      min-width: 0;
+      max-width: min(85%, calc(100% - 48px));
 
       .message-header {
         display: flex;
@@ -852,6 +867,9 @@ watch(
       }
 
       .message-bubble {
+        display: inline-block;
+        box-sizing: border-box;
+        max-width: 100%;
         padding: 12px 16px;
 
         .message-text {
@@ -879,82 +897,98 @@ watch(
       }
 
       .thinking-block {
+        width: 100%;
         margin-bottom: 8px;
-        border: 1px solid var(--el-border-color-lighter);
-        border-radius: 8px;
-        overflow: hidden;
 
         .thinking-header {
           display: flex;
           align-items: center;
           gap: 6px;
-          padding: 6px 10px;
+          position: relative;
+          padding: 6px 20px 6px 0;
           font-size: 12px;
           color: var(--el-text-color-secondary);
           cursor: pointer;
-          background: var(--el-fill-color-light);
           user-select: none;
 
           &:hover {
-            background: var(--el-fill-color);
+            color: var(--el-color-primary);
           }
 
           .thinking-duration {
+            flex-shrink: 0;
             font-size: 11px;
             color: var(--el-text-color-placeholder);
+          }
+
+          > :last-child {
+            position: absolute;
+            top: 50%;
+            right: 0;
+            flex-shrink: 0;
+            margin-left: 0;
+            transform: translateY(-50%);
           }
         }
 
         .thinking-content {
-          padding: 10px;
-          font-size: 13px;
+          padding: 5px;
+          font-size: 11px;
           line-height: 1.6;
-          color: var(--el-text-color-secondary);
-          background: var(--el-fill-color-lighter);
+          color: var(--nuist-gray-500);
           white-space: pre-wrap;
           word-break: break-word;
+          border: 1px solid var(--nuist-gray-200);
+          border-radius: 6px;
+          background: none;
         }
       }
 
       .tool-calls-card {
+        width: 100%;
         margin-bottom: 8px;
-        border: 1px solid var(--el-border-color-lighter);
-        border-radius: 8px;
-        overflow: hidden;
 
         .tool-calls-header {
           display: flex;
           align-items: center;
           gap: 6px;
-          padding: 8px 12px;
+          position: relative;
+          padding: 6px 20px 6px 0;
           font-size: 12px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
           cursor: pointer;
-          background: var(--el-fill-color-light);
-          border-bottom: 1px solid var(--el-border-color-lighter);
           user-select: none;
 
           &:hover {
-            background: var(--el-fill-color);
+            color: var(--el-color-primary);
           }
 
           .tool-duration {
+            flex-shrink: 0;
             font-size: 11px;
             color: var(--el-text-color-placeholder);
           }
 
           .header-status {
             margin-left: auto;
+            flex-shrink: 0;
             font-size: 11px;
             font-weight: 400;
             color: var(--el-text-color-placeholder);
+          }
+
+          > :last-child {
+            position: absolute;
+            top: 50%;
+            right: 0;
+            flex-shrink: 0;
+            transform: translateY(-50%);
           }
         }
 
         .card-body {
           padding: 4px 0;
-          background: var(--el-fill-color-lighter);
 
           :deep(.el-scrollbar__wrap) {
             max-height: 420px;
@@ -1104,16 +1138,15 @@ watch(
               margin: 8px 10px 8px 22px;
 
               .row-result {
-                padding: 8px 10px;
+                padding: 5px;
                 font-size: 11px;
                 line-height: 1.6;
-                color: var(--el-text-color-secondary);
-                background: var(--el-bg-color);
-                border: 1px solid var(--el-border-color-lighter);
+                color: var(--nuist-gray-500);
+                background: none;
+                border: 1px solid var(--nuist-gray-200);
                 border-radius: 6px;
                 white-space: pre-wrap;
                 word-break: break-word;
-                box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
 
                 :deep(.el-scrollbar__wrap) {
                   max-height: 120px;
@@ -1137,39 +1170,46 @@ watch(
       }
 
       .terminal-card {
+        width: 100%;
         margin-bottom: 8px;
-        border: 1px solid var(--el-border-color-lighter);
-        border-radius: 8px;
-        overflow: hidden;
 
         .terminal-card-header {
           display: flex;
           align-items: center;
           gap: 6px;
-          padding: 8px 12px;
+          position: relative;
+          padding: 6px 20px 6px 0;
           font-size: 12px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
           cursor: pointer;
-          background: var(--el-fill-color-light);
-          border-bottom: 1px solid var(--el-border-color-lighter);
           user-select: none;
 
           &:hover {
-            background: var(--el-fill-color);
+            color: var(--el-color-primary);
           }
 
           .header-status {
             margin-left: auto;
+            flex-shrink: 0;
             font-size: 11px;
             font-weight: 400;
             color: var(--el-text-color-placeholder);
           }
 
           .stat-badge {
+            flex-shrink: 0;
             font-size: 11px;
             color: var(--el-text-color-placeholder);
             white-space: nowrap;
+          }
+
+          > :last-child {
+            position: absolute;
+            top: 50%;
+            right: 0;
+            flex-shrink: 0;
+            transform: translateY(-50%);
           }
         }
 
@@ -1237,27 +1277,24 @@ watch(
       }
 
       .agent-block {
+        width: 100%;
         margin-bottom: 8px;
-        border: 1px solid var(--el-border-color-lighter);
-        border-radius: 8px;
-        overflow: hidden;
 
         .agent-block-header {
           display: flex;
           align-items: center;
           gap: 6px;
-          padding: 8px 12px;
+          position: relative;
+          padding: 6px 20px 6px 0;
           font-size: 12px;
           line-height: 20px;
           font-weight: 500;
           color: var(--el-text-color-secondary);
           cursor: pointer;
-          background: var(--el-fill-color-light);
-          border-bottom: 1px solid var(--el-border-color-lighter);
           user-select: none;
 
           &:hover {
-            background: var(--el-fill-color);
+            color: var(--el-color-primary);
           }
 
           .agent-block-label {
@@ -1287,37 +1324,49 @@ watch(
           }
 
           .token-duration {
+            flex-shrink: 0;
             color: var(--el-text-color-secondary);
           }
 
           .header-right {
             margin-left: auto;
             display: flex;
+            flex-shrink: 1;
             align-items: center;
             gap: 6px;
+            min-width: 0;
           }
 
           .header-status {
+            flex-shrink: 0;
             font-size: 11px;
             font-weight: 400;
             color: var(--el-text-color-placeholder);
           }
+
+          > :last-child {
+            position: absolute;
+            top: 50%;
+            right: 0;
+            flex-shrink: 0;
+            transform: translateY(-50%);
+          }
         }
 
         .agent-block-body {
-          background: var(--el-fill-color-lighter);
 
           :deep(.el-scrollbar__wrap) {
             max-height: 400px;
           }
 
           :deep(.el-scrollbar__view) {
-            padding: 10px;
-            font-size: 13px;
+            padding: 5px;
+            font-size: 11px;
             line-height: 1.6;
-            color: var(--el-text-color-secondary);
+            color: var(--nuist-gray-500);
             white-space: pre-wrap;
             word-break: break-word;
+            background: none;
           }
         }
       }
@@ -1367,7 +1416,7 @@ watch(
       gap: 8px;
       margin-bottom: 16px;
       .message-content {
-        max-width: 85%;
+        max-width: min(85%, calc(100% - 36px));
         .message-header {
           gap: 6px;
           margin-bottom: 4px;
@@ -1428,4 +1477,6 @@ watch(
 .message-leave-active {
   animation: slideIn 0.2s ease reverse;
 }
+
+
 </style>

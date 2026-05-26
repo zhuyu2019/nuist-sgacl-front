@@ -13,7 +13,7 @@
 
 .pdf-viewer-wrapper {
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
   flex: 1;
   width: 100%;
   position: relative;
@@ -22,7 +22,7 @@
 }
 
 .pdf-container {
-  width: fit-content;
+  width: max-content;
   min-width: 100%;
   margin: 0 auto;
   box-sizing: border-box;
@@ -35,11 +35,7 @@
   margin: 0 auto 16px auto;
   box-sizing: border-box;
   width: fit-content;
-  max-width: 100%;
-}
-
-.pdf-placeholder {
-  transition: all 0.3s ease;
+  max-width: none;
 }
 
 .pdf-page-container canvas {

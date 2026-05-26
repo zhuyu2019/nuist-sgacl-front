@@ -1,17 +1,21 @@
 <template>
   <div class="simple-pdf-viewer">
-    <div class="spv-toolbar">
-      <ElSlider
-        v-model="scale"
-        :min="0.5"
-        :max="3"
-        :step="0.05"
-        class="spv-slider"
-        @update:modelValue="quickScale"
-        @change="fullRender"
-      />
-      <span class="spv-scale-label">{{ Math.round(scale * 100) }}%</span>
-      <ElButton size="small" text @click="resetScale">重置</ElButton>
+    <div v-if="showToolbar" class="spv-toolbar">
+      <div class="spv-toolbar-center">
+        <ElSlider
+          v-if="showZoom"
+          v-model="scale"
+          :min="0.5"
+          :max="3"
+          :step="0.05"
+          class="spv-slider"
+          @update:modelValue="quickScale"
+          @change="fullRender"
+        />
+        <span v-if="showZoom" class="spv-scale-label">{{ Math.round(scale * 100) }}%</span>
+        <NuistIconButton v-if="showReset" icon="ri:refresh-line" @click="resetScale" />
+        <NuistIconButton v-if="showDownload" icon="ri:download-2-line" @click="handleDownload" />
+      </div>
     </div>
     <div class="spv-body">
       <div v-if="loading" class="spv-loading">加载中...</div>
@@ -22,13 +26,28 @@
 
 <script setup lang="ts">
 import * as pdfjs from 'pdfjs-dist'
+import { ElMessage } from 'element-plus'
+import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.mjs',
   import.meta.url
 ).href
 
-const props = defineProps<{ src: string }>()
+interface Props {
+  src: string
+  showZoom?: boolean
+  showReset?: boolean
+  showDownload?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  showZoom: true,
+  showReset: true,
+  showDownload: true
+})
+
+const showToolbar = computed(() => props.showZoom || props.showReset || props.showDownload)
 
 const containerRef = ref<HTMLElement>()
 const loading = ref(false)
@@ -141,6 +160,37 @@ const addPage = async (pageNum: number) => {
   await renderCanvas(canvas, page)
 }
 
+/** 下载 PDF（优先走 Electron 下载窗口） */
+const handleDownload = async () => {
+  try {
+    const fileName = props.src.split('/').pop()?.split('?')[0] || 'document.pdf'
+
+    // Electron 环境：走下载窗口
+    if (window.api?.openDownloadWindow) {
+      // 构建完整 URL（src 可能是相对路径）
+      const baseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
+      const fullUrl = props.src.startsWith('http') ? props.src : `${baseUrl}${props.src}`
+      window.api.openDownloadWindow(fullUrl, fileName)
+      return
+    }
+
+    // 浏览器回退：直接下载
+    const response = await fetch(props.src)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch {
+    ElMessage.error('下载失败')
+  }
+}
+
 watch(
   () => props.src,
   () => {
@@ -166,86 +216,88 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   padding: 6px 12px;
   background: #fff;
   border-bottom: 1px solid var(--el-border-color-light);
   flex-shrink: 0;
-
-  .spv-slider {
-    width: 180px;
-  }
 }
 
-.spv-scale-label {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
-  min-width: 36px;
-  text-align: center;
+.spv-toolbar-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spv-slider {
+  width: 180px;
 }
 
 .spv-body {
   flex: 1;
-  overflow: auto;
-  padding: 12px;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s ease;
-
-  &::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 4px;
-    transition: background 0.3s ease;
-  }
-
-  &:hover {
-    scrollbar-color: var(--nuist-gray-400) transparent;
-
-    &::-webkit-scrollbar-thumb {
-      background: var(--nuist-gray-400);
-
-      &:hover {
-        background: var(--nuist-gray-500);
-      }
-    }
-  }
-}
-
-.spv-loading {
-  text-align: center;
-  padding: 60px 0;
-  color: #999;
-  font-size: 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .spv-pages {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  width: 100%;
+}
+
+.spv-scale-label {
+  font-size: 12px;
+  color: var(--nuist-gray-500);
+  white-space: nowrap;
+  min-width: 36px;
+  text-align: center;
 }
 
 .spv-page-wrap {
-  line-height: 0;
-
-  .spv-canvas {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    background: #fff;
-  }
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+  overflow: hidden;
 }
 
-.spv-placeholder {
-  background: #f0f0f0;
-  margin: 0 auto;
+.spv-canvas {
+  display: block;
+}
+
+.spv-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
+/* 滚动条样式 */
+.spv-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(144, 147, 153, 0.25) transparent;
+}
+
+.spv-body::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.spv-body::-webkit-scrollbar-thumb {
+  background: rgba(144, 147, 153, 0.25);
+  border-radius: 3px;
+}
+
+.spv-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(144, 147, 153, 0.45);
+}
+
+.spv-body::-webkit-scrollbar-track {
+  background: transparent;
 }
 </style>

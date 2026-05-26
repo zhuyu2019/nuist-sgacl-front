@@ -21,13 +21,21 @@ const api = {
     ipcRenderer.send('open-pdf-reader', pdfUrl, title, paperId, convId),
   openNoteEditor: (notebookId: string, noteId?: string, convId?: string) =>
     ipcRenderer.send('open-note-editor', { notebookId, noteId, convId }),
-  openLatexEditor: (params: { projectId: string }) =>
-    ipcRenderer.send('open-latex-editor', params),
+  openLatexEditor: (params: { projectId: string }) => ipcRenderer.send('open-latex-editor', params),
+  openProjectChat: (params: { projectId: string; projectName?: string; directoryPath: string }) =>
+    ipcRenderer.send('open-project-chat', params),
   updateMaxInstances: (type: string, count: number) =>
     ipcRenderer.invoke('update-max-instances', type, count),
   openDownloadWindow: (url?: string, name?: string) =>
     ipcRenderer.send('open-download-window', url, name),
   openAiAssistant: (convId?: string) => ipcRenderer.send('open-ai-assistant', convId),
+  selectDirectory: () => ipcRenderer.invoke('select-directory'),
+  readDirectory: (dirPath: string) => ipcRenderer.invoke('read-directory', dirPath),
+  createFile: (filePath: string) => ipcRenderer.invoke('create-file', filePath),
+  createDirectory: (dirPath: string) => ipcRenderer.invoke('create-directory', dirPath),
+  renameFile: (oldPath: string, newPath: string) =>
+    ipcRenderer.invoke('rename-file', oldPath, newPath),
+  deleteFile: (targetPath: string) => ipcRenderer.invoke('delete-file', targetPath),
   getPendingDownloadUrl: () => ipcRenderer.invoke('get-pending-download-url'),
   getPendingDownloadName: () => ipcRenderer.invoke('get-pending-download-name'),
   getDirectorySize: (dirPath: string) => ipcRenderer.invoke('get-directory-size', dirPath),
@@ -88,7 +96,56 @@ const api = {
   loadCredentials: () => ipcRenderer.invoke('load-credentials'),
   clearCredentials: () => ipcRenderer.invoke('clear-credentials'),
   executeLocalTool: (args: { command: string; workdir?: string }) =>
-    ipcRenderer.invoke('local-tool:execute', args)
+    ipcRenderer.invoke('local-tool:execute', args),
+
+  // ── 终端管理 ──
+  createTerminal: (options?: { id?: string; shell?: string; cwd?: string }) =>
+    ipcRenderer.invoke('terminal:create', options),
+  writeToTerminal: (id: string, data: string) => ipcRenderer.invoke('terminal:write', id, data),
+  resizeTerminal: (id: string, cols: number, rows: number) =>
+    ipcRenderer.invoke('terminal:resize', id, cols, rows),
+  killTerminal: (id: string) => ipcRenderer.invoke('terminal:kill', id),
+  listTerminals: () => ipcRenderer.invoke('terminal:list'),
+  getTerminalsByProject: (projectId: string) =>
+    ipcRenderer.invoke('terminal:list-by-project', projectId),
+  getRestoredTerminals: () => ipcRenderer.invoke('terminal:restored'),
+  onTerminalData: (callback: (id: string, data: string) => void) => {
+    ipcRenderer.on('terminal:data', (_event, id, data) => callback(id, data))
+  },
+  onTerminalExit: (callback: (id: string, code: number | null) => void) => {
+    ipcRenderer.on('terminal:exit', (_event, id, code) => callback(id, code))
+  },
+  removeTerminalListeners: () => {
+    ipcRenderer.removeAllListeners('terminal:data')
+    ipcRenderer.removeAllListeners('terminal:exit')
+  },
+
+  // ── OpenCode 管理 ──
+  opencodeStart: (port?: number) => ipcRenderer.invoke('opencode:start', port),
+  opencodeStop: () => ipcRenderer.invoke('opencode:stop'),
+  opencodeStatus: () => ipcRenderer.invoke('opencode:status'),
+  onOpenCodeLog: (callback: (log: string) => void) => {
+    ipcRenderer.on('opencode:log', (_event, log) => callback(log))
+  },
+  onOpenCodeStopped: (callback: (code: number | null) => void) => {
+    ipcRenderer.on('opencode:stopped', (_event, code) => callback(code))
+  },
+  removeOpenCodeListeners: () => {
+    ipcRenderer.removeAllListeners('opencode:log')
+    ipcRenderer.removeAllListeners('opencode:stopped')
+  },
+  opencodeStartService: (port?: number) => ipcRenderer.invoke('opencode:start-service', port),
+  opencodeNetworkDiagnostics: (port?: number) =>
+    ipcRenderer.invoke('opencode:network-diagnostics', port),
+  opencodeRelayStart: (options: {
+    backendUrl: string
+    token: string
+    deviceId?: string
+    opencodeUrl?: string
+    opencodePort?: number
+  }) => ipcRenderer.invoke('opencode-relay:start', options),
+  opencodeRelayStop: () => ipcRenderer.invoke('opencode-relay:stop'),
+  opencodeRelayStatus: () => ipcRenderer.invoke('opencode-relay:status')
 }
 
 if (process.contextIsolated) {

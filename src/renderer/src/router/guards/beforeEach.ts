@@ -168,7 +168,22 @@ async function handleRouteGuard(
     return
   }
 
-  // 3. 处理动态路由注册
+  // 3. 静态路由直接放行，避免登录页/下载页等页面在“已登录”状态下误触发动态初始化
+  if (isStaticRoute(to.path)) {
+    if (to.matched.length > 0) {
+      next()
+    } else {
+      next({
+        path: to.path,
+        query: to.query,
+        hash: to.hash,
+        replace: true
+      })
+    }
+    return
+  }
+
+  // 4. 处理动态路由注册
   if (!routeRegistry?.isRegistered() && userStore.isLogin && userStore.accessToken) {
     // 防止并发请求（快速连续导航场景）
     if (routeInitInProgress) {
@@ -180,12 +195,12 @@ async function handleRouteGuard(
     return
   }
 
-  // 4. 处理根路径重定向
+  // 5. 处理根路径重定向
   if (handleRootPathRedirect(to, next)) {
     return
   }
 
-  // 5. 处理已匹配的路由
+  // 6. 处理已匹配的路由
   if (to.matched.length > 0) {
     setWorktab(to)
     setPageTitle(to)
@@ -193,7 +208,7 @@ async function handleRouteGuard(
     return
   }
 
-  // 6. 未匹配到路由，跳转到 404
+  // 7. 未匹配到路由，跳转到 404
   next({ name: 'Exception404' })
 }
 
@@ -348,8 +363,13 @@ async function handleDynamicRoutes(
     }
 
     // 后端不可用（未启动/连接失败等）→ 回登录页并提示
+    routeInitFailed = true
     localStorage.setItem('SYSTEM_ERROR', '后端服务连接失败，请稍后重试')
-    useUserStore().logOut()
+    useUserStore().logOut(true)
+    next({
+      name: 'Login',
+      replace: true
+    })
   }
 }
 

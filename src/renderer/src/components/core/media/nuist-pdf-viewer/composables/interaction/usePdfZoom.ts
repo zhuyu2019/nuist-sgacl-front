@@ -22,6 +22,43 @@ export function usePdfZoom() {
   const lastRenderedScale = ref(currentScale.value)
   let scaleThrottleTimer: number | null = null
 
+  const getViewerWrapper = () => {
+    return pdfContainer.value?.closest('.pdf-viewer-wrapper') as HTMLElement | null
+  }
+
+  const getZoomAnchor = (clientX?: number, clientY?: number) => {
+    const wrapper = getViewerWrapper()
+    if (!wrapper) return null
+
+    const rect = wrapper.getBoundingClientRect()
+    const anchorX = clientX ?? rect.left + rect.width / 2
+    const anchorY = clientY ?? rect.top + rect.height / 2
+
+    return {
+      wrapper,
+      ratioX: (wrapper.scrollLeft + anchorX - rect.left) / currentScale.value,
+      ratioY: (wrapper.scrollTop + anchorY - rect.top) / currentScale.value,
+      offsetX: anchorX - rect.left,
+      offsetY: anchorY - rect.top
+    }
+  }
+
+  const restoreZoomAnchor = (
+    anchor: ReturnType<typeof getZoomAnchor>,
+    behavior: ScrollBehavior = 'auto'
+  ) => {
+    if (!anchor) return
+
+    const nextLeft = anchor.ratioX * currentScale.value - anchor.offsetX
+    const nextTop = anchor.ratioY * currentScale.value - anchor.offsetY
+
+    anchor.wrapper.scrollTo({
+      left: Math.max(0, nextLeft),
+      top: Math.max(0, nextTop),
+      behavior
+    })
+  }
+
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
   const clearSelection = () => {
     const selection = window.getSelection()
@@ -31,35 +68,43 @@ export function usePdfZoom() {
 
   const zoomIn = () => {
     clearSelection()
+    const anchor = getZoomAnchor()
     const newScale = Math.min(currentScale.value + SCALE.STEP, SCALE.MAX)
     currentScale.value = parseFloat(newScale.toFixed(3))
-    handleScaleChange()
+    handleScaleChange(false, anchor)
   }
 
   const zoomOut = () => {
     clearSelection()
+    const anchor = getZoomAnchor()
     const newScale = Math.max(currentScale.value - SCALE.STEP, SCALE.MIN)
     currentScale.value = parseFloat(newScale.toFixed(3))
-    handleScaleChange()
+    handleScaleChange(false, anchor)
   }
 
   const resetScale = () => {
     clearSelection()
+    const anchor = getZoomAnchor()
     currentScale.value = SCALE.DEFAULT
-    handleScaleChange()
+    handleScaleChange(false, anchor)
   }
 
-  const quickScaleUpdate = () => {
+  const quickScaleUpdate = (anchor: ReturnType<typeof getZoomAnchor> = null) => {
     if (!pdfContainer.value) return
     updateAllPlaceholders()
     updateCanvasesSizeOnly()
+    restoreZoomAnchor(anchor)
   }
 
-  const handleScaleChange = (useWheelDelay = false) => {
+  const handleScaleChange = (
+    useWheelDelay = false,
+    anchor: ReturnType<typeof getZoomAnchor> = getZoomAnchor()
+  ) => {
     if (!pdfContainer.value) return
 
     updateAllPlaceholders()
     updateCanvasesSizeOnly()
+    restoreZoomAnchor(anchor)
 
     if (scaleThrottleTimer) {
       clearTimeout(scaleThrottleTimer)
@@ -69,6 +114,7 @@ export function usePdfZoom() {
     scaleThrottleTimer = window.setTimeout(async () => {
       if (currentScale.value !== lastRenderedScale.value) {
         await updateAllPages()
+        restoreZoomAnchor(anchor)
         lastRenderedScale.value = currentScale.value
         const events = usePdfEvents()
         events.emit('scale:changed', { scale: currentScale.value })
@@ -95,10 +141,12 @@ export function usePdfZoom() {
       }
 
       clearSelection()
+      const anchor = getZoomAnchor(e.clientX, e.clientY)
       currentScale.value = parseFloat(newScale.toFixed(3))
 
       updateAllPlaceholders()
       updateCanvasesSizeOnly()
+      restoreZoomAnchor(anchor)
 
       if (scaleThrottleTimer) {
         clearTimeout(scaleThrottleTimer)
@@ -107,7 +155,10 @@ export function usePdfZoom() {
       scaleThrottleTimer = window.setTimeout(async () => {
         if (currentScale.value !== lastRenderedScale.value) {
           await updateAllPages()
+          restoreZoomAnchor(anchor)
           lastRenderedScale.value = currentScale.value
+          const events = usePdfEvents()
+          events.emit('scale:changed', { scale: currentScale.value })
         }
       }, THROTTLE_DELAY.WHEEL)
     }
@@ -116,7 +167,7 @@ export function usePdfZoom() {
   }
 
   const removeWheelListener = () => {
-    const viewerWrapper = document.querySelector('.pdf-viewer-wrapper') as HTMLElement
+    const viewerWrapper = getViewerWrapper()
     if (viewerWrapper && handleWheel) {
       viewerWrapper.removeEventListener('wheel', handleWheel)
       handleWheel = null

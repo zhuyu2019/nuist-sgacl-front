@@ -1,9 +1,21 @@
 import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import AutoImport from 'unplugin-auto-import/vite'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    AutoImport({
+      imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
+      dts: resolve(__dirname, 'src/renderer/src/types/import/auto-imports.d.ts'),
+      eslintrc: {
+        enabled: true,
+        filepath: './.auto-import.json',
+        globalsPropValue: true
+      }
+    })
+  ],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src/renderer/src'),

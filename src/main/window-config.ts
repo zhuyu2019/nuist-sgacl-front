@@ -1,5 +1,5 @@
 import { join } from 'path'
-import { BrowserWindow, nativeTheme } from 'electron'
+import { BrowserWindow, nativeTheme, screen } from 'electron'
 import { is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
@@ -12,12 +12,21 @@ export function getDefaultBgColor(): string {
   return nativeTheme.shouldUseDarkColors ? THEME_BG.dark : THEME_BG.light
 }
 
-export type WindowType = 'login' | 'main' | 'pdfReader' | 'download' | 'noteEditor' | 'aiAssistant' | 'latexEditor'
+export type WindowType =
+  | 'login'
+  | 'main'
+  | 'pdfReader'
+  | 'download'
+  | 'noteEditor'
+  | 'aiAssistant'
+  | 'latexEditor'
+  | 'projectChat'
 
 export interface WindowConfig {
   width: number
   height: number
   minWidth?: number
+  minHeight?: number
   resizable?: boolean
   route: string
   single?: boolean
@@ -34,6 +43,8 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
   main: {
     width: 2080,
     height: 1060,
+    minWidth: 1180,
+    minHeight: 760,
     resizable: true,
     route: '/',
     single: true
@@ -68,27 +79,54 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     single: true
   },
   latexEditor: {
-    width: 1600,
+    width: 1900,
     height: 900,
     minWidth: 1200,
     resizable: true,
     route: '/latex-editor',
     single: false
+  },
+  projectChat: {
+    width: 1296,
+    height: 760,
+    minWidth: 900,
+    resizable: true,
+    route: '/project-chat',
+    single: false
   }
 }
 
 const RENDERER_URL = process.env['ELECTRON_RENDERER_URL']
+const WINDOW_WORKAREA_MARGIN = 48
+
+function getFittedWindowSize(config: WindowConfig): { width: number; height: number } {
+  const { workAreaSize } = screen.getPrimaryDisplay()
+  const maxWidth = Math.max(640, workAreaSize.width - WINDOW_WORKAREA_MARGIN)
+  const maxHeight = Math.max(480, workAreaSize.height - WINDOW_WORKAREA_MARGIN)
+  return {
+    width: Math.min(config.width, maxWidth),
+    height: Math.min(config.height, maxHeight)
+  }
+}
+
+function emitStableResize(window: BrowserWindow): void {
+  if (window.isDestroyed()) return
+  window.webContents.send('window-resized')
+  window.webContents.executeJavaScript("window.dispatchEvent(new Event('resize'))").catch(() => {})
+}
 
 export function createBrowserWindow(
   type: WindowType,
   params?: Record<string, string>
 ): BrowserWindow {
   const config = windowConfigs[type]
+  const size = getFittedWindowSize(config)
 
   const window = new BrowserWindow({
-    width: config.width,
-    height: config.height,
+    width: size.width,
+    height: size.height,
     minWidth: config.minWidth,
+    minHeight: config.minHeight,
     show: false,
     frame: false,
     icon: icon,
@@ -101,7 +139,10 @@ export function createBrowserWindow(
   })
 
   window.on('ready-to-show', () => {
+    window.center()
     window.show()
+    setTimeout(() => emitStableResize(window), 50)
+    setTimeout(() => emitStableResize(window), 250)
   })
 
   if (config.resizable !== false) {

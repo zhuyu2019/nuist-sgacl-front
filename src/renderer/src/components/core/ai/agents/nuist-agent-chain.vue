@@ -1,7 +1,8 @@
 <template>
   <div class="agent-chain">
+    <ChainSegment v-if="beforeThinking" branch dot-color="blue">
     <!-- 思考（工具调用前） -->
-    <div v-if="beforeThinking" class="chain-block">
+    <div class="chain-block">
       <div class="chain-block-header" @click="showBefore = !showBefore">
         <NuistSvgIcon icon="ri:atom-line" :size="16" />
         <span>{{ showBefore ? '收起思考过程' : '查看思考过程' }}</span>
@@ -19,9 +20,11 @@
         {{ beforeThinking }}
       </ElScrollbar>
     </div>
+    </ChainSegment>
 
+    <ChainSegment v-if="mergedToolCalls.length" branch dot-color="blue">
     <!-- 工具调用 -->
-    <div v-if="mergedToolCalls.length" class="chain-block">
+    <div class="chain-block">
       <div class="chain-block-header" @click="showTools = !showTools">
         <NuistSvgIcon icon="ri:tools-line" :size="16" />
         <span>工具调用</span>
@@ -97,9 +100,11 @@
         </div>
       </div>
     </div>
+    </ChainSegment>
 
+    <ChainSegment v-if="afterThinking" branch dot-color="blue">
     <!-- 思考（工具调用后） -->
-    <div v-if="afterThinking" class="chain-block">
+    <div class="chain-block">
       <div class="chain-block-header" @click="showAfter = !showAfter">
         <NuistSvgIcon icon="ri:atom-line" :size="16" />
         <span>{{ showAfter ? '收起思考过程' : '查看思考过程' }}</span>
@@ -112,9 +117,11 @@
         {{ afterThinking }}
       </ElScrollbar>
     </div>
+    </ChainSegment>
 
     <!-- 终端命令执行 -->
     <template v-for="(seg, i) in segments || []" :key="i">
+      <ChainSegment branch dot-color="blue">
       <div class="chain-block">
         <div class="chain-block-header" @click="toggleTerminal(i)">
           <NuistSvgIcon icon="ri:terminal-box-line" :size="16" />
@@ -143,6 +150,7 @@
           </div>
         </div>
       </div>
+      </ChainSegment>
     </template>
 
     <!-- 回复 -->
@@ -155,6 +163,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive } from 'vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
+import ChainSegment from '@/components/core/ai/shared/ChainSegment.vue'
 
 interface AgentTerminalSegment {
   type: 'terminal'
@@ -290,49 +299,91 @@ const mergedReply = computed(() => {
 
 <style scoped lang="scss">
 .agent-chain {
+  position: relative;
+  margin-left: 8px;
+  padding-left: 0;
   font-size: 13px;
   line-height: 1.6;
 
   .chain-block {
-    margin-bottom: 6px;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
-    overflow: hidden;
+    position: relative;
+    margin: 3px 0;
 
     .chain-block-header {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 10px;
+      position: relative;
+      padding: 6px 20px 6px 0;
       font-size: 12px;
       color: var(--el-text-color-secondary);
       cursor: pointer;
-      background: var(--el-fill-color-light);
       user-select: none;
       &:hover {
-        background: var(--el-fill-color);
+        color: var(--el-color-primary);
       }
       .header-status {
         margin-left: auto;
+        flex-shrink: 0;
         font-size: 11px;
         font-weight: 400;
         color: var(--el-text-color-placeholder);
       }
+
+      .agent-thinking-tag {
+        flex-shrink: 0;
+        margin-left: 4px;
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        line-height: 1.6;
+        color: var(--el-color-warning);
+        white-space: nowrap;
+        background: var(--el-color-warning-light-9);
+      }
+
+      .stat-badge {
+        flex-shrink: 0;
+        margin-left: 4px;
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 10px;
+        line-height: 1.6;
+        color: var(--el-color-info);
+        white-space: nowrap;
+        background: var(--el-color-info-light-9);
+      }
+
+      > :last-child {
+        position: absolute;
+        top: 50%;
+        right: 0;
+        flex-shrink: 0;
+        margin-left: 0;
+        transform: translateY(-50%);
+      }
+
+      &:has(.header-status) > :last-child {
+        margin-left: 0;
+      }
     }
 
     .chain-block-content {
-      padding: 10px;
-      font-size: 13px;
+      padding: 5px;
+      font-size: 11px;
       line-height: 1.6;
-      color: var(--el-text-color-secondary);
-      background: var(--el-fill-color-lighter);
+      color: var(--nuist-gray-500);
       white-space: pre-wrap;
       word-break: break-word;
+      border: 1px solid var(--nuist-gray-200);
+      border-radius: 6px;
+      background: none;
     }
+  }
 
-    .chain-block-body {
-      background: var(--el-fill-color-lighter);
-    }
+  // 保持头部与展开片段一致，不额外显示底色和边框
+  .chain-block-header {
+    background: transparent !important;
   }
 
   .chain-tool-row {
@@ -428,11 +479,12 @@ const mergedReply = computed(() => {
     }
 
     .chain-row-result {
-      padding: 8px 10px 8px 22px;
-      font-size: 12px;
-      color: var(--el-text-color-regular);
-      background: var(--el-bg-color);
-      border-top: 1px solid var(--el-border-color-lighter);
+      padding: 5px;
+      font-size: 11px;
+      color: var(--nuist-gray-500);
+      background: none;
+      border: 1px solid var(--nuist-gray-200);
+      border-radius: 6px;
       white-space: pre-wrap;
       word-break: break-word;
       :deep(.el-scrollbar__wrap) {
@@ -533,18 +585,6 @@ const mergedReply = computed(() => {
     }
   }
 
-  .chain-reply {
-    padding: 8px 10px;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
-    white-space: pre-wrap;
-    word-break: break-word;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
-    margin-bottom: 6px;
-  }
-
   .terminal-content {
     background: #0d1117;
     border-radius: 0 0 8px 8px;
@@ -599,5 +639,17 @@ const mergedReply = computed(() => {
       padding: 8px 0;
     }
   }
+}
+
+.chain-reply {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 6px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
 }
 </style>

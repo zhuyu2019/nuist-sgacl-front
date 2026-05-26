@@ -31,6 +31,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: '笔记编辑器', isHideTab: true }
   },
   {
+    path: '/tiptap-editor-test',
+    name: 'TiptapEditorTest',
+    component: () => import('@views/tiptap-editor-test/index.vue'),
+    meta: { title: 'TipTap 编辑器测试', isHideTab: true }
+  },
+  {
     path: '/download',
     name: 'Download',
     component: () => import('@views/download/index.vue'),
@@ -41,6 +47,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     name: 'AiAssistant',
     component: () => import('@views/ai-assistant/index.vue'),
     meta: { title: 'AI 助手', isHideTab: true }
+  },
+  {
+    path: '/project-chat',
+    name: 'ProjectChat',
+    component: () => import('@views/project-chat/index.vue'),
+    meta: { title: '项目对话', isHideTab: true }
   },
   {
     path: '/latex-editor',

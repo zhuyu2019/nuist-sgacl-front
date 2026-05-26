@@ -1,7 +1,7 @@
 <template>
   <div
     v-loading="isInitialLoading"
-    class="pdf-viewer-wrapper overflow-y-auto overflow-x-hidden bg-g-100 flex-1 w-full relative box-border pt-20 custom-scrollbar"
+    class="pdf-viewer-wrapper overflow-y-auto overflow-x-auto bg-g-100 flex-1 w-full relative box-border pt-20 custom-scrollbar"
     :style="rendererStyle"
     element-loading-text="PDF渲染中..."
   >

@@ -10,18 +10,37 @@
 defineOptions({ name: 'NuistResizeOverlay' })
 
 const visible = ref(false)
+let hideTimer: number | null = null
+
+const clearHideTimer = () => {
+  if (hideTimer !== null) {
+    window.clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+
+const hideOverlay = () => {
+  clearHideTimer()
+  visible.value = false
+}
 
 onMounted(() => {
   window.api?.onWindowResizing(() => {
     visible.value = true
+    clearHideTimer()
+    hideTimer = window.setTimeout(() => {
+      visible.value = false
+      hideTimer = null
+    }, 800)
   })
 
   window.api?.onWindowResized(() => {
-    visible.value = false
+    hideOverlay()
   })
 })
 
 onUnmounted(() => {
+  clearHideTimer()
   window.api?.removeResizeListeners()
 })
 </script>

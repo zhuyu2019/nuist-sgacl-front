@@ -1,5 +1,14 @@
 <template>
-  <div ref="editorContainer" class="latex-monaco-editor"></div>
+  <div
+    ref="editorContainer"
+    class="latex-monaco-editor"
+    :class="{ 'drag-over': isDragOver }"
+  >
+    <div v-if="isDragOver" class="upload-overlay">
+      <ElIcon class="is-loading" :size="32"><Loading /></ElIcon>
+      <span>释放以上传图片</span>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -7,6 +16,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import * as monaco from 'monaco-editor'
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
+import { Loading } from '@element-plus/icons-vue'
 import { registerLatexLanguage } from '@/plugins/monaco-latex'
 
 // ── Monaco Worker 环境配置（与 nuist-markdown-editor 一致） ──
@@ -28,11 +38,32 @@ const props = withDefaults(
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   save: []
+  uploadImage: [file: File]
 }>()
 
 const editorContainer = ref<HTMLElement>()
+const isDragOver = ref(false)
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 let suppressValueUpdate = false
+
+// ── 拖拽上传 ──
+const handleDragOver = (e: DragEvent) => {
+  e.preventDefault()
+  if (e.dataTransfer?.types.includes('Files')) {
+    isDragOver.value = true
+  }
+}
+const handleDragLeave = () => {
+  isDragOver.value = false
+}
+const handleDrop = (e: DragEvent) => {
+  e.preventDefault()
+  isDragOver.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (file && file.type.startsWith('image/')) {
+    emit('uploadImage', file)
+  }
+}
 
 // 注册 LaTeX 语言（幂等，仅在首次生效）
 registerLatexLanguage()
@@ -92,11 +123,23 @@ onMounted(() => {
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
     emit('save')
   })
+
+  // 拖拽上传图片
+  const container = editorContainer.value
+  container.addEventListener('dragover', handleDragOver)
+  container.addEventListener('dragleave', handleDragLeave)
+  container.addEventListener('drop', handleDrop)
 })
 
 onUnmounted(() => {
   editor?.dispose()
   editor = null
+  const container = editorContainer.value
+  if (container) {
+    container.removeEventListener('dragover', handleDragOver)
+    container.removeEventListener('dragleave', handleDragLeave)
+    container.removeEventListener('drop', handleDrop)
+  }
 })
 
 // Expose editor instance for KaTeX hover preview and parent access
@@ -141,5 +184,41 @@ watch(
     border-radius: 3px !important;
     background: rgba(144, 147, 153, 0.5) !important;
   }
+
+  // ── 拖拽上传遮罩 ──
+  &.drag-over::after {
+    content: '释放以上传图片';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(64, 158, 255, 0.1);
+    border: 2px dashed var(--el-color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--el-color-primary);
+    z-index: 100;
+    pointer-events: none;
+  }
+}
+
+.upload-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 200;
+  font-size: 14px;
+  color: var(--el-color-primary);
 }
 </style>

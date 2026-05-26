@@ -36,6 +36,19 @@
           <NuistIconButton icon="ri:add-circle-line" />
         </span>
       </ElTooltip>
+      <ElDivider direction="vertical" />
+      <ElTooltip content="插入图片" placement="bottom" :show-after="500">
+        <span @click="triggerImageUpload">
+          <NuistIconButton icon="ri:image-add-line" />
+        </span>
+      </ElTooltip>
+      <input
+        ref="imageInputRef"
+        type="file"
+        accept="image/*"
+        style="display:none"
+        @change="handleImageUpload"
+      />
     </div>
   </div>
 </div>
@@ -50,6 +63,7 @@
       v-model="editorContent"
       :fileName="currentFileName"
       @save="onSave"
+      @upload-image="handleImageUpload"
     />
     <div v-else class="editor-placeholder">
       <el-icon :size="48"><Tickets /></el-icon>
@@ -79,8 +93,7 @@
   <div class="statusbar-right">
     <span class="compile-status" :class="compileStatus">{{ compileStatusText }}</span>
 </div>
-</div>
-</div>
+  </div>
 </div>
 
 <!-- Snapshot Panel -->
@@ -98,6 +111,22 @@
   :message="compileProgressMessage"
   :error="compileError"
 />
+<ElDialog
+  v-model="compileErrorVisible"
+  title="编译失败"
+  width="800px"
+  :close-on-click-modal="false"
+  class="compile-error-dialog"
+>
+  <div class="compile-error-body">
+    <pre class="compile-error-log">{{ compileErrorLog }}</pre>
+  </div>
+  <template #footer>
+    <ElButton @click="handleCopyError">复制错误信息</ElButton>
+    <ElButton type="primary" @click="compileErrorVisible = false">确定</ElButton>
+  </template>
+</ElDialog>
+</div>
 </template>
 
 <script setup lang="ts">
@@ -109,12 +138,14 @@ import FileTreeSidebar from '@/components/business/file-tree-sidebar/index.vue'
 import LatexFileTree from '@/components/business/latex-file-tree/index.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
+import * as monaco from 'monaco-editor'
 import { Tickets } from '@element-plus/icons-vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   fetchGetLatexFileContent,
   fetchSaveLatexFileContent,
-  fetchCreateLatexSnapshot
+  fetchCreateLatexSnapshot,
+  fetchUploadLatexFile
 } from '@/api/latex-manage'
 import { compileLatex, configureLatexCompiler } from '@/utils/latex-compiler'
 
@@ -211,18 +242,23 @@ const pdfUrl = ref<string | null>(null)
 /** Raw compilation log for error display */
 const compileLog = ref<string | null>(null)
 
+/** 编译错误弹框 */
+const compileErrorVisible = ref(false)
+const compileErrorLog = ref('')
+
 // ──────────────────────────────────────────────
 // Layout State
 // ──────────────────────────────────────────────
 
 /** Left panel width in pixels (draggable split) */
-const leftPanelWidth = ref(700)
+const leftPanelWidth = ref(520)
 const snapshotPanelVisible = ref(false)
 
 // ── File Tree State ──
 const fileTreeCollapsed = ref(false)
 const fileTreeKey = ref(0)
 const fileTreeComponent = ref<any>(null)
+const imageInputRef = ref<HTMLInputElement | null>(null)
 
 // ──────────────────────────────────────────────
 // Snapshot Helpers
@@ -298,6 +334,76 @@ async function handleManualSnapshot() {
 }
 
 // ──────────────────────────────────────────────
+// Image Upload
+// ──────────────────────────────────────────────
+
+/** Trigger the hidden file input to select an image */
+const triggerImageUpload = () => {
+  imageInputRef.value?.click()
+}
+
+/** Upload image and insert \includegraphics at cursor (支持文件选择器和拖拽) */
+const handleImageUpload = async (payload: Event | File) => {
+  let file: File | undefined
+  let isFileInput = false
+  let fileInput: HTMLInputElement | null = null
+
+  if (payload instanceof File) {
+    // 拖拽上传：收到的是 File 对象
+    file = payload
+  } else {
+    // 文件选择器：收到的是 Event
+    isFileInput = true
+    fileInput = payload.target as HTMLInputElement
+    file = fileInput.files?.[0]
+  }
+
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    ElMessage.warning('请选择图片文件')
+    return
+  }
+
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('project_id', props.projectId)
+    // 取文件树选中的文件夹 ID 作为 parentId
+    const parentId = fileTreeComponent?.getSelectedFolderId?.() || null
+    if (parentId) {
+      formData.append('parentId', parentId)
+    }
+    const result = await fetchUploadLatexFile(formData)
+    const fileName = (result as any).name || file.name
+
+    // 在 Monaco 编辑器光标位置插入 \includegraphics
+    const editor = editorRef.value?.getEditor?.()
+    if (editor) {
+      const selection = editor.getSelection()
+      if (selection) {
+        const range = new monaco.Range(
+          selection.positionLineNumber,
+          selection.positionColumn,
+          selection.positionLineNumber,
+          selection.positionColumn
+        )
+        editor.executeEdits('image-upload', [
+          { range, text: `\\includegraphics{${fileName}}\n`, forceMoveMarkers: true }
+        ])
+        editor.focus()
+      }
+    }
+    ElMessage.success('图片上传成功')
+  } catch {
+    ElMessage.error('图片上传失败')
+  } finally {
+    if (isFileInput && fileInput) {
+      fileInput.value = ''
+    }
+  }
+}
+
+// ──────────────────────────────────────────────
 // On Mount: load project info
 // ──────────────────────────────────────────────
 
@@ -344,6 +450,9 @@ const onSelectFile = async (fileId: string, fileName: string, _filePath: string)
 
   currentFileId.value = fileId
   currentFileName.value = fileName
+  // 切换文件时清除旧 PDF 预览
+  pdfUrl.value = null
+  compileStatus.value = 'idle'
   try {
     const result = await fetchGetLatexFileContent(fileId)
     skipSaveWatch = true
@@ -454,7 +563,8 @@ const handleCompile = async () => {
       compileProgressMessage.value = '编译失败'
       // 弹窗显示编译错误日志（等进度弹窗关闭后）
       setTimeout(() => {
-        ElMessageBox.alert(result.log || result.error || '未知错误', '编译失败')
+        compileErrorLog.value = result.log || result.error || '未知错误'
+        compileErrorVisible.value = true
       }, 2200)
     }
   } catch (e) {
@@ -465,8 +575,19 @@ const handleCompile = async () => {
     compileProgressMessage.value = '编译异常'
     compileProgress.value = 100
     setTimeout(() => {
-      ElMessageBox.alert(e instanceof Error ? e.message : String(e), '编译异常')
+      compileErrorLog.value = e instanceof Error ? e.message : String(e)
+      compileErrorVisible.value = true
     }, 2200)
+  }
+}
+
+// ── 复制编译错误信息 ──
+const handleCopyError = async () => {
+  try {
+    await navigator.clipboard.writeText(compileErrorLog.value)
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.error('复制失败')
   }
 }
 
@@ -742,5 +863,29 @@ defineExpose({
     margin: 0;
     font-size: 14px;
   }
+}
+
+/* ── 编译错误弹框 ── */
+:deep(.compile-error-dialog .el-dialog__body) {
+  padding: 16px 20px;
+}
+
+.compile-error-body {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+}
+
+.compile-error-log {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--el-text-color-primary);
 }
 </style>

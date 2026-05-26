@@ -36,7 +36,7 @@ export function usePdfAnnotationApi() {
 
   const saveAll = async (sourceAnnotations?: Annotation[]) => {
     const toSave = sourceAnnotations ?? annotations.value
-    if (!paperId || toSave.length === 0) return
+    if (!paperId) return
     try {
       await request.put({
         url: `/api/paper/${paperId}/annotations/batch`,

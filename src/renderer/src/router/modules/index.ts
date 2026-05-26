@@ -11,6 +11,7 @@ import { safeguardRoutes } from './safeguard'
 import { helpRoutes } from './help'
 import { aiRoutes } from './ai'
 import { logRoutes } from './log'
+import { studySpaceRoutes } from './study-space'
 /**
  * 导出所有模块化路由
  */
@@ -27,4 +28,5 @@ export const routeModules: AppRouteRecord[] = [
   ...helpRoutes,
   logRoutes,
   aiRoutes,
+  studySpaceRoutes
 ]

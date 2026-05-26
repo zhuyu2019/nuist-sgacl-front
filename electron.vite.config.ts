@@ -131,7 +131,16 @@ export default defineConfig(({ mode }) => {
   const { VITE_API_PROXY_URL } = env
 
   return {
-    main: {},
+    main: {
+      build: {
+        rollupOptions: {
+          input: {
+            index: resolve(__dirname, 'src/main/index.ts'),
+            'terminal-server': resolve(__dirname, 'src/main/terminal-server/index.ts')
+          }
+        }
+      }
+    },
     preload: {},
     renderer: {
       define: {

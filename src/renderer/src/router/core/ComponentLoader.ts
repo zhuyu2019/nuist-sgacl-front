@@ -9,8 +9,13 @@
 
 import { h } from 'vue'
 
+type RouteComponentLoader = () => Promise<unknown>
+
 export class ComponentLoader {
-  private modules: Record<string, () => Promise<any>>
+  private modules: Record<string, RouteComponentLoader>
+  private componentAliases: Record<string, string> = {
+    '/workbench/index': '/study-space/projectRep'
+  }
 
   constructor() {
     this.modules = import.meta.glob('../../views/**/*.vue')
@@ -19,13 +24,14 @@ export class ComponentLoader {
   /**
    * 加载组件
    */
-  load(componentPath: string): () => Promise<any> {
+  load(componentPath: string): RouteComponentLoader {
     if (!componentPath) {
       return this.createEmptyComponent()
     }
 
-    const fullPath = `../../views${componentPath}.vue`
-    const fullPathWithIndex = `../../views${componentPath}/index.vue`
+    const resolvedPath = this.componentAliases[componentPath] || componentPath
+    const fullPath = `../../views${resolvedPath}.vue`
+    const fullPathWithIndex = `../../views${resolvedPath}/index.vue`
 
     const module = this.modules[fullPath] || this.modules[fullPathWithIndex]
 
@@ -42,24 +48,24 @@ export class ComponentLoader {
   /**
    * 加载布局组件
    */
-  loadLayout(): () => Promise<any> {
+  loadLayout(): RouteComponentLoader {
     return () => import('@/views/index/index.vue')
   }
 
   /**
    * 加载 iframe 组件
    */
-  loadIframe(): () => Promise<any> {
+  loadIframe(): RouteComponentLoader {
     return () => import('@/views/outside/Iframe.vue')
   }
 
   /**
    * 创建空组件
    */
-  private createEmptyComponent(): () => Promise<any> {
+  private createEmptyComponent(): RouteComponentLoader {
     return () =>
       Promise.resolve({
-        render() {
+        render(): ReturnType<typeof h> {
           return h('div', {})
         }
       })
@@ -70,7 +76,7 @@ export class ComponentLoader {
    * 在浏览器空闲时执行，避免抢占首屏渲染资源
    */
   preloadAll(): void {
-    const doPreload = () => {
+    const doPreload = (): void => {
       const loaders = Object.values(this.modules)
       Promise.all(loaders.map((loader) => loader())).catch(() => {})
     }
@@ -85,10 +91,10 @@ export class ComponentLoader {
   /**
    * 创建错误提示组件
    */
-  private createErrorComponent(componentPath: string): () => Promise<any> {
+  private createErrorComponent(componentPath: string): RouteComponentLoader {
     return () =>
       Promise.resolve({
-        render() {
+        render(): ReturnType<typeof h> {
           return h('div', { class: 'route-error' }, `组件未找到: ${componentPath}`)
         }
       })

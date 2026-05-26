@@ -1009,6 +1009,41 @@ declare namespace Api {
     }
   }
 
+  /** 项目管理类型 */
+  namespace ProjectManage {
+    interface ProjectItem {
+      id: string
+      name: string
+      description: string
+      directoryPath: string
+      createdAt: string
+      updatedAt: string
+    }
+
+    interface ProjectCreate {
+      name: string
+      description?: string
+      directoryPath?: string
+    }
+
+    interface ProjectUpdate {
+      name?: string
+      description?: string
+      directoryPath?: string
+    }
+
+    interface ProjectSearchParams {
+      keyword?: string
+      page?: number
+      pageSize?: number
+    }
+
+    interface ProjectListResponse {
+      records: ProjectItem[]
+      total: number
+    }
+  }
+
   /** 日志管理类型 */
   namespace Log {
     /** 登录日志搜索参数 */

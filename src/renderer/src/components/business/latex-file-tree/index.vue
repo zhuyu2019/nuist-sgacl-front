@@ -26,6 +26,13 @@
             </ElDropdownMenu>
           </template>
         </ElDropdown>
+        <ElTooltip content="删除选中文件" placement="bottom" :show-after="500">
+          <NuistIconButton
+            icon="ri:delete-bin-line"
+            class="delete-btn"
+            @click="handleDeleteSelected"
+          />
+        </ElTooltip>
       </div>
     </div>
 
@@ -450,6 +457,31 @@ async function deleteNode() {
   }
 }
 
+/** 从头部删除按钮触发：删除当前选中节点 */
+async function handleDeleteSelected() {
+  const nodeId = selectedNodeId.value || treeRef.value?.getCurrentKey?.() || null
+  if (!nodeId) return
+
+  // 从 treeData 中找到节点
+  function findNode(nodes: TreeNode[], id: string): TreeNode | undefined {
+    for (const n of nodes) {
+      if (n.id === id) return n
+      if (n.children.length > 0) {
+        const found = findNode(n.children, id)
+        if (found) return found
+      }
+    }
+    return undefined
+  }
+
+  const node = findNode(treeData.value, nodeId)
+  if (!node) return
+
+  // 借用 contextMenu.node 给 deleteNode 使用
+  contextMenu.node = node
+  await deleteNode()
+}
+
 /* ─── Image Upload ────────────────────────────────────── */
 
 /** Trigger file picker for image upload */
@@ -490,6 +522,17 @@ async function handleFileUploadChange(event: Event) {
     input.value = ''
   }
 }
+
+/** 获取当前选中的目录 ID（用于外部上传等场景） */
+function getSelectedFolderId(): string | null {
+  return contextMenu.node?.id || selectedNodeId.value || treeRef.value?.getCurrentKey?.() || null
+}
+
+defineExpose({
+  getSelectedFolderId,
+  selectedNodeId,
+  loadFileTree
+})
 </script>
 
 <style lang="scss" scoped>
@@ -659,5 +702,14 @@ async function handleFileUploadChange(event: Event) {
 :deep(.el-tree-node__label) {
   font-size: 13px;
   padding-left: 2px;
+}
+
+/* 删除按钮 hover 红底白字（带透明度） */
+:deep(.delete-btn:hover) {
+  background-color: rgba(245, 108, 108, 0.15) !important;
+  border-radius: 6px;
+}
+:deep(.delete-btn:hover .nuist-svg-icon) {
+  color: var(--el-color-danger) !important;
 }
 </style>

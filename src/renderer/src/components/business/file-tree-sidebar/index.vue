@@ -34,7 +34,7 @@ defineEmits<{
   transition: width 0.25s;
 
   &:not(.collapsed) {
-    width: 220px;
+    width: 330px;
   }
 
   &.collapsed {
