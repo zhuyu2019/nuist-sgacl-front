@@ -28,6 +28,7 @@ export const systemRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.system.role',
         icon: 'ri:user-settings-line',
+        isHide: true,
         keepAlive: true,
         roles: ['R_SUPER']
       }
@@ -39,6 +40,7 @@ export const systemRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.system.menu',
         icon: 'ri:menu-line',
+        isHide: true,
         keepAlive: true,
         roles: ['R_SUPER'],
         authList: [
