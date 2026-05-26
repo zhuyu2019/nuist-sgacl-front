@@ -6,8 +6,7 @@ export const aiRoutes: AppRouteRecord = {
   component: '/index/index',
   meta: {
     title: 'menus.ai.title',
-    icon: 'ri:robot-line',
-    roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+    icon: 'ri:robot-line'
   },
   children: [
     {
@@ -17,8 +16,7 @@ export const aiRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.ai.apiKey',
         icon: 'ri:key-2-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     },
     {
@@ -28,8 +26,7 @@ export const aiRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.ai.knowledge',
         icon: 'ri:database-2-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     }
   ]

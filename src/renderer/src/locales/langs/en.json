@@ -233,7 +233,8 @@
       "studystats": "Study Stats",
       "studyStats": "Study Stats",
       "tokenstats": "Token Stats",
-      "tokenStats": "Token Stats"
+      "tokenStats": "Token Stats",
+      "monitor": "System Monitor"
     },
     "widgets": {
       "title": "Components",

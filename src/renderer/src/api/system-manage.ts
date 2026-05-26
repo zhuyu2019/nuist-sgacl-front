@@ -1,5 +1,4 @@
 import request from '@/utils/http'
-import { AppRouteRecord } from '@/types/router'
 
 // ==================== 用户管理 ====================
 
@@ -22,7 +21,6 @@ export function fetchCreateUser(params: {
   status?: number
   avatar?: string
   address?: string
-  roleIds?: string[]
 }) {
   return request.post({
     url: '/api/user',
@@ -43,7 +41,6 @@ export function fetchUpdateUser(
     status?: number
     avatar?: string
     address?: string
-    roleIds?: string[]
   }
 ) {
   return request.put({
@@ -56,135 +53,6 @@ export function fetchUpdateUser(
 export function fetchDeleteUser(userId: string) {
   return request.del({
     url: `/api/user/${userId}`
-  })
-}
-
-// ==================== 角色管理 ====================
-
-// 获取角色列表
-export function fetchGetRoleList(params: Api.SystemManage.RoleSearchParams) {
-  return request.get<Api.SystemManage.RoleList>({
-    url: '/api/role/list',
-    params
-  })
-}
-
-// 创建角色
-export function fetchCreateRole(params: {
-  roleName: string
-  roleCode: string
-  description?: string
-  sortOrder?: number
-  enabled?: boolean
-}) {
-  return request.post({
-    url: '/api/role',
-    params
-  })
-}
-
-// 更新角色
-export function fetchUpdateRole(
-  roleId: string,
-  params: {
-    roleName?: string
-    roleCode?: string
-    description?: string
-    sortOrder?: number
-    enabled?: boolean
-  }
-) {
-  return request.put({
-    url: `/api/role/${roleId}`,
-    params
-  })
-}
-
-// 删除角色
-export function fetchDeleteRole(roleId: string) {
-  return request.del({
-    url: `/api/role/${roleId}`
-  })
-}
-
-// 获取角色的菜单权限
-export function fetchGetRoleMenus(roleId: string) {
-  return request.get<string[]>({
-    url: `/api/role/${roleId}/menus`
-  })
-}
-
-// 分配角色的菜单权限
-export function fetchAssignRoleMenus(roleId: string, menuIds: string[]) {
-  return request.put({
-    url: `/api/role/${roleId}/menus`,
-    params: { menuIds }
-  })
-}
-
-// ==================== 菜单管理 ====================
-
-// 获取菜单树（用于菜单管理）
-export function fetchGetMenuTree() {
-  return request.get<Api.SystemManage.MenuTreeItem[]>({
-    url: '/api/menu/tree'
-  })
-}
-
-// 获取前端路由菜单（用于侧边栏）
-export function fetchGetMenuList() {
-  return request.get<AppRouteRecord[]>({
-    url: '/api/menu/list'
-  })
-}
-
-// 创建菜单
-export function fetchCreateMenu(params: {
-  parentId?: string
-  menuName: string
-  menuType?: number
-  path?: string
-  component?: string
-  icon?: string
-  sortOrder?: number
-  status?: number
-  isHide?: number
-  isHideTab?: number
-  permission?: string
-}) {
-  return request.post({
-    url: '/api/menu',
-    params
-  })
-}
-
-// 更新菜单
-export function fetchUpdateMenu(
-  menuId: string,
-  params: {
-    parentId?: string
-    menuName?: string
-    menuType?: number
-    path?: string
-    component?: string
-    icon?: string
-    sortOrder?: number
-    status?: number
-    isHide?: number
-    isHideTab?: number
-    permission?: string
-  }
-) {
-  return request.put({
-    url: `/api/menu/${menuId}`,
-    params
-  })
-}
-
-// 删除菜单
-export function fetchDeleteMenu(menuId: string) {
-  return request.del({
-    url: `/api/menu/${menuId}`
   })
 }
 
@@ -300,22 +168,4 @@ export function fetchDeleteDictData(dataId: string) {
   return request.del({
     url: `/api/dict/data/${dataId}`
   })
-}
-
-// ==================== 系统监控 ====================
-
-export function fetchGetSystemResources() {
-  return request.get({ url: '/api/monitor/resources' })
-}
-
-export function fetchGetRedisStatus() {
-  return request.get({ url: '/api/monitor/redis' })
-}
-
-export function fetchGetApiStats() {
-  return request.get({ url: '/api/monitor/api-stats' })
-}
-
-export function fetchGetAllMonitorData() {
-  return request.get({ url: '/api/monitor/all' })
 }

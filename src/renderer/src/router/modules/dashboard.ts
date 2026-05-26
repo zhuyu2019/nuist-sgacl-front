@@ -6,8 +6,7 @@ export const dashboardRoutes: AppRouteRecord = {
   component: '/index/index',
   meta: {
     title: 'menus.dashboard.title',
-    icon: 'ri:pie-chart-line',
-    roles: ['R_SUPER', 'R_ADMIN']
+    icon: 'ri:pie-chart-line'
   },
   children: [
     {
@@ -28,6 +27,16 @@ export const dashboardRoutes: AppRouteRecord = {
         title: 'menus.dashboard.tokenstats',
         icon: 'ri:coin-line',
         keepAlive: false
+      }
+    },
+    {
+      path: 'monitor',
+      name: 'DashboardMonitor',
+      component: '/system/monitor',
+      meta: {
+        title: 'menus.dashboard.monitor',
+        icon: 'ri:pulse-line',
+        keepAlive: true
       }
     }
   ]

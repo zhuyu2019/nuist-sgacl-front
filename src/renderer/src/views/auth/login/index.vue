@@ -139,7 +139,6 @@ export interface Account {
   label: string
   userName: string
   password: string
-  roles: string[]
 }
 
 const accounts = computed<Account[]>(() => [
@@ -147,22 +146,19 @@ const accounts = computed<Account[]>(() => [
     key: 'super',
     label: t('login.roles.super'),
     userName: 'Super',
-    password: '123456',
-    roles: ['R_SUPER']
+    password: '123456'
   },
   {
     key: 'admin',
     label: t('login.roles.admin'),
     userName: 'admin',
-    password: '123456',
-    roles: ['R_ADMIN']
+    password: '123456'
   },
   {
     key: 'user',
     label: t('login.roles.user'),
     userName: 'User',
-    password: '123456',
-    roles: ['R_USER']
+    password: '123456'
   }
 ])
 

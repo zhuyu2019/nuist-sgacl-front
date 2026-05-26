@@ -6,8 +6,7 @@ export const studySpaceRoutes: AppRouteRecord = {
   component: '/index/index',
   meta: {
     title: 'menus.studyspace.title',
-    icon: 'ri:book-open-line',
-    roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+    icon: 'ri:book-open-line'
   },
   children: [
     {
@@ -17,8 +16,7 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.paperLib',
         icon: 'ri:article-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     },
     {
@@ -28,8 +26,7 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.notebook',
         icon: 'ri:booklet-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     },
     {
@@ -39,8 +36,7 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.flashcardLib',
         icon: 'ri:stack-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     },
     {
@@ -50,8 +46,7 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.latexproject',
         icon: 'ri:file-edit-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     },
     {
@@ -61,8 +56,7 @@ export const studySpaceRoutes: AppRouteRecord = {
       meta: {
         title: 'menus.studyspace.projectRep',
         icon: 'ri:folder-3-line',
-        keepAlive: true,
-        roles: ['R_SUPER', 'R_ADMIN', 'R_USER']
+        keepAlive: true
       }
     }
   ]
