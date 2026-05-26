@@ -664,16 +664,27 @@ const mergedReply = computed(() => {
 }
 
 .chain-reply {
+  position: relative;
   box-sizing: border-box;
-  width: calc(100% - 16px);
+  width: 100%;
   padding: 8px 10px;
   font-size: 13px;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   word-break: break-word;
-  margin: 8px 0 6px 16px;
+  margin: 8px 0 6px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
   background: var(--el-fill-color-lighter);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 5px;
+    width: 1.5px;
+    height: 8px;
+    background: var(--nuist-gray-200, #e8edf5);
+  }
 }
 </style>
