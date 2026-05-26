@@ -207,7 +207,7 @@
                       :size="16"
                     />
                   </div>
-                  <div v-show="seg.showTerminal" class="terminal-card-body">
+                  <div v-if="seg.showTerminal" class="terminal-card-body">
                     <div class="terminal-line">
                       <span class="terminal-prompt">$</span>
                       <span class="terminal-command">{{ seg.command }}</span>
@@ -218,16 +218,16 @@
                         exit {{ seg.exitCode }}
                       </span>
                     </div>
-                    <ElScrollbar v-if="seg.output" class="terminal-output" max-height="300px">
-                      <pre><code>{{ seg.output }}</code></pre>
-                    </ElScrollbar>
-                    <ElScrollbar
-                      v-if="seg.stderr"
-                      class="terminal-output stderr"
-                      max-height="300px"
-                    >
-                      <pre><code>{{ seg.stderr }}</code></pre>
-                    </ElScrollbar>
+                    <div v-if="seg.output" class="terminal-output">
+                      <ElScrollbar max-height="300px">
+                        <pre><code>{{ seg.output }}</code></pre>
+                      </ElScrollbar>
+                    </div>
+                    <div v-if="seg.stderr" class="terminal-output stderr">
+                      <ElScrollbar max-height="300px">
+                        <pre><code>{{ seg.stderr }}</code></pre>
+                      </ElScrollbar>
+                    </div>
                     <div
                       v-if="!seg.output && !seg.stderr && seg.status === 'pending'"
                       class="terminal-waiting"
