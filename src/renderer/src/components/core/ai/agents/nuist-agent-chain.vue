@@ -666,13 +666,13 @@ const mergedReply = computed(() => {
 .chain-reply {
   position: relative;
   box-sizing: border-box;
-  width: 100%;
+  width: calc(100% - 10px);
   padding: 8px 10px;
   font-size: 13px;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   word-break: break-word;
-  margin: 8px 0 6px;
+  margin: 8px 10px 6px 0;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 6px;
   background: var(--el-fill-color-lighter);
