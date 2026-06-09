@@ -14,9 +14,7 @@
       </div>
     </main>
 
-    <div id="app-global">
-      <NuistGlobalComponent />
-    </div>
+    <!-- 全局组件已在 App.vue 根级别挂载，此处不再重复 -->
   </div>
 </template>
 

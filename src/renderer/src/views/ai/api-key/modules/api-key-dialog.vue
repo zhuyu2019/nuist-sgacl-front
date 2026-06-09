@@ -27,8 +27,7 @@
           v-model="form.apiKey"
           type="password"
           show-password
-          placeholder="请输入API Key"
-          :disabled="type === 'edit'"
+          :placeholder="type === 'edit' ? '不修改可留空' : '请输入API Key'"
         />
       </ElFormItem>
 
@@ -53,7 +52,7 @@
         <ElInputNumber
           v-model="form.contextLength"
           :min="1024"
-          :max="128000"
+          :max="1000000"
           :step="1024"
           placeholder="上下文长度"
           style="width: 200px"
@@ -99,6 +98,8 @@ const dialogVisible = computed({
 const providerList = ref<Api.AiManage.ProviderItem[]>([])
 const submitting = ref(false)
 const formRef = ref()
+const DEFAULT_CONTEXT_LENGTH = 4096
+const DEEPSEEK_V4_CONTEXT_LENGTH = 1000000
 
 const form = reactive({
   providerId: undefined as string | undefined,
@@ -109,7 +110,7 @@ const form = reactive({
   supportVideo: false,
   supportDocument: false,
   enableThinking: false,
-  contextLength: 4096,
+  contextLength: DEFAULT_CONTEXT_LENGTH,
   isDefault: false
 })
 
@@ -135,7 +136,7 @@ const handleOpened = async () => {
     form.supportVideo = props.rowData.supportVideo === 1
     form.supportDocument = props.rowData.supportDocument === 1
     form.enableThinking = props.rowData.enableThinking === 1
-    form.contextLength = props.rowData.contextLength || 4096
+    form.contextLength = props.rowData.contextLength || DEFAULT_CONTEXT_LENGTH
     form.isDefault = props.rowData.isDefault === 1
   } else if (props.type === 'add' && props.providerId) {
     form.providerId = props.providerId
@@ -158,8 +159,17 @@ watch(
       form.supportVideo = false
       form.supportDocument = false
       form.enableThinking = false
-      form.contextLength = 4096
+      form.contextLength = DEFAULT_CONTEXT_LENGTH
       form.isDefault = false
+    }
+  }
+)
+
+watch(
+  () => form.model,
+  (model) => {
+    if (/^deepseek-v4(?:-|$)/i.test(String(model || '').trim()) && form.contextLength < DEEPSEEK_V4_CONTEXT_LENGTH) {
+      form.contextLength = DEEPSEEK_V4_CONTEXT_LENGTH
     }
   }
 )

@@ -12,6 +12,9 @@ const TOOL_CURSOR_MAP: Record<DrawingTool, string> = {
   rectangle: 'crosshair',
   ellipse: 'crosshair',
   arrow: 'crosshair',
+  line: 'crosshair',
+  triangle: 'crosshair',
+  polygon: 'crosshair',
   eraser: 'cell',
   note: 'text'
 }

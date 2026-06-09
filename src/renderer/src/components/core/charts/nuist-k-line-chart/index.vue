@@ -143,4 +143,5 @@ const {
     }
   }
 })
+void chartRef
 </script>

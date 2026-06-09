@@ -13,9 +13,7 @@ type RouteComponentLoader = () => Promise<unknown>
 
 export class ComponentLoader {
   private modules: Record<string, RouteComponentLoader>
-  private componentAliases: Record<string, string> = {
-    '/workbench/index': '/study-space/projectRep'
-  }
+  private componentAliases: Record<string, string> = {}
 
   constructor() {
     this.modules = import.meta.glob('../../views/**/*.vue')

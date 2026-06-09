@@ -1,3 +1,4 @@
+import '@/utils/pdfjs-compat'
 import { TextLayerBuilder } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { usePdfState } from './core/usePdfState'
 import { usePdfViewport } from './core/usePdfViewport'
@@ -185,6 +186,7 @@ export function usePdfRender() {
 
     await textLayerBuilder.render({
       viewport: view,
+      images: null as any,
       textContentParams: TEXT_CONTENT_PARAMS
     })
     ;(textLayerDiv as any)._textLayerBuilder = textLayerBuilder
@@ -356,6 +358,7 @@ export function usePdfRender() {
 
     await textLayerBuilder.render({
       viewport: view,
+      images: null as any,
       textContentParams: TEXT_CONTENT_PARAMS
     })
   }

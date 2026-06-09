@@ -1,6 +1,8 @@
 import type { AppRouteRecord } from '@/types/router'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { fetchGetPaperDetail } from '@/api/paper-manage'
+import { fetchGetNoteDetail } from '@/api/note-manage'
 
 interface NavigationOptions {
   resetSearch: () => void
@@ -82,6 +84,69 @@ export function useSearchNavigation(options: NavigationOptions) {
     }, 300)
   }
 
+  const openConversation = async (item: any) => {
+    const contextType = item.contextType || 'global'
+    if (contextType === 'pdf') {
+      const paperId = String(item.paperId || item.contextId || '')
+      let pdfUrl = item.pdfUrl || ''
+      let title = item.paperTitle || item.title
+
+      if (!pdfUrl && paperId) {
+        try {
+          const paper = await fetchGetPaperDetail(paperId)
+          pdfUrl = paper?.pdfUrl || ''
+          title = paper?.title || paper?.pdfName || title
+        } catch (error) {
+          console.error('加载论文详情失败:', error)
+        }
+      }
+
+      if (!pdfUrl) {
+        ElMessage.warning('该论文暂无 PDF 文件')
+        return
+      }
+      window.api?.openPdfReaderWithOptions?.({
+        pdfUrl,
+        title,
+        paperId,
+        convId: item.id,
+        messageId: item.matchMessageId
+      })
+      return
+    }
+
+    if (contextType === 'markdown') {
+      const noteId = String(item.noteId || item.contextId || '')
+      let notebookId = item.notebookId || item.notebook?.id
+
+      if (!notebookId && noteId) {
+        try {
+          const note = await fetchGetNoteDetail(noteId)
+          notebookId = note?.notebookId
+        } catch (error) {
+          console.error('加载笔记详情失败:', error)
+        }
+      }
+
+      if (!notebookId) {
+        ElMessage.warning('未找到该笔记所属的笔记库')
+        return
+      }
+      window.api?.openNoteEditorWithOptions?.({
+        notebookId: String(notebookId),
+        noteId: noteId || undefined,
+        convId: item.id,
+        messageId: item.matchMessageId
+      })
+      return
+    }
+
+    window.api?.openAiAssistantWithOptions?.({
+      convId: item.id,
+      messageId: item.matchMessageId
+    })
+  }
+
   const goConversation = (item: any) => {
     options.resetSearch()
     options.showSearchDialog.value = false
@@ -93,25 +158,19 @@ export function useSearchNavigation(options: NavigationOptions) {
       pdfUrl: item.pdfUrl,
       paperTitle: item.paperTitle,
       paperId: item.paperId,
-      contextId: item.contextId
+      contextId: item.contextId,
+      notebookId: item.notebookId,
+      noteId: item.noteId,
+      noteTitle: item.noteTitle,
+      sourceLabel: item.sourceLabel,
+      sourceTypeLabel: item.sourceTypeLabel,
+      sourceTitle: item.sourceTitle,
+      matchMessageId: item.matchMessageId,
+      matchSnippet: item.matchSnippet,
+      matchRole: item.matchRole
     })
     setTimeout(() => {
-      if (item.contextType === 'pdf') {
-        if (item.pdfUrl) {
-          window.api?.openPdfReader(
-            item.pdfUrl,
-            item.paperTitle || item.title,
-            item.paperId,
-            item.id
-          )
-        } else {
-          ElMessage.warning('该论文暂无 PDF 文件')
-        }
-      } else if (item.contextType === 'markdown') {
-        window.api?.openNoteEditor(item.contextId || '', item.id)
-      } else {
-        window.api?.openAiAssistant(item.id)
-      }
+      void openConversation(item)
     }, 300)
   }
 
@@ -167,18 +226,7 @@ export function useSearchNavigation(options: NavigationOptions) {
       options.resetSearch()
       options.showSearchDialog.value = false
       setTimeout(() => {
-        if (item.contextType === 'pdf' && item.pdfUrl) {
-          window.api?.openPdfReader(
-            item.pdfUrl,
-            item.paperTitle || item.title,
-            item.paperId,
-            item.id
-          )
-        } else if (item.contextType === 'markdown') {
-          window.api?.openNoteEditor(item.contextId || '', item.id)
-        } else {
-          window.api?.openAiAssistant(item.id)
-        }
+        void openConversation(item)
       }, 300)
     } else if (item._type === 'flashcard') {
       options.resetSearch()

@@ -41,20 +41,25 @@
         :show-ai-panel="showAiPanel"
         @note-change="handleNoteChange"
         @menu-command="handleMenuCommand"
+        @markdown-ai-action="handleMarkdownAiAction"
         @toggle-ai-assistant="showAiPanel = !showAiPanel"
       />
 
-      <NuistAiAssistant
+      <NuistAiWorkspace
         v-if="showAiPanel && notebookId && currentNoteId"
+        ref="aiWorkspaceRef"
         class="ai-panel"
         :style="{ width: aiPanelWidth + '%' }"
+        mode="panel"
         context-type="markdown"
         :context-id="currentNoteId"
         :context-title="currentNoteTitle"
         :initial-conv-id="convIdParam"
+        :initial-message-id="messageIdParam"
         @close="showAiPanel = false"
         @resize="handleAiPanelResize"
         @insert-text="handleAiInsert"
+        @apply-markdown-ai-result="handleApplyMarkdownAiResult"
       />
     </div>
     <EditorSettingsDialog v-model:visible="showSettingsDialog" />
@@ -72,7 +77,7 @@
 import NuistLogo from '@/components/core/base/nuist-logo/index.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistMarkdownEditor from '@/components/core/editor/nuist-markdown-editor/index.vue'
-import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
+import { NuistAiWorkspace } from '@/components/core/ai'
 import EditorSettingsDialog from './modules/EditorSettingsDialog.vue'
 import {
   fetchGetNotebookDetail,
@@ -86,6 +91,7 @@ import { useStudyTimer } from '@/hooks/useStudyTimer'
 import { fetchTaskStatus } from '@/api/knowledge'
 import { useTaskStore } from '@/store/modules/task'
 import NuistProgressDialog from '@/components/core/progress/nuist-progress-dialog/index.vue'
+import type { MarkdownAiApplyPayload, MarkdownSelectionPayload } from '@/types/markdown-ai'
 
 defineOptions({ name: 'NoteEditor' })
 
@@ -95,6 +101,7 @@ const router = useRouter()
 const notebookId = computed(() => (route.query.notebookId as string) || '')
 const noteIdParam = computed(() => (route.query.noteId as string) || '')
 const convIdParam = computed(() => (route.query.convId as string) || '')
+const messageIdParam = computed(() => (route.query.messageId as string) || '')
 
 const isMaximized = ref(false)
 const showSettingsDialog = ref(false)
@@ -115,6 +122,7 @@ const currentNoteInfo = ref({
 const historyStore = useNotebookHistoryStore()
 const windowSettings = useWindowSettingsStore()
 const editorRef = ref<InstanceType<typeof NuistMarkdownEditor>>()
+const aiWorkspaceRef = ref<InstanceType<typeof NuistAiWorkspace>>()
 
 let studyTimer: ReturnType<typeof useStudyTimer> | null = null
 
@@ -150,6 +158,22 @@ const handleAiInsert = (text: string) => {
   editorRef.value?.insertText(text)
 }
 
+const handleMarkdownAiAction = async (payload: MarkdownSelectionPayload) => {
+  if (!payload.selectedText.trim()) return
+  showAiPanel.value = true
+  await nextTick()
+  await aiWorkspaceRef.value?.sendMarkdownSelectionAction?.(payload)
+}
+
+const handleApplyMarkdownAiResult = (payload: MarkdownAiApplyPayload) => {
+  if (payload.noteId && payload.noteId !== currentNoteId.value) {
+    ElMessage.warning('当前笔记已切换，无法写回上一次生成结果')
+    return
+  }
+  editorRef.value?.applyMarkdownAiResult?.(payload)
+  ElMessage.success(payload.applyMode === 'replace' ? '已替换原文' : '已插入内容')
+}
+
 const handleAiPanelResize = (delta: number) => {
   aiPanelWidth.value = Math.max(20, Math.min(50, aiPanelWidth.value + delta))
 }
@@ -164,7 +188,19 @@ const togglePin = async () => {
 }
 
 const handleMinimize = () => window.api?.minimizeWindow()
-const handleClose = () => {
+const handleClose = async () => {
+  const saved = await editorRef.value?.saveBeforeClose?.()
+  if (saved === false) {
+    try {
+      await ElMessageBox.confirm('当前笔记保存失败，仍然要关闭窗口吗？', '保存失败', {
+        confirmButtonText: '仍然关闭',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
+  }
   studyTimer?.endSession()
   window.api?.closeWindow()
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="latex-file-tree" @click.stop>
+  <div class="latex-file-tree" @click.capture="handleTreeShellClick" @click.stop>
     <!-- Header -->
     <div class="tree-header">
       <span class="tree-title">文件</span>
@@ -43,7 +43,7 @@
     </div>
 
     <!-- Tree -->
-    <ElScrollbar v-else class="tree-scrollbar">
+    <ElScrollbar v-else class="tree-scrollbar" @contextmenu="handleBlankContextMenu">
       <ElTree
         ref="treeRef"
         :key="treeRenderKey"
@@ -54,6 +54,7 @@
         default-expand-all
         @current-change="handleCurrentChange"
         @node-click="handleNodeClick"
+        @node-dblclick="handleNodeDblClick"
         @node-contextmenu="handleContextMenu"
       >
         <template #default="{ data }">
@@ -75,47 +76,29 @@
                 <component :is="getFileIcon(data.fileType)" />
               </ElIcon>
               <span class="file-name">{{ data.label }}</span>
+              <span v-if="isMainFileNode(data)" class="main-file-badge">主文件</span>
             </template>
           </span>
         </template>
       </ElTree>
     </ElScrollbar>
 
-    <!-- Context Menu -->
-    <Teleport to="body">
-      <div
-        v-if="contextMenu.visible"
-        class="context-menu"
-        :style="{
-          left: contextMenu.x + 'px',
-          top: contextMenu.y + 'px'
-        }"
-        @click.stop
-      >
-        <div class="context-menu-item" @click="createNewFile">
-          <ElIcon><DocumentAdd /></ElIcon>
-          <span>新建文件</span>
-        </div>
-        <div class="context-menu-item" @click="createNewFolder">
-          <ElIcon><FolderAdd /></ElIcon>
-          <span>新建文件夹</span>
-        </div>
-        <div class="context-menu-divider" />
-        <div class="context-menu-item" @click="uploadImage">
-          <ElIcon><Picture /></ElIcon>
-          <span>上传图片</span>
-        </div>
-        <div class="context-menu-divider" />
-        <div class="context-menu-item" @click="startRename">
-          <ElIcon><Edit /></ElIcon>
-          <span>重命名</span>
-        </div>
-        <div class="context-menu-item" @click="deleteNode">
-          <ElIcon><Delete /></ElIcon>
-          <span>删除</span>
-        </div>
-      </div>
-    </Teleport>
+    <NuistMenuRight
+      ref="contextMenuRef"
+      :menu-items="contextMenuItems"
+      :menu-width="160"
+      :border-radius="10"
+      @select="handleContextMenuSelect"
+    />
+
+    <ElImageViewer
+      v-if="imagePreviewVisible"
+      :url-list="imagePreviewUrls"
+      :initial-index="0"
+      teleported
+      hide-on-click-modal
+      @close="closeImagePreview"
+    />
 
     <!-- Hidden file input for image upload -->
     <input
@@ -133,8 +116,7 @@ import {
   ref,
   reactive,
   watch,
-  onMounted,
-  onUnmounted,
+  computed,
   nextTick
 } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -142,14 +124,13 @@ import {
   Folder,
   Document,
   Picture,
-  DocumentAdd,
-  FolderAdd,
-  Edit,
-  Delete,
   Refresh
 } from '@element-plus/icons-vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
+import NuistMenuRight, {
+  type MenuItemType
+} from '@/components/core/others/nuist-menu-right/index.vue'
 import {
   fetchGetLatexFileTree,
   fetchCreateLatexFile,
@@ -163,10 +144,14 @@ defineOptions({ name: 'LatexFileTree' })
 /* ─── Props & Emits ──────────────────────────────────── */
 const props = defineProps<{
   projectId: string
+  mainFile?: string | null
 }>()
 
 const emit = defineEmits<{
   (e: 'select-file', fileId: string, fileName: string, filePath: string): void
+  (e: 'tree-changed', files: Array<{ id: string; name: string; path: string }>): void
+  (e: 'file-deleted', fileIds: string[]): void
+  (e: 'set-main-file', filePath: string): void
 }>()
 
 /* ─── Types ──────────────────────────────────────────── */
@@ -182,16 +167,15 @@ interface TreeNode {
 }
 
 interface ContextMenuState {
-  visible: boolean
-  x: number
-  y: number
   node: TreeNode | null
+  source: 'node' | 'blank' | null
 }
 
 /* ─── State ──────────────────────────────────────────── */
 const treeRef = ref<any>(null)
 const renameInputRef = ref<any>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const contextMenuRef = ref<{ show: (event: MouseEvent) => void; hide: () => void } | null>(null)
 const treeData = ref<TreeNode[]>([])
 /** 强制 ElTree 重新渲染的 key（每次刷新数据时递增） */
 const treeRenderKey = ref(0)
@@ -203,14 +187,16 @@ const editingName = ref('')
 
 // Context menu
 const contextMenu = reactive<ContextMenuState>({
-  visible: false,
-  x: 0,
-  y: 0,
-  node: null
+  node: null,
+  source: null
 })
 
 /** 当前选中的节点 ID（用于新建文件/文件夹时确定父目录） */
 const selectedNodeId = ref<string | null>(null)
+const pendingUploadParentId = ref<string | null | undefined>(undefined)
+const imagePreviewVisible = ref(false)
+const imagePreviewUrls = ref<string[]>([])
+const TEXT_FILE_TYPES = new Set<FileType>(['latex', 'bib', 'cls', 'sty'])
 
 /* ─── Helpers ────────────────────────────────────────── */
 /** Build nested tree from flat file list */
@@ -237,7 +223,110 @@ function getFileIcon(fileType: FileType) {
   }
 }
 
+function isEditableTextFile(fileType: FileType): boolean {
+  return TEXT_FILE_TYPES.has(fileType)
+}
+
+function isImageFile(fileType: FileType): boolean {
+  return fileType === 'figure'
+}
+
+function normalizeTreePath(path?: string | null): string {
+  return (path || '')
+    .replace(/\\/g, '/')
+    .replace(/^\.?\//, '')
+    .replace(/^files\//, '')
+}
+
+function getApiBaseUrl(): string {
+  const proxyUrl = import.meta.env.VITE_API_PROXY_URL?.trim()
+  const apiUrl = import.meta.env.VITE_API_URL?.trim()
+  if (proxyUrl) return proxyUrl.replace(/\/$/, '')
+  if (apiUrl && apiUrl !== '/') return apiUrl.replace(/\/$/, '')
+  return window.location.origin
+}
+
+function normalizeFileUrl(path?: string | null): string {
+  const value = (path || '').trim()
+  if (!value) return ''
+  if (/^(https?:|data:|blob:)/i.test(value)) return value
+
+  const normalized = value.replace(/\\/g, '/')
+  if (normalized.startsWith('/files/')) return `${getApiBaseUrl()}${normalized}`
+  if (normalized.startsWith('files/')) return `${getApiBaseUrl()}/${normalized}`
+  return normalized
+}
+
+function previewImage(path: string) {
+  const url = normalizeFileUrl(path)
+  if (!url) {
+    ElMessage.warning('图片地址为空，无法预览')
+    return
+  }
+  imagePreviewUrls.value = [url]
+  imagePreviewVisible.value = true
+}
+
+function closeImagePreview() {
+  imagePreviewVisible.value = false
+  imagePreviewUrls.value = []
+}
+
+function isMainFileNode(node: TreeNode): boolean {
+  if (node.fileType !== 'latex') return false
+
+  const mainFile = normalizeTreePath(props.mainFile)
+  const nodePath = normalizeTreePath(node.filePath)
+  if (!mainFile || !nodePath) return false
+  if (nodePath === mainFile) return true
+
+  const matchedNodes = getLatexFileEntries().filter((item) => {
+    const itemPath = normalizeTreePath(item.path)
+    return itemPath === mainFile || itemPath.endsWith(`/${mainFile}`)
+  })
+  return matchedNodes.length === 1 && normalizeTreePath(matchedNodes[0].path) === nodePath
+}
+
+function canSetAsMainFile(node?: TreeNode | null): node is TreeNode {
+  return Boolean(node && node.fileType === 'latex' && !isMainFileNode(node))
+}
+
 /* ─── Context Menu ──────────────────────────────────── */
+const contextMenuItems = computed<MenuItemType[]>(() => {
+  if (!contextMenu.node) {
+    return [
+      { key: 'newFile', label: '新建文件', icon: 'ri:file-add-line' },
+      { key: 'newFolder', label: '新建文件夹', icon: 'ri:folder-add-line' },
+      { key: 'uploadImage', label: '上传图片', icon: 'ri:image-add-line', showLine: true },
+      { key: 'refresh', label: '刷新', icon: 'ri:refresh-line', showLine: true },
+      { key: 'rename', label: '重命名', icon: 'ri:edit-line', disabled: true },
+      { key: 'delete', label: '删除', icon: 'ri:delete-bin-line', disabled: true }
+    ]
+  }
+
+  const items: MenuItemType[] = [
+    { key: 'newFile', label: '新建文件', icon: 'ri:file-add-line' },
+    { key: 'newFolder', label: '新建文件夹', icon: 'ri:folder-add-line', showLine: true },
+    { key: 'uploadImage', label: '上传图片', icon: 'ri:image-add-line', showLine: true }
+  ]
+
+  if (canSetAsMainFile(contextMenu.node)) {
+    items.push({
+      key: 'setAsMainFile',
+      label: '设为主文件',
+      icon: 'ri:file-text-line',
+      showLine: true
+    })
+  }
+
+  items.push(
+    { key: 'rename', label: '重命名', icon: 'ri:edit-line' },
+    { key: 'delete', label: '删除', icon: 'ri:delete-bin-line' }
+  )
+
+  return items
+})
+
 function handleContextMenu(
   event: Event,
   data: TreeNode,
@@ -245,35 +334,66 @@ function handleContextMenu(
   _component: unknown
 ) {
   event.preventDefault()
+  event.stopPropagation()
   contextMenu.node = data
+  contextMenu.source = 'node'
   const mouseEvent = event as MouseEvent
-  contextMenu.x = mouseEvent.clientX
-  contextMenu.y = mouseEvent.clientY
-  contextMenu.visible = true
 
   // Select the right-clicked node
+  selectedNodeId.value = data.id
   treeRef.value?.setCurrentKey(data.id)
+  contextMenuRef.value?.show(mouseEvent)
+}
+
+function handleBlankContextMenu(event: Event) {
+  const target = event.target as Element | null
+  if (target?.closest('.el-tree-node')) return
+
+  event.preventDefault()
+  contextMenu.node = null
+  contextMenu.source = 'blank'
+  contextMenuRef.value?.show(event as MouseEvent)
 }
 
 function closeContextMenu() {
-  contextMenu.visible = false
+  contextMenuRef.value?.hide()
   contextMenu.node = null
+  contextMenu.source = null
 }
 
-// Close context menu on any click outside
-function onDocumentClick() {
-  if (contextMenu.visible) {
+function handleTreeShellClick(event: MouseEvent) {
+  const target = event.target as Element | null
+  if (target?.closest('.context-menu')) return
+  closeContextMenu()
+}
+
+function handleContextMenuSelect(item: MenuItemType) {
+  if (item.disabled) return
+
+  if (item.key === 'newFile') {
+    createNewFile()
+  } else if (item.key === 'newFolder') {
+    createNewFolder()
+  } else if (item.key === 'uploadImage') {
+    uploadImage()
+  } else if (item.key === 'refresh') {
     closeContextMenu()
+    loadFileTree()
+  } else if (item.key === 'setAsMainFile') {
+    setAsMainFile()
+  } else if (item.key === 'rename') {
+    startRename()
+  } else if (item.key === 'delete') {
+    deleteNode()
   }
 }
 
-onMounted(() => {
-  document.addEventListener('click', onDocumentClick)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', onDocumentClick)
-})
+function setAsMainFile() {
+  const node = contextMenu.node
+  closeContextMenu()
+  if (!node || node.fileType !== 'latex') return
+  emit('set-main-file', normalizeTreePath(node.filePath))
+}
 
 /* ─── Tree Loading ──────────────────────────────────── */
 async function loadFileTree() {
@@ -283,6 +403,7 @@ async function loadFileTree() {
     const items = await fetchGetLatexFileTree(props.projectId)
     treeData.value = transformTree(items ?? [])
     treeRenderKey.value++
+    emit('tree-changed', getLatexFileEntries())
   } catch {
     ElMessage.error('加载文件列表失败')
   } finally {
@@ -310,14 +431,54 @@ function handleNodeClick(data: TreeNode) {
   // 点击节点时同时设置选中状态
   selectedNodeId.value = data.id
   if (data.fileType === 'dir') return
+  if (isImageFile(data.fileType)) {
+    return
+  }
+  if (!isEditableTextFile(data.fileType)) {
+    ElMessage.warning('该文件类型不能在文本编辑器中打开')
+    return
+  }
   emit('select-file', data.id, data.label, data.filePath)
+}
+
+function handleNodeDblClick(data: TreeNode) {
+  selectedNodeId.value = data.id
+  if (isImageFile(data.fileType)) {
+    previewImage(data.filePath)
+  }
 }
 
 /* ─── CRUD Operations ────────────────────────────────── */
 
 /** Prompt user and create a new file */
+function getTargetFolderId(): string | null {
+  if (contextMenu.source === 'blank') return null
+
+  const node =
+    contextMenu.node ||
+    findNodeById(selectedNodeId.value) ||
+    findNodeById(treeRef.value?.getCurrentKey?.())
+  if (!node) return null
+  return node.fileType === 'dir' ? node.id : node.parentId ?? null
+}
+
+function findNodeById(id?: string | null): TreeNode | undefined {
+  if (!id) return undefined
+
+  function walk(nodes: TreeNode[]): TreeNode | undefined {
+    for (const node of nodes) {
+      if (node.id === id) return node
+      const found = walk(node.children)
+      if (found) return found
+    }
+    return undefined
+  }
+
+  return walk(treeData.value)
+}
+
 async function createNewFile() {
-  const parentId = contextMenu.node?.id || selectedNodeId.value || treeRef.value?.getCurrentKey?.() || null
+  const parentId = getTargetFolderId()
   closeContextMenu()
 
   try {
@@ -331,17 +492,18 @@ async function createNewFile() {
 
     const fileName = name.trim()
     const fullName = fileName.includes('.') ? fileName : `${fileName}.tex`
-    const fileType: FileType = fileName.endsWith('.bib')
+    const lowerName = fullName.toLowerCase()
+    const fileType: FileType = lowerName.endsWith('.bib')
       ? 'bib'
-      : fileName.endsWith('.cls')
+      : lowerName.endsWith('.cls')
         ? 'cls'
-        : fileName.endsWith('.sty')
+        : lowerName.endsWith('.sty')
           ? 'sty'
           : 'latex'
 
     await fetchCreateLatexFile({
       projectId: props.projectId,
-      parentId,
+      parentId: parentId ?? undefined,
       name: fullName,
       fileType
     })
@@ -354,7 +516,7 @@ async function createNewFile() {
 
 /** Create a new folder under selected node */
 async function createNewFolder() {
-  const parentId = contextMenu.node?.id || selectedNodeId.value || treeRef.value?.getCurrentKey?.() || null
+  const parentId = getTargetFolderId()
   closeContextMenu()
 
   try {
@@ -367,7 +529,7 @@ async function createNewFolder() {
 
     await fetchCreateLatexFile({
       projectId: props.projectId,
-      parentId,
+      parentId: parentId ?? undefined,
       name: name.trim(),
       fileType: 'dir'
     })
@@ -410,7 +572,7 @@ async function confirmRename() {
   editingName.value = ''
 
   if (!nodeId || !newName || !newName.trim()) return
-  if (newName.trim() === treeData.value.flat().find((n) => n.id === nodeId)?.label) return
+  if (newName.trim() === findNodeById(nodeId)?.label) return
 
   try {
     await fetchUpdateLatexFile(nodeId, { name: newName.trim() })
@@ -432,6 +594,7 @@ async function deleteNode() {
   const node = contextMenu.node
   closeContextMenu()
   if (!node) return
+  const deletedIds = collectNodeIds(node)
 
   try {
     await ElMessageBox.confirm(
@@ -451,10 +614,18 @@ async function deleteNode() {
   try {
     await fetchDeleteLatexFile(node.id)
     ElMessage.success('删除成功')
+    if (selectedNodeId.value && deletedIds.includes(selectedNodeId.value)) {
+      selectedNodeId.value = null
+    }
+    emit('file-deleted', deletedIds)
     await loadFileTree()
   } catch {
     ElMessage.error('删除失败')
   }
+}
+
+function collectNodeIds(node: TreeNode): string[] {
+  return [node.id, ...node.children.flatMap((child) => collectNodeIds(child))]
 }
 
 /** 从头部删除按钮触发：删除当前选中节点 */
@@ -486,6 +657,7 @@ async function handleDeleteSelected() {
 
 /** Trigger file picker for image upload */
 function uploadImage() {
+  pendingUploadParentId.value = getTargetFolderId()
   closeContextMenu()
   fileInputRef.value?.click()
 }
@@ -494,21 +666,27 @@ function uploadImage() {
 async function handleFileUploadChange(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (!file) return
+  if (!file) {
+    pendingUploadParentId.value = undefined
+    return
+  }
 
   // Validate file type
   if (!file.type.startsWith('image/')) {
     ElMessage.warning('请选择图片文件')
+    input.value = ''
+    pendingUploadParentId.value = undefined
     return
   }
 
-  const parentId = contextMenu.node?.id
+  const parentId =
+    pendingUploadParentId.value !== undefined ? pendingUploadParentId.value : getTargetFolderId()
 
   const formData = new FormData()
   formData.append('file', file)
-  formData.append('projectId', props.projectId)
+  formData.append('project_id', props.projectId)
   if (parentId) {
-    formData.append('parentId', parentId)
+    formData.append('parent_id', parentId)
   }
 
   try {
@@ -520,15 +698,78 @@ async function handleFileUploadChange(event: Event) {
   } finally {
     // Reset input so same file can be re-uploaded
     input.value = ''
+    pendingUploadParentId.value = undefined
   }
 }
 
 /** 获取当前选中的目录 ID（用于外部上传等场景） */
 function getSelectedFolderId(): string | null {
-  return contextMenu.node?.id || selectedNodeId.value || treeRef.value?.getCurrentKey?.() || null
+  return getTargetFolderId()
+}
+
+/** 获取项目内所有 .tex 文件的相对路径，用于设置主文件 */
+function getLatexFilePaths(): string[] {
+  return getLatexFileEntries().map((item) => item.path)
+}
+
+/** 获取项目内所有 .tex 文件的基础信息，用于错误跳转等场景 */
+function getLatexFileEntries(): Array<{ id: string; name: string; path: string }> {
+  return getTextFileEntries()
+    .filter((item) => item.fileType === 'latex')
+    .map(({ id, name, path }) => ({ id, name, path }))
+}
+
+function getTextFileEntries(): Array<{ id: string; name: string; path: string; fileType: FileType }> {
+  const entries: Array<{ id: string; name: string; path: string; fileType: FileType }> = []
+
+  function walk(nodes: TreeNode[], prefix = '') {
+    for (const node of nodes) {
+      const currentPath = prefix ? `${prefix}/${node.label}` : node.label
+      if (isEditableTextFile(node.fileType)) {
+        entries.push({
+          id: node.id,
+          name: node.label,
+          path: node.filePath || currentPath,
+          fileType: node.fileType
+        })
+      }
+      if (node.children.length > 0) {
+        walk(node.children, currentPath)
+      }
+    }
+  }
+
+  walk(treeData.value)
+  return entries.sort((a, b) => a.path.localeCompare(b.path))
+}
+
+function getProjectFileEntries(): Array<{ id: string; name: string; path: string; fileType: FileType }> {
+  const entries: Array<{ id: string; name: string; path: string; fileType: FileType }> = []
+
+  function walk(nodes: TreeNode[], prefix = '') {
+    for (const node of nodes) {
+      const currentPath = prefix ? `${prefix}/${node.label}` : node.label
+      entries.push({
+        id: node.id,
+        name: node.label,
+        path: node.filePath || currentPath,
+        fileType: node.fileType
+      })
+      if (node.children.length > 0) {
+        walk(node.children, currentPath)
+      }
+    }
+  }
+
+  walk(treeData.value)
+  return entries.sort((a, b) => a.path.localeCompare(b.path))
 }
 
 defineExpose({
+  getLatexFileEntries,
+  getTextFileEntries,
+  getProjectFileEntries,
+  getLatexFilePaths,
   getSelectedFolderId,
   selectedNodeId,
   loadFileTree
@@ -644,42 +885,16 @@ defineExpose({
   min-width: 0;
 }
 
-/* Context Menu */
-.context-menu {
-  position: fixed;
-  z-index: 9999;
-  min-width: 160px;
-  background-color: var(--el-bg-color-overlay);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
-  box-shadow: var(--el-box-shadow-light);
-  padding: 4px 0;
-}
-
-.context-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-size: 13px;
-  color: var(--el-text-color-primary);
-  cursor: pointer;
-  transition: background-color 0.15s;
-
-  &:hover {
-    background-color: var(--el-fill-color-light);
-  }
-
-  .el-icon {
-    font-size: 15px;
-    color: var(--el-text-color-secondary);
-  }
-}
-
-.context-menu-divider {
-  height: 1px;
-  margin: 4px 0;
-  background-color: var(--el-border-color-light);
+.main-file-badge {
+  flex-shrink: 0;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
 }
 
 /* Override El-Tree styles */

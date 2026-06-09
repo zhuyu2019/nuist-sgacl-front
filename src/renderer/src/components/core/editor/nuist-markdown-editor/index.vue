@@ -22,52 +22,29 @@
         <EditorToolbar
           class="editor-toolbar"
           :current-notebook-id="notebookId"
-          :is-read-mode="isReadMode"
           :show-outline="showOutline"
+          :show-source="showSource"
           :show-ai-panel="showAiPanel"
           @command="handleToolbarCommand"
           @toggle-outline="showOutline = !showOutline"
-          @toggle-mode="toggleMode"
+          @toggle-source="showSource = !showSource"
           @toggle-ai-assistant="$emit('toggle-ai-assistant')"
           @open-help="handleOpenHelp"
           @open-settings="handleOpenSettings"
         />
-        <div
-          class="editor-main"
-          :class="{ 'is-read-mode': isReadMode, 'vertical-layout': showAiPanel }"
-        >
-          <div class="preview-area" :style="showAiPanel ? { flex: editorHeight } : {}">
-            <PreviewArea
-              ref="previewRef"
-              :content="content"
-              :is-read-mode="isReadMode"
-              @edit-image="handleEditImage"
-              @delete-image="handleDeleteImage"
-              @scroll="handlePreviewScroll"
-            />
-          </div>
-          <div
-            v-if="!isReadMode && showAiPanel"
-            class="splitter-h"
-            @mousedown="startVResize"
-            :class="{ dragging: isDragging }"
-          ></div>
-          <div
-            v-if="!isReadMode && !showAiPanel"
-            class="splitter"
-            @mousedown="startResize"
-            :class="{ dragging: isDragging }"
-          ></div>
-          <div
-            v-if="!isReadMode"
-            class="editor-area"
-            :style="!showAiPanel ? { width: editorWidth + '%' } : { flex: 100 - editorHeight }"
-          >
-            <EditorArea
+        <div class="editor-main">
+          <div class="tiptap-editor-area">
+            <NuistTiptapMarkdownEditor
               ref="editorRef"
-              v-model:content="content"
+              v-model="content"
+              :editable="true"
+              :show-statusbar="false"
+              :sync-scroll="syncScroll"
+              v-model:source-visible="showSource"
               @scroll="handleEditorScroll"
-              @shortcut="handleToolbarCommand"
+              @save="handleEditorSave"
+              @edit-image="handleEditImage"
+              @markdown-ai-action="handleMarkdownAiAction"
             />
           </div>
           <OutlinePanel
@@ -82,6 +59,7 @@
         <ImageUploadDialog
           v-model:visible="imageDialogVisible"
           :edit-image="editImageInfo"
+          :document-width="documentPreviewWidth"
           @insert="handleInsertImage"
           @update="handleUpdateImage"
         />
@@ -91,7 +69,12 @@
         <TableDialog v-model:visible="tableDialogVisible" @insert="handleInsertTable" />
         <div v-if="notebookId && currentNoteId" class="editor-statusbar">
           <div class="statusbar-left">
-            <span class="save-status" :class="{ saved: !isSaving }">{{ saveStatusText }}</span>
+            <span
+              class="save-status"
+              :class="{ saved: !isDirty && !saveFailed && !isSaving, failed: saveFailed }"
+            >
+              {{ saveStatusText }}
+            </span>
           </div>
           <div class="statusbar-right">
             <span class="word-count">{{ content.length }} 字符</span>
@@ -106,9 +89,8 @@
 
 <script setup lang="ts">
 import { Document } from '@element-plus/icons-vue'
-import EditorArea from './modules/editor-area.vue'
 import EditorToolbar from './modules/editor-toolbar.vue'
-import PreviewArea from './modules/preview-area-markstream.vue'
+import NuistTiptapMarkdownEditor from '../nuist-tiptap-markdown-editor/index.vue'
 import ImageUploadDialog from './modules/image-upload-dialog.vue'
 import EditorHelpDialog from './modules/editor-help-dialog.vue'
 import OutlinePanel from './modules/outline-panel.vue'
@@ -116,11 +98,14 @@ import TableDialog from './modules/table-dialog.vue'
 import NoteSidebar from './modules/note-sidebar.vue'
 
 import { useNoteManagement } from './hooks/useNoteManagement'
-import { useScrollSync } from './hooks/useScrollSync'
-import { useSplitterResize } from './hooks/useSplitterResize'
 import { useImageEditing } from './hooks/useImageEditing'
 import { useToolbarCommands } from './hooks/useToolbarCommands'
 import { useExportMarkdown } from './hooks/useExportMarkdown'
+import type {
+  MarkdownAiApplyPayload,
+  MarkdownSelectionPayload,
+  MarkdownSelectionRange
+} from '@/types/markdown-ai'
 
 interface Props {
   modelValue?: string
@@ -142,6 +127,7 @@ const emit = defineEmits<{
   (e: 'save'): void
   (e: 'menu-command', cmd: string): void
   (e: 'toggle-ai-assistant'): void
+  (e: 'markdown-ai-action', payload: MarkdownSelectionPayload): void
   (
     e: 'note-change',
     info: {
@@ -155,8 +141,7 @@ const emit = defineEmits<{
 }>()
 
 const containerRef = ref<HTMLElement>()
-const editorRef = ref<InstanceType<typeof EditorArea>>()
-const previewRef = ref<InstanceType<typeof PreviewArea>>()
+const editorRef = ref<InstanceType<typeof NuistTiptapMarkdownEditor>>()
 const outlinePanelRef = ref<InstanceType<typeof OutlinePanel>>()
 
 const internalContent = ref(props.modelValue)
@@ -181,10 +166,11 @@ watch(
 const notebookId = computed(() => props.notebookId)
 const syncScroll = computed(() => props.syncScroll)
 
-const isReadMode = ref(false)
 const showOutline = ref(false)
+const showSource = ref(false)
 const helpDialogVisible = ref(false)
 const tableDialogVisible = ref(false)
+const documentPreviewWidth = ref(0)
 
 const hookEmit = (...args: any[]) => (emit as any)(...args)
 
@@ -194,30 +180,22 @@ const {
   currentLastEditedAt,
   isSaving,
   isLoadingNote,
+  isDirty,
+  saveFailed,
   saveStatusText,
   doSave,
+  saveIfDirty,
   handleSelectNote,
   handleNoteCreated
 } = useNoteManagement(notebookId, content, hookEmit)
 
-const { handleEditorScroll, handlePreviewScroll } = useScrollSync(
-  previewRef,
-  editorRef,
-  outlinePanelRef,
-  showOutline,
-  syncScroll
-)
-
-const { editorWidth, editorHeight, isDragging, startResize, startVResize } =
-  useSplitterResize(containerRef)
 const {
   imageDialogVisible,
   editImageInfo,
   handleInsertImage,
-  handleUpdateImage,
-  handleDeleteImage,
-  handleEditImage
-} = useImageEditing(content, hookEmit, editorRef)
+  handleEditImage,
+  handleUpdateImage
+} = useImageEditing(content, editorRef)
 const { handleToolbarCommand: handleCmd } = useToolbarCommands(
   editorRef,
   imageDialogVisible,
@@ -245,7 +223,9 @@ const TOOLBAR_COMMANDS = new Set([
   'code-plain',
   'link',
   'image',
-  'table'
+  'table',
+  'math-inline',
+  'math-block'
 ])
 
 const handleToolbarCommand = (command: string) => {
@@ -257,10 +237,6 @@ const handleToolbarCommand = (command: string) => {
 }
 const { exportMarkdown } = useExportMarkdown(content, currentNoteTitle)
 
-const toggleMode = () => {
-  isReadMode.value = !isReadMode.value
-}
-
 const handleOpenHelp = () => {
   helpDialogVisible.value = true
 }
@@ -269,20 +245,74 @@ const handleOpenSettings = () => {
   emit('menu-command', 'settings')
 }
 
+const refreshDocumentPreviewWidth = async () => {
+  await nextTick()
+  documentPreviewWidth.value = editorRef.value?.getDocumentWidth?.() ?? 0
+}
+
+const syncContentFromEditor = () => {
+  const latest = editorRef.value?.getMarkdown?.()
+  if (typeof latest === 'string' && latest !== content.value) {
+    content.value = latest
+  }
+  return content.value
+}
+
+const handleEditorSave = () => {
+  syncContentFromEditor()
+  if (props.notebookId && currentNoteId.value) {
+    void doSave()
+  } else {
+    emit('save')
+  }
+}
+
+const saveBeforeClose = async () => {
+  syncContentFromEditor()
+  if (!props.notebookId || !currentNoteId.value) return true
+  return await saveIfDirty()
+}
+
+const handleEditorScroll = (scrollTop: number) => {
+  if (showOutline.value) {
+    outlinePanelRef.value?.setActiveByScrollTop(scrollTop)
+  }
+}
+
 const handleInsertTable = (table: string) => {
   editorRef.value?.insertText(table)
 }
 
+const handleMarkdownAiAction = (payload: MarkdownSelectionPayload) => {
+  emit('markdown-ai-action', {
+    ...payload,
+    noteId: currentNoteId.value,
+    noteTitle: currentNoteTitle.value
+  })
+}
+
 const handleOutlineNavigate = (heading: { level: number; text: string; line: number }) => {
-  if (isReadMode.value) {
-    previewRef.value?.scrollToHeading(heading)
-  } else {
-    editorRef.value?.scrollToLine(heading.line)
-  }
+  editorRef.value?.scrollToHeading(heading)
 }
 
 const insertText = (text: string) => {
   editorRef.value?.insertText(text)
+}
+
+const replaceRange = (range: MarkdownSelectionRange, text: string) => {
+  editorRef.value?.replaceRange?.(range, text)
+}
+
+const insertAt = (position: number, text: string) => {
+  editorRef.value?.insertAt?.(position, text)
+}
+
+const applyMarkdownAiResult = (payload: MarkdownAiApplyPayload) => {
+  if (payload.applyMode === 'replace') {
+    replaceRange(payload.range, payload.resultText)
+    return
+  }
+  insertAt(payload.range.to, `\n\n${payload.resultText}`)
 }
 
 const focus = () => {
@@ -295,14 +325,16 @@ onMounted(() => {
       switch (e.key.toLowerCase()) {
         case 's':
           e.preventDefault()
+          syncContentFromEditor()
           if (props.notebookId && currentNoteId.value) {
-            doSave()
+            void doSave()
           } else {
             emit('save')
           }
           break
         case 'e':
           e.preventDefault()
+          syncContentFromEditor()
           exportMarkdown()
           break
       }
@@ -310,13 +342,31 @@ onMounted(() => {
   }
 
   containerRef.value?.addEventListener('keydown', handleKeydown)
+  window.addEventListener('resize', refreshDocumentPreviewWidth)
+  void refreshDocumentPreviewWidth()
 
   onUnmounted(() => {
     containerRef.value?.removeEventListener('keydown', handleKeydown)
+    window.removeEventListener('resize', refreshDocumentPreviewWidth)
   })
 })
 
-defineExpose({ focus, insertText, currentNoteId, currentNoteTitle })
+watch(imageDialogVisible, (visible) => {
+  if (visible) {
+    void refreshDocumentPreviewWidth()
+  }
+})
+
+defineExpose({
+  focus,
+  insertText,
+  replaceRange,
+  insertAt,
+  applyMarkdownAiResult,
+  currentNoteId,
+  currentNoteTitle,
+  saveBeforeClose
+})
 </script>
 
 <style scoped lang="scss">

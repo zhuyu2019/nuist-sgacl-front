@@ -448,6 +448,8 @@ export function useChart(options: UseChartOptions = {}) {
     const rect = element.getBoundingClientRect()
     return rect.width > 0 && rect.height > 0 && rect.top < window.innerHeight && rect.bottom > 0
   }
+  void createIntersectionObserver
+  void isContainerVisible
 
   // 图表初始化核心逻辑
   const performChartInit = (options: EChartsOption) => {

@@ -29,12 +29,20 @@
                 <p>点击或拖拽图片上传</p>
               </div>
               <div v-else class="preview-container" @click.stop="triggerFileInput">
-                <img
-                  :src="previewDisplayUrl"
-                  alt="预览"
-                  class="preview-image"
-                  :style="previewImageStyle"
-                />
+                <div class="document-preview">
+                  <div class="document-preview-header">
+                    <span>文档宽度预览</span>
+                    <span>{{ previewSizeHint }}</span>
+                  </div>
+                  <div class="document-preview-page">
+                    <img
+                      :src="previewDisplayUrl"
+                      alt="预览"
+                      class="preview-image"
+                      :style="previewImageStyle"
+                    />
+                  </div>
+                </div>
                 <div v-if="isUploading" class="upload-mask">
                   <ElIcon class="is-loading" :size="32"><Loading /></ElIcon>
                 </div>
@@ -44,12 +52,20 @@
           <ElTabPane label="网络图片" name="url">
             <ElInput v-model="imageUrl" placeholder="请输入图片URL" clearable />
             <div v-if="imageUrl" class="url-preview">
-              <img
-                :src="imageDisplayUrl"
-                alt="预览"
-                class="preview-image"
-                :style="previewImageStyle"
-              />
+              <div class="document-preview">
+                <div class="document-preview-header">
+                  <span>文档宽度预览</span>
+                  <span>{{ previewSizeHint }}</span>
+                </div>
+                <div class="document-preview-page">
+                  <img
+                    :src="imageDisplayUrl"
+                    alt="预览"
+                    class="preview-image"
+                    :style="previewImageStyle"
+                  />
+                </div>
+              </div>
             </div>
           </ElTabPane>
         </ElTabs>
@@ -60,12 +76,20 @@
             @mouseenter="showReplaceOverlay = true"
             @mouseleave="showReplaceOverlay = false"
           >
-            <img
-              :src="imageDisplayUrl"
-              alt="预览"
-              class="preview-image"
-              :style="previewImageStyle"
-            />
+            <div class="document-preview">
+              <div class="document-preview-header">
+                <span>文档宽度预览</span>
+                <span>{{ previewSizeHint }}</span>
+              </div>
+              <div class="document-preview-page">
+                <img
+                  :src="imageDisplayUrl"
+                  alt="预览"
+                  class="preview-image"
+                  :style="previewImageStyle"
+                />
+              </div>
+            </div>
             <div v-if="showReplaceOverlay" class="replace-overlay">
               <div class="replace-title">更换图片</div>
               <div class="replace-actions">
@@ -100,8 +124,8 @@
               <ElInputNumber
                 v-model="imageWidth"
                 :min="0"
-                :max="2000"
-                :step="50"
+                :max="widthMax"
+                :step="widthStep"
                 placeholder="自动"
               />
               <ElSelect v-model="widthUnit" style="width: 75px">
@@ -142,6 +166,11 @@ import { Loading } from '@element-plus/icons-vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import { uploadImage } from '@/api/upload'
 import { getFullUrl } from '../utils/markdown-url'
+import {
+  generateImageMarkdownOrHtml,
+  getPreviewWidthPercent,
+  getSafeDocumentPreviewWidth
+} from '../utils/image-render'
 
 interface EditImageInfo {
   url: string
@@ -156,11 +185,13 @@ interface EditImageInfo {
 interface Props {
   visible?: boolean
   editImage?: EditImageInfo | null
+  documentWidth?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
   visible: false,
-  editImage: null
+  editImage: null,
+  documentWidth: undefined
 })
 
 const emit = defineEmits<{
@@ -190,11 +221,38 @@ const imageBorder = ref(false)
 const showReplaceOverlay = ref(false)
 const showReplaceUrlInput = ref(false)
 const replaceUrl = ref('')
+let localPreviewObjectUrl: string | null = null
+
+const widthMax = computed(() => (widthUnit.value === '%' ? 100 : 2000))
+const widthStep = computed(() => (widthUnit.value === '%' ? 5 : 50))
+const documentPreviewWidth = computed(() => getSafeDocumentPreviewWidth(props.documentWidth))
+
+const revokeLocalPreviewUrl = (): void => {
+  if (!localPreviewObjectUrl) return
+  URL.revokeObjectURL(localPreviewObjectUrl)
+  localPreviewObjectUrl = null
+}
+
+const previewWidthPercent = computed(() => {
+  return getPreviewWidthPercent(imageWidth.value, widthUnit.value, documentPreviewWidth.value)
+})
+
+const previewSizeHint = computed(() => {
+  if (!imageWidth.value || !previewWidthPercent.value) {
+    return `自动宽度，按 ${documentPreviewWidth.value}px 正文模拟`
+  }
+
+  if (widthUnit.value === '%') {
+    return `${imageWidth.value}% 文档宽度`
+  }
+
+  return `${imageWidth.value}px，约 ${Math.round(previewWidthPercent.value)}% 文档宽度`
+})
 
 const previewImageStyle = computed(() => {
   const style: Record<string, string> = {}
-  if (imageWidth.value) {
-    style.width = `${imageWidth.value}${widthUnit.value}`
+  if (previewWidthPercent.value !== undefined) {
+    style.width = `${previewWidthPercent.value}%`
   }
   if (imageBorder.value) {
     style.outline = '1px solid var(--nuist-gray-300)'
@@ -271,23 +329,25 @@ const handleDrop = (e: DragEvent) => {
 }
 
 const selectFile = async (file: File) => {
-  previewUrl.value = URL.createObjectURL(file)
+  revokeLocalPreviewUrl()
+  localPreviewObjectUrl = URL.createObjectURL(file)
+  previewUrl.value = localPreviewObjectUrl
   imageAlt.value = file.name.replace(/\.[^/.]+$/, '')
 
   isUploading.value = true
   try {
     const res = await uploadImage(file, 'file')
     if (res.url) {
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8080'
+      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8090'
       const fullUrl = res.url.startsWith('http') ? res.url : `${baseUrl}${res.url}`
       imageUrl.value = res.url
       previewUrl.value = fullUrl
-      console.log('上传成功，预览URL:', fullUrl)
+      revokeLocalPreviewUrl()
       ElMessage.success('上传成功')
     }
-  } catch (error) {
-    console.error('上传图片失败:', error)
+  } catch {
     ElMessage.error('上传图片失败')
+    revokeLocalPreviewUrl()
     previewUrl.value = ''
   } finally {
     isUploading.value = false
@@ -295,29 +355,12 @@ const selectFile = async (file: File) => {
 }
 
 const generateImageHtml = (url: string, alt: string): string => {
-  const width = imageWidth.value ? `${imageWidth.value}${widthUnit.value}` : ''
-  const align = imageAlign.value
-
-  if (!width && align === 'left' && !imageBorder.value) {
-    return `![${alt}](${url})`
-  }
-
-  let style = ''
-  if (width) {
-    style += `width:${width};`
-  }
-  if (imageBorder.value) {
-    style += 'outline:1px solid #e5e7eb;outline-offset:-1px;border-radius:8px;'
-  }
-  if (align === 'center') {
-    style += 'display:block;margin:0 auto;'
-  } else if (align === 'right') {
-    style += 'display:block;margin-left:auto;'
-  } else {
-    style += ''
-  }
-
-  return `<img src="${url}" alt="${alt}" style="${style}">`
+  return generateImageMarkdownOrHtml(url, alt, {
+    width: imageWidth.value,
+    widthUnit: widthUnit.value,
+    align: imageAlign.value,
+    border: imageBorder.value
+  })
 }
 
 const handleConfirm = async () => {
@@ -352,6 +395,7 @@ const handleConfirm = async () => {
 }
 
 const resetState = () => {
+  revokeLocalPreviewUrl()
   previewUrl.value = ''
   imageUrl.value = ''
   imageAlt.value = ''
@@ -372,6 +416,16 @@ watch(visible, (val) => {
   if (!val) {
     resetState()
   }
+})
+
+watch(widthUnit, () => {
+  if (imageWidth.value && imageWidth.value > widthMax.value) {
+    imageWidth.value = widthMax.value
+  }
+})
+
+onBeforeUnmount(() => {
+  revokeLocalPreviewUrl()
 })
 </script>
 

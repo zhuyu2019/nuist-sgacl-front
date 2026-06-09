@@ -52,7 +52,7 @@ export function useMonitorWebSocket() {
     const userStore = useUserStore()
     const token = userStore.accessToken
     const baseUrl =
-      import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
+      import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8090'
     const host = baseUrl.replace(/^https?:\/\//, '')
     return `ws://${host}/api/monitor/ws${token ? `?token=${token}` : ''}`
   }

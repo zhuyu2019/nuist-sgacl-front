@@ -23,7 +23,7 @@
       </ElFormItem>
 
       <!-- 模板选择 -->
-      <ElFormItem label="模板" prop="templateName">
+      <ElFormItem v-if="dialogType === 'add'" label="模板" prop="templateName">
         <ElSelect v-model="formData.templateName" placeholder="请选择模板" clearable>
           <ElOption
             v-for="tpl in templateOptions"
@@ -40,19 +40,20 @@
     <template #footer>
       <div class="dialog-footer">
         <ElButton @click="dialogVisible = false">取消</ElButton>
-        <ElButton type="primary" :loading="submitting" @click="handleSubmit">提交</ElButton>
+        <ElButton type="primary" :loading="submitting" @click="handleSubmit">确定</ElButton>
       </div>
     </template>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
-import { fetchCreateLatexProject } from '@/api/latex-manage'
+import { fetchCreateLatexProject, fetchUpdateLatexProject } from '@/api/latex-manage'
 import type { FormInstance, FormRules } from 'element-plus'
 
 interface Props {
   visible: boolean
   type: string
+  projectData?: Partial<Api.LatexManage.LatexProjectItem>
 }
 
 interface Emits {
@@ -96,22 +97,26 @@ const rules: FormRules = {
 }
 
 const initFormData = () => {
+  const isEdit = dialogType.value === 'edit' && props.projectData
+  const row = props.projectData
+
   Object.assign(formData, {
-    name: '',
-    description: '',
-    templateName: ''
+    name: isEdit && row ? row.name || '' : '',
+    description: isEdit && row ? row.description || '' : '',
+    templateName: isEdit && row ? row.templateName || '' : ''
   })
 }
 
 watch(
-  () => props.visible,
-  async (visible) => {
+  () => [props.visible, props.type, props.projectData],
+  async ([visible]) => {
     if (visible) {
       initFormData()
       await nextTick()
       formRef.value?.clearValidate()
     }
-  }
+  },
+  { immediate: true }
 )
 
 const handleSubmit = async () => {
@@ -122,17 +127,32 @@ const handleSubmit = async () => {
 
   submitting.value = true
   try {
-    const params: Api.LatexManage.LatexProjectCreate = {
-      name: formData.name,
-      description: formData.description || undefined,
-      templateName: formData.templateName || undefined
+    if (dialogType.value === 'add') {
+      const params: Api.LatexManage.LatexProjectCreate = {
+        name: formData.name,
+        description: formData.description || undefined,
+        templateName: formData.templateName || undefined
+      }
+      await fetchCreateLatexProject(params)
+      ElMessage.success('创建成功')
+    } else {
+      const projectId = props.projectData?.id
+      if (!projectId) {
+        ElMessage.error('文稿ID不存在')
+        return
+      }
+      const params: Api.LatexManage.LatexProjectUpdate = {
+        name: formData.name,
+        description: formData.description || null
+      }
+      await fetchUpdateLatexProject(projectId, params)
+      ElMessage.success('更新成功')
     }
-    await fetchCreateLatexProject(params)
-    ElMessage.success('创建成功')
+
     dialogVisible.value = false
     emit('submit')
   } catch (error) {
-    console.error('创建文稿失败:', error)
+    console.error(`${dialogType.value === 'add' ? '创建' : '更新'}文稿失败:`, error)
   } finally {
     submitting.value = false
   }

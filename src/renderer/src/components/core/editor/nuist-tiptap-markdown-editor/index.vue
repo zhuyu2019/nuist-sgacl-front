@@ -1,178 +1,98 @@
 <template>
   <div class="nuist-tiptap-markdown-editor" :class="{ 'is-readonly': !editable }">
-    <div class="tiptap-toolbar">
-      <div class="toolbar-scroll bg-[var(--default-box-color)] nuist-card-xs shadow-md">
-        <div class="toolbar-inner p-1.5">
-          <ElTooltip content="撤销 (Ctrl+Z)" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:arrow-go-back-line" @click="runCommand('undo')" />
-          </ElTooltip>
-          <ElTooltip content="重做 (Ctrl+Y)" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:arrow-go-forward-line" @click="runCommand('redo')" />
-          </ElTooltip>
-
-          <ElDivider direction="vertical" />
-
-          <ElTooltip content="加粗" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:bold"
-              :class="{ 'is-active': isActive('bold') }"
-              @click="runCommand('bold')"
-            />
-          </ElTooltip>
-          <ElTooltip content="斜体" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:italic"
-              :class="{ 'is-active': isActive('italic') }"
-              @click="runCommand('italic')"
-            />
-          </ElTooltip>
-          <ElTooltip content="删除线" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:strikethrough"
-              :class="{ 'is-active': isActive('strike') }"
-              @click="runCommand('strike')"
-            />
-          </ElTooltip>
-          <ElTooltip content="行内代码" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:code-s-slash-line"
-              :class="{ 'is-active': isActive('code') }"
-              @click="runCommand('inlineCode')"
-            />
-          </ElTooltip>
-
-          <ElDivider direction="vertical" />
-
-          <ElTooltip content="标题" placement="bottom" :show-after="500">
-            <ElDropdown trigger="click" @command="runCommand">
-              <NuistIconButton icon="ri:heading" />
-              <template #dropdown>
-                <ElDropdownMenu>
-                  <ElDropdownItem
-                    v-for="level in headingLevels"
-                    :key="level"
-                    :command="`heading${level}`"
-                  >
-                    H{{ level }} 标题
-                  </ElDropdownItem>
-                  <ElDropdownItem command="paragraph">正文</ElDropdownItem>
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
-          </ElTooltip>
-
-          <ElDivider direction="vertical" />
-
-          <ElTooltip content="无序列表" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:list-unordered"
-              :class="{ 'is-active': isActive('bulletList') }"
-              @click="runCommand('bulletList')"
-            />
-          </ElTooltip>
-          <ElTooltip content="有序列表" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:list-ordered"
-              :class="{ 'is-active': isActive('orderedList') }"
-              @click="runCommand('orderedList')"
-            />
-          </ElTooltip>
-          <ElTooltip content="任务列表" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:checkbox-line"
-              :class="{ 'is-active': isActive('taskList') }"
-              @click="runCommand('taskList')"
-            />
-          </ElTooltip>
-          <ElTooltip content="引用" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:double-quotes-l"
-              :class="{ 'is-active': isActive('blockquote') }"
-              @click="runCommand('blockquote')"
-            />
-          </ElTooltip>
-
-          <ElDivider direction="vertical" />
-
-          <ElTooltip content="代码块" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:code-line"
-              :class="{ 'is-active': isActive('codeBlock') }"
-              @click="runCommand('codeBlock')"
-            />
-          </ElTooltip>
-          <ElTooltip content="分割线" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:subtract-line" @click="runCommand('horizontalRule')" />
-          </ElTooltip>
-          <ElTooltip content="链接" placement="bottom" :show-after="500">
-            <NuistIconButton
-              icon="ri:link"
-              :class="{ 'is-active': isActive('link') }"
-              @click="runCommand('link')"
-            />
-          </ElTooltip>
-          <ElTooltip content="图片" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:image-line" @click="runCommand('image')" />
-          </ElTooltip>
-          <ElTooltip content="表格" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:table-line" @click="runCommand('table')" />
-          </ElTooltip>
-
-          <ElDivider direction="vertical" />
-
-          <ElTooltip
-            :content="showSource ? '隐藏 Markdown 源文' : '显示 Markdown 源文'"
-            placement="bottom"
-            :show-after="500"
-          >
-            <NuistIconButton
-              :icon="showSource ? 'ri:eye-off-line' : 'ri:file-text-line'"
-              :class="{ 'is-active': showSource }"
-              @click="showSource = !showSource"
-            />
-          </ElTooltip>
-          <ElTooltip content="保存" placement="bottom" :show-after="500">
-            <NuistIconButton icon="ri:save-3-line" @click="emit('save', currentMarkdown)" />
-          </ElTooltip>
+    <div
+      ref="tiptapMainRef"
+      class="tiptap-main"
+      :class="{ 'show-source': showSource, 'is-resizing-source': isResizingSource }"
+    >
+      <ElScrollbar
+        ref="editorScrollbarRef"
+        class="editor-panel"
+        wrap-class="editor-panel-wrap"
+        view-class="editor-panel-view"
+        @scroll="handleEditorPanelScroll"
+      >
+        <div
+          ref="editorPanelViewRef"
+          class="editor-panel-inner"
+          @click="handleEditorPanelClick"
+          @dblclick="handleEditorPanelDoubleClick"
+        >
+          <EditorContent v-if="editor" :editor="editor" class="tiptap-content" />
+          <NuistTableQuickMenu
+            :editor="editor"
+            :container-ref="editorPanelViewRef"
+            :editable="editable && !showSource"
+          />
+          <NuistMarkdownSelectionMenu
+            :visible="selectionMenuState.visible"
+            :x="selectionMenuState.x"
+            :y="selectionMenuState.y"
+            @copy="copySelectedText"
+            @action="handleMarkdownSelectionAction"
+          />
         </div>
-      </div>
+      </ElScrollbar>
+
+      <div
+        v-if="showSource"
+        class="source-resizer"
+        title="拖动调整源码区域宽度"
+        @pointerdown="startSourceResize"
+      ></div>
+      <div
+        v-if="showSource"
+        ref="sourceResizePreviewRef"
+        class="source-resize-preview"
+        aria-hidden="true"
+      ></div>
+      <NuistMarkdownSourcePanel v-if="showSource" @ready="handleSourcePanelReady" />
     </div>
 
-    <div class="tiptap-main" :class="{ 'show-source': showSource }">
-      <div class="editor-panel" @click="focus">
-        <EditorContent v-if="editor" :editor="editor" class="tiptap-content" />
-      </div>
-
-      <div v-if="showSource" class="source-panel">
-        <textarea
-          v-model="sourceDraft"
-          class="source-textarea"
-          spellcheck="false"
-          :readonly="!editable"
-          @input="handleSourceInput"
-          @focus="isEditingSource = true"
-          @blur="handleSourceBlur"
-        ></textarea>
-      </div>
-    </div>
-
-    <div class="tiptap-statusbar">
+    <div v-if="showStatusbar" class="tiptap-statusbar">
       <span>{{ editable ? '编辑模式' : '只读模式' }}</span>
       <span>{{ plainTextLength }} 字</span>
     </div>
+
+    <ElDialog
+      v-model="mathDialogVisible"
+      :title="mathDialogTitle"
+      width="560px"
+      append-to-body
+      align-center
+      :close-on-click-modal="false"
+    >
+      <ElInput
+        v-model="editingMathContent"
+        type="textarea"
+        :rows="editingMathDisplayMode ? 6 : 3"
+        placeholder="输入 LaTeX 公式内容"
+        @keydown.ctrl.enter.prevent="confirmMathEdit"
+        @keydown.meta.enter.prevent="confirmMathEdit"
+      />
+      <div class="math-preview-card">
+        <div class="math-preview-title">预览</div>
+        <div v-if="mathPreviewHtml" class="math-preview-content" v-html="mathPreviewHtml"></div>
+        <div v-else class="math-preview-empty">输入公式后在这里预览渲染效果</div>
+      </div>
+      <template #footer>
+        <ElButton @click="mathDialogVisible = false">取消</ElButton>
+        <ElButton type="primary" @click="confirmMathEdit">确定</ElButton>
+      </template>
+    </ElDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
+import type * as monaco from 'monaco-editor'
 import StarterKit from '@tiptap/starter-kit'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from '@tiptap/markdown'
 import Placeholder from '@tiptap/extension-placeholder'
 import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import { Table } from '@tiptap/extension-table'
@@ -180,7 +100,18 @@ import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import TableRow from '@tiptap/extension-table-row'
 import { common, createLowlight } from 'lowlight'
-import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
+import NuistMarkdownSourcePanel from './modules/NuistMarkdownSourcePanel.vue'
+import NuistTableQuickMenu from './modules/NuistTableQuickMenu.vue'
+import NuistMarkdownSelectionMenu from './modules/NuistMarkdownSelectionMenu.vue'
+import { NuistMathBlock, NuistMathInline } from './modules/math'
+import { useMathEditing } from './composables/useMathEditing'
+import { useMarkdownScrollSync } from './composables/useMarkdownScrollSync'
+import { useSourceEditor } from './composables/useSourceEditor'
+import { normalizeBlockMarkdown, useSourceCommands } from './composables/useSourceCommands'
+import { NuistImage, useImageEditing, type EditImageInfo } from './composables/useImageEditing'
+import { useRichCommands } from './composables/useRichCommands'
+import { useMarkdownTextSelection } from './composables/useMarkdownTextSelection'
+import type { MarkdownSelectionPayload, MarkdownSelectionRange } from '@/types/markdown-ai'
 
 defineOptions({ name: 'NuistTiptapMarkdownEditor' })
 
@@ -189,35 +120,215 @@ interface Props {
   placeholder?: string
   editable?: boolean
   defaultShowSource?: boolean
+  sourceVisible?: boolean
+  showStatusbar?: boolean
+  syncScroll?: boolean
 }
 
 interface Emits {
   (e: 'update:modelValue', value: string): void
   (e: 'change', value: string): void
   (e: 'save', value: string): void
+  (e: 'update:sourceVisible', value: boolean): void
+  (e: 'scroll', scrollTop: number, scrollHeight: number): void
+  (e: 'edit-image', info: EditImageInfo): void
+  (e: 'markdown-ai-action', payload: MarkdownSelectionPayload): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
   modelValue: '',
   placeholder: '开始编写笔记...',
   editable: true,
-  defaultShowSource: false
+  defaultShowSource: false,
+  showStatusbar: true,
+  syncScroll: true
 })
 
 const emit = defineEmits<Emits>()
 
-const headingLevels = [1, 2, 3, 4, 5, 6] as const
 const lowlight = createLowlight(common)
-const showSource = ref(props.defaultShowSource)
+
+const showSource = ref(props.sourceVisible ?? props.defaultShowSource)
 const currentMarkdown = ref(props.modelValue)
 const sourceDraft = ref(props.modelValue)
 const isEditingSource = ref(false)
+const editorScrollbarRef = ref()
+const editorPanelViewRef = ref<HTMLElement>()
+const tiptapMainRef = ref<HTMLElement>()
+const sourceResizePreviewRef = ref<HTMLElement>()
+const activeEditorPane = ref<'rich' | 'source'>('rich')
+const sourceSplitRatio = ref(0.38)
+const isResizingSource = ref(false)
 let sourceUpdateTimer: ReturnType<typeof setTimeout> | null = null
+let markdownUpdateTimer: ReturnType<typeof setTimeout> | null = null
+let sourceEditor: monaco.editor.IStandaloneCodeEditor | null = null
+let setSourceEditorValue: (value: string) => void = () => {}
+let sourceResizeStartX = 0
+let sourceResizeStartRatio = 0
+let sourceResizeFrame = 0
+let sourceResizePendingX = 0
+let sourceResizePendingRatio = sourceSplitRatio.value
+let sourceResizeContainerWidth = 0
+let sourceResizePreviewLeft = -1
+let sourceLayoutFrame = 0
+
+const formatSourceSplitWidth = (ratio: number): string => `${(ratio * 100).toFixed(1)}%`
+
+const clampSourceSplitRatio = (ratio: number, containerWidth: number): number => {
+  const minSourceWidth = 280
+  const minRichWidth = 420
+  const minRatio = Math.min(0.5, Math.max(0.22, minSourceWidth / containerWidth))
+  const maxRatio = Math.max(minRatio, Math.min(0.62, 1 - minRichWidth / containerWidth))
+
+  return Math.min(maxRatio, Math.max(minRatio, ratio))
+}
+
+const applySourceSplitRatioToDom = (ratio: number): void => {
+  tiptapMainRef.value?.style.setProperty('--tiptap-source-width', formatSourceSplitWidth(ratio))
+}
+
+const applySourceResizePreviewToDom = (ratio: number): void => {
+  const containerWidth =
+    sourceResizeContainerWidth || tiptapMainRef.value?.getBoundingClientRect().width || 0
+  if (containerWidth <= 0) return
+
+  const resizerHalfWidth = 4
+  const sourceWidth = containerWidth * ratio
+  const previewLeft = Math.round(Math.max(0, containerWidth - sourceWidth - resizerHalfWidth))
+  if (previewLeft === sourceResizePreviewLeft) return
+
+  sourceResizePreviewLeft = previewLeft
+  sourceResizePreviewRef.value?.style.setProperty(
+    'transform',
+    `translate3d(${previewLeft}px, 0, 0)`
+  )
+}
+
+const scheduleSourceEditorLayout = (): void => {
+  if (sourceLayoutFrame) return
+
+  sourceLayoutFrame = requestAnimationFrame(() => {
+    sourceLayoutFrame = 0
+    sourceEditor?.layout()
+    invalidateScrollAnchors()
+  })
+}
+
+const updateSourceSplitRatio = (clientX: number): void => {
+  sourceResizeFrame = 0
+  const containerWidth = sourceResizeContainerWidth
+  if (containerWidth <= 0) return
+
+  const deltaX = clientX - sourceResizeStartX
+  sourceResizePendingRatio = clampSourceSplitRatio(
+    sourceResizeStartRatio - deltaX / containerWidth,
+    containerWidth
+  )
+  applySourceResizePreviewToDom(sourceResizePendingRatio)
+}
+
+const handleSourceResizeMove = (event: PointerEvent): void => {
+  sourceResizePendingX = event.clientX
+  if (sourceResizeFrame) return
+
+  sourceResizeFrame = requestAnimationFrame(() => {
+    updateSourceSplitRatio(sourceResizePendingX)
+  })
+}
+
+const stopSourceResize = (): void => {
+  if (!isResizingSource.value) return
+
+  isResizingSource.value = false
+  document.body.classList.remove('is-tiptap-source-resizing')
+  window.removeEventListener('pointermove', handleSourceResizeMove)
+  window.removeEventListener('pointerup', stopSourceResize)
+  window.removeEventListener('pointercancel', stopSourceResize)
+  if (sourceResizeFrame) {
+    cancelAnimationFrame(sourceResizeFrame)
+    sourceResizeFrame = 0
+    updateSourceSplitRatio(sourceResizePendingX)
+  }
+  sourceSplitRatio.value = sourceResizePendingRatio
+  applySourceSplitRatioToDom(sourceSplitRatio.value)
+  applySourceResizePreviewToDom(sourceSplitRatio.value)
+  sourceResizeContainerWidth = 0
+  sourceResizePreviewLeft = -1
+  scheduleSourceEditorLayout()
+}
+
+const startSourceResize = (event: PointerEvent): void => {
+  if (!showSource.value) return
+
+  event.preventDefault()
+  sourceResizeContainerWidth = tiptapMainRef.value?.getBoundingClientRect().width ?? 0
+  if (sourceResizeContainerWidth <= 0) return
+
+  sourceResizeStartX = event.clientX
+  sourceResizePendingX = event.clientX
+  sourceResizeStartRatio = sourceSplitRatio.value
+  sourceResizePendingRatio = sourceSplitRatio.value
+  sourceResizePreviewLeft = -1
+  applySourceResizePreviewToDom(sourceSplitRatio.value)
+  isResizingSource.value = true
+  document.body.classList.add('is-tiptap-source-resizing')
+  window.addEventListener('pointermove', handleSourceResizeMove)
+  window.addEventListener('pointerup', stopSourceResize)
+  window.addEventListener('pointercancel', stopSourceResize)
+}
+
+const handleWindowResize = (): void => {
+  if (!showSource.value) return
+
+  const containerWidth = tiptapMainRef.value?.getBoundingClientRect().width ?? 0
+  if (containerWidth > 0) {
+    const nextRatio = clampSourceSplitRatio(sourceSplitRatio.value, containerWidth)
+    if (nextRatio !== sourceSplitRatio.value) {
+      sourceSplitRatio.value = nextRatio
+      sourceResizePendingRatio = nextRatio
+      applySourceSplitRatioToDom(nextRatio)
+    }
+  }
+  scheduleSourceEditorLayout()
+}
+
+interface MarkdownReadableEditor {
+  getMarkdown: () => string
+}
+
+const syncMarkdownFromEditor = (instance: MarkdownReadableEditor): string => {
+  const markdown = instance.getMarkdown()
+  currentMarkdown.value = markdown
+  if (!isEditingSource.value) {
+    sourceDraft.value = markdown
+    setSourceEditorValue(markdown)
+  }
+  emit('update:modelValue', markdown)
+  emit('change', markdown)
+  return markdown
+}
+
+const scheduleMarkdownUpdate = (instance: MarkdownReadableEditor): void => {
+  if (markdownUpdateTimer) {
+    clearTimeout(markdownUpdateTimer)
+  }
+  markdownUpdateTimer = setTimeout(() => {
+    markdownUpdateTimer = null
+    syncMarkdownFromEditor(instance)
+  }, 120)
+}
 
 const editor = useEditor({
   content: props.modelValue,
   contentType: 'markdown',
   editable: props.editable,
+  editorProps: {
+    attributes: {
+      spellcheck: 'false',
+      autocorrect: 'off',
+      autocapitalize: 'off'
+    }
+  },
   extensions: [
     Markdown.configure({
       indentation: {
@@ -245,10 +356,12 @@ const editor = useEditor({
       linkOnPaste: true,
       openOnClick: false
     }),
-    Image.configure({
+    NuistImage.configure({
       allowBase64: true,
       inline: false
     }),
+    NuistMathInline,
+    NuistMathBlock,
     TaskList,
     TaskItem.configure({
       nested: true
@@ -261,47 +374,141 @@ const editor = useEditor({
     TableCell
   ],
   onUpdate: ({ editor }) => {
-    const markdown = editor.getMarkdown()
-    currentMarkdown.value = markdown
-    if (!isEditingSource.value) {
-      sourceDraft.value = markdown
-    }
-    emit('update:modelValue', markdown)
-    emit('change', markdown)
+    scheduleMarkdownUpdate(editor)
+  },
+  onFocus: () => {
+    activeEditorPane.value = 'rich'
   }
 })
 
 const plainTextLength = computed(() => editor.value?.state.doc.textContent.length ?? 0)
-
 const getEditor = (): Editor | null => editor.value ?? null
 
+const flushMarkdownUpdate = (): void => {
+  if (markdownUpdateTimer) {
+    clearTimeout(markdownUpdateTimer)
+    markdownUpdateTimer = null
+  }
+  const instance = getEditor()
+  if (instance) {
+    syncMarkdownFromEditor(instance)
+  }
+}
+
 const focus = (): void => {
+  activeEditorPane.value = 'rich'
   getEditor()?.chain().focus().run()
 }
 
-const isActive = (name: string, attrs?: Record<string, unknown>): boolean => {
-  return getEditor()?.isActive(name, attrs) ?? false
+const { handleEditorPanelClick, updateCurrentImage } = useImageEditing({
+  editorPanelViewRef,
+  editable: () => props.editable,
+  getEditor,
+  setActiveRichPane: () => {
+    activeEditorPane.value = 'rich'
+  },
+  emitEditImage: (info) => emit('edit-image', info)
+})
+
+const handleEditorPanelDoubleClick = (event: MouseEvent): void => {
+  const target = event.target as HTMLElement | null
+  const mathEl = target?.closest<HTMLElement>('.nuist-math-inline, .nuist-math-block')
+
+  if (props.editable && mathEl && editorPanelViewRef.value?.contains(mathEl)) {
+    openMathEditor(mathEl)
+    event.preventDefault()
+    event.stopPropagation()
+  }
 }
 
 const setMarkdown = (value: string): void => {
   const instance = getEditor()
   if (!instance) return
+  if (markdownUpdateTimer) {
+    clearTimeout(markdownUpdateTimer)
+    markdownUpdateTimer = null
+  }
   instance.commands.setContent(value, {
     contentType: 'markdown',
     emitUpdate: false
   })
   currentMarkdown.value = value
   sourceDraft.value = value
+  setSourceEditorValue(value)
 }
 
-const getMarkdown = (): string => getEditor()?.getMarkdown() ?? currentMarkdown.value
+const getMarkdown = (): string => {
+  flushMarkdownUpdate()
+  return currentMarkdown.value
+}
+
+const getDocumentWidth = (): number => {
+  const proseMirror = editorPanelViewRef.value?.querySelector<HTMLElement>('.ProseMirror')
+  if (!proseMirror) return 0
+
+  const rect = proseMirror.getBoundingClientRect()
+  const style = window.getComputedStyle(proseMirror)
+  const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
+  const paddingRight = Number.parseFloat(style.paddingRight) || 0
+
+  return Math.max(0, Math.round(rect.width - paddingLeft - paddingRight))
+}
 
 const insertMarkdown = (value: string): void => {
-  getEditor()?.chain().focus().insertContent(value, { contentType: 'markdown' }).run()
+  if (shouldUseSourceEditor()) {
+    insertSourceMarkdown(value)
+    return
+  }
+  getEditor()
+    ?.chain()
+    .focus()
+    .insertContent(normalizeBlockMarkdown(value), { contentType: 'markdown' })
+    .run()
+}
+
+const insertText = (value: string): void => {
+  if (shouldUseSourceEditor()) {
+    insertSourceMarkdown(value)
+    return
+  }
+
+  const instance = getEditor()
+  if (!instance) return
+
+  if (/^\s*</.test(value)) {
+    instance.chain().focus().insertContent(value).run()
+    return
+  }
+
+  insertMarkdown(value)
 }
 
 const replaceSelection = (value: string): void => {
-  insertMarkdown(value)
+  insertText(value)
+}
+
+const replaceRange = (range: MarkdownSelectionRange, value: string): void => {
+  const instance = getEditor()
+  if (!instance) return
+  activeEditorPane.value = 'rich'
+  instance
+    .chain()
+    .focus()
+    .setTextSelection({ from: range.from, to: range.to })
+    .insertContent(normalizeBlockMarkdown(value), { contentType: 'markdown' })
+    .run()
+}
+
+const insertAt = (position: number, value: string): void => {
+  const instance = getEditor()
+  if (!instance) return
+  activeEditorPane.value = 'rich'
+  instance
+    .chain()
+    .focus()
+    .setTextSelection(position)
+    .insertContent(normalizeBlockMarkdown(value), { contentType: 'markdown' })
+    .run()
 }
 
 const getSelectionText = (): string => {
@@ -311,50 +518,92 @@ const getSelectionText = (): string => {
   return instance.state.doc.textBetween(from, to, '\n')
 }
 
-const setLink = (): void => {
+const {
+  menuState: selectionMenuState,
+  copySelectedText,
+  handleAction: handleMarkdownSelectionAction,
+  bind: bindMarkdownSelectionMenu,
+  unbind: unbindMarkdownSelectionMenu
+} = useMarkdownTextSelection({
+  editable: () => props.editable && activeEditorPane.value === 'rich' && !showSource.value,
+  getEditor,
+  containerRef: tiptapMainRef,
+  emitAction: (payload) => emit('markdown-ai-action', payload)
+})
+
+const shouldUseSourceEditor = (): boolean => {
+  return showSource.value && activeEditorPane.value === 'source' && !!sourceEditor
+}
+
+const applySourceToEditor = (options: { refreshEditor?: boolean } = {}): void => {
   const instance = getEditor()
   if (!instance) return
-  const previousUrl = instance.getAttributes('link').href as string | undefined
-  const url = window.prompt('请输入链接地址', previousUrl ?? 'https://')
-
-  if (url === null) return
-  if (url.trim() === '') {
-    instance.chain().focus().extendMarkRange('link').unsetLink().run()
-    return
+  const markdown = sourceEditor?.getValue() ?? sourceDraft.value
+  sourceDraft.value = markdown
+  if (options.refreshEditor !== false) {
+    instance.commands.setContent(markdown, {
+      contentType: 'markdown',
+      emitUpdate: false
+    })
   }
-
-  instance.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run()
-}
-
-const insertImage = (): void => {
-  const src = window.prompt('请输入图片地址')
-  if (!src?.trim()) return
-  getEditor()?.chain().focus().setImage({ src: src.trim() }).run()
-}
-
-const insertTable = (): void => {
-  getEditor()?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-}
-
-const applySourceToEditor = (): void => {
-  const instance = getEditor()
-  if (!instance) return
-  const markdown = sourceDraft.value
-  instance.commands.setContent(markdown, {
-    contentType: 'markdown',
-    emitUpdate: false
-  })
+  const shouldEmit = markdown !== currentMarkdown.value
   currentMarkdown.value = markdown
-  emit('update:modelValue', markdown)
-  emit('change', markdown)
+  if (shouldEmit) {
+    emit('update:modelValue', markdown)
+    emit('change', markdown)
+  }
 }
+
+let openSourceMathInsertDialog = (_displayMode: boolean): void => {}
+
+const {
+  getSourceSelectionText,
+  insertSourceText,
+  insertSourceMarkdown,
+  insertSourceBlockMarkdown,
+  runSourceCommand
+} = useSourceCommands({
+  sourceDraft,
+  getSourceEditor: () => sourceEditor,
+  applySourceToEditor,
+  openMathInsertDialog: (displayMode) => openSourceMathInsertDialog(displayMode)
+})
+
+const {
+  mathDialogVisible,
+  editingMathContent,
+  editingMathDisplayMode,
+  mathDialogTitle,
+  mathPreviewHtml,
+  openMathEditor,
+  openMathInsertDialog,
+  confirmMathEdit
+} = useMathEditing({
+  getEditor,
+  getRichSelectionText: getSelectionText,
+  getSourceSelectionText,
+  shouldUseSourceEditor,
+  focusSourceEditor: () => sourceEditor?.focus(),
+  insertSourceText,
+  insertSourceBlockMarkdown,
+  setActiveEditorPane: (pane) => {
+    activeEditorPane.value = pane
+  }
+})
+
+openSourceMathInsertDialog = openMathInsertDialog
+
+const { runRichCommand } = useRichCommands({
+  getEditor,
+  openMathInsertDialog
+})
 
 const handleSourceInput = (): void => {
   if (sourceUpdateTimer) {
     clearTimeout(sourceUpdateTimer)
   }
   sourceUpdateTimer = setTimeout(() => {
-    applySourceToEditor()
+    applySourceToEditor({ refreshEditor: false })
   }, 250)
 }
 
@@ -367,69 +616,91 @@ const handleSourceBlur = (): void => {
   applySourceToEditor()
 }
 
+const {
+  getScrollableHeight,
+  getEditorScrollWrap,
+  setEditorScrollTop,
+  invalidateScrollAnchors,
+  handleEditorPanelScroll,
+  setScrollRatio,
+  syncFromSourceScroll,
+  syncRichScrollToSource
+} = useMarkdownScrollSync({
+  editorScrollbarRef,
+  editorPanelViewRef,
+  getSourceEditor: () => sourceEditor,
+  syncScroll: () => props.syncScroll,
+  emitScroll: (scrollTop, scrollHeight) => emit('scroll', scrollTop, scrollHeight)
+})
+
+const sourceEditorControls = useSourceEditor({
+  sourceDraft,
+  editable: () => props.editable,
+  sourceVisible: () => showSource.value,
+  onContentChange: () => {
+    isEditingSource.value = true
+    handleSourceInput()
+  },
+  onFocus: () => {
+    activeEditorPane.value = 'source'
+  },
+  onBlur: handleSourceBlur,
+  onScroll: syncFromSourceScroll,
+  onSave: () => {
+    applySourceToEditor()
+    emit('save', currentMarkdown.value)
+  },
+  onEditorChange: (editorInstance) => {
+    sourceEditor = editorInstance
+  }
+})
+setSourceEditorValue = sourceEditorControls.setSourceEditorValue
+const {
+  createSourceEditor,
+  disposeSourceEditor,
+  handleSourcePanelReady,
+  updateSourceEditorReadonly
+} = sourceEditorControls
+
+const getHeadingOrdinal = (heading: { level: number; text: string; line?: number }): number => {
+  if (typeof heading.line !== 'number') return 0
+
+  const lines = currentMarkdown.value.split('\n').slice(0, heading.line + 1)
+  let ordinal = -1
+
+  for (const line of lines) {
+    const match = line.match(/^(#{1,6})\s+(.+)$/)
+    if (match && match[1].length === heading.level && match[2].trim() === heading.text) {
+      ordinal += 1
+    }
+  }
+
+  return Math.max(ordinal, 0)
+}
+
+const scrollToHeading = (heading: { level: number; text: string; line?: number }): void => {
+  const view = editorPanelViewRef.value
+  if (!view) return
+
+  const ordinal = getHeadingOrdinal(heading)
+  const headingEls = Array.from(
+    view.querySelectorAll<HTMLElement>(`.ProseMirror h${heading.level}`)
+  ).filter((el) => el.textContent?.trim() === heading.text)
+  const target = headingEls[ordinal] ?? headingEls[0]
+  if (!target) return
+
+  setEditorScrollTop(target.offsetTop - 24)
+}
+
 const runCommand = (command: string | number | object): void => {
   if (typeof command !== 'string') return
-  const instance = getEditor()
-  if (!instance) return
 
-  switch (command) {
-    case 'undo':
-      instance.chain().focus().undo().run()
-      break
-    case 'redo':
-      instance.chain().focus().redo().run()
-      break
-    case 'bold':
-      instance.chain().focus().toggleBold().run()
-      break
-    case 'italic':
-      instance.chain().focus().toggleItalic().run()
-      break
-    case 'strike':
-      instance.chain().focus().toggleStrike().run()
-      break
-    case 'inlineCode':
-      instance.chain().focus().toggleCode().run()
-      break
-    case 'paragraph':
-      instance.chain().focus().setParagraph().run()
-      break
-    case 'bulletList':
-      instance.chain().focus().toggleBulletList().run()
-      break
-    case 'orderedList':
-      instance.chain().focus().toggleOrderedList().run()
-      break
-    case 'taskList':
-      instance.chain().focus().toggleTaskList().run()
-      break
-    case 'blockquote':
-      instance.chain().focus().toggleBlockquote().run()
-      break
-    case 'codeBlock':
-      instance.chain().focus().toggleCodeBlock().run()
-      break
-    case 'horizontalRule':
-      instance.chain().focus().setHorizontalRule().run()
-      break
-    case 'link':
-      setLink()
-      break
-    case 'image':
-      insertImage()
-      break
-    case 'table':
-      insertTable()
-      break
-    default:
-      if (command.startsWith('heading')) {
-        const level = Number(command.replace('heading', '')) as (typeof headingLevels)[number]
-        if (headingLevels.includes(level)) {
-          instance.chain().focus().toggleHeading({ level }).run()
-        }
-      }
-      break
+  if (shouldUseSourceEditor()) {
+    runSourceCommand(command)
+    return
   }
+
+  runRichCommand(command)
 }
 
 watch(
@@ -445,382 +716,90 @@ watch(
   () => props.editable,
   (value) => {
     getEditor()?.setEditable(value)
+    updateSourceEditorReadonly(value)
   }
 )
 
+watch(
+  () => props.sourceVisible,
+  (value) => {
+    if (typeof value === 'boolean' && value !== showSource.value) {
+      showSource.value = value
+    }
+  }
+)
+
+watch(showSource, (value) => {
+  emit('update:sourceVisible', value)
+  if (!value) {
+    stopSourceResize()
+    applySourceToEditor()
+    disposeSourceEditor()
+    return
+  }
+
+  sourceDraft.value = getMarkdown()
+  void nextTick(async () => {
+    await createSourceEditor()
+    scheduleSourceEditorLayout()
+    invalidateScrollAnchors()
+    const wrap = getEditorScrollWrap()
+    if (!wrap || !sourceEditor) return
+
+    const scrollableHeight = getScrollableHeight(wrap)
+    if (scrollableHeight <= 0) return
+
+    syncRichScrollToSource(wrap.scrollTop)
+  })
+})
+
+onMounted(() => {
+  void nextTick(bindMarkdownSelectionMenu)
+  window.addEventListener('resize', handleWindowResize)
+})
+
 onBeforeUnmount(() => {
+  unbindMarkdownSelectionMenu()
+  stopSourceResize()
+  window.removeEventListener('resize', handleWindowResize)
+  if (sourceResizeFrame) {
+    cancelAnimationFrame(sourceResizeFrame)
+    sourceResizeFrame = 0
+  }
+  if (sourceLayoutFrame) {
+    cancelAnimationFrame(sourceLayoutFrame)
+    sourceLayoutFrame = 0
+  }
   if (sourceUpdateTimer) {
     clearTimeout(sourceUpdateTimer)
   }
+  if (markdownUpdateTimer) {
+    clearTimeout(markdownUpdateTimer)
+  }
+  disposeSourceEditor()
   editor.value?.destroy()
 })
 
 defineExpose({
   focus,
   getMarkdown,
+  getDocumentWidth,
   setMarkdown,
   insertMarkdown,
+  insertText,
   replaceSelection,
+  replaceRange,
+  insertAt,
+  updateCurrentImage,
   getSelectionText,
+  runCommand,
+  scrollToHeading,
+  setScrollRatio,
   undo: () => runCommand('undo'),
   redo: () => runCommand('redo')
 })
 </script>
 
 <style scoped lang="scss">
-.nuist-tiptap-markdown-editor {
-  --tiptap-code-bg: #0f172a;
-  --tiptap-code-border: rgba(148, 163, 184, 0.22);
-  --tiptap-code-text: #d6deeb;
-  --tiptap-code-muted: #7f8ea3;
-  --tiptap-code-keyword: #c792ea;
-  --tiptap-code-title: #82aaff;
-  --tiptap-code-string: #c3e88d;
-  --tiptap-code-number: #f78c6c;
-  --tiptap-code-type: #ffcb6b;
-  --tiptap-code-meta: #89ddff;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  background: var(--default-box-color);
-  color: var(--el-text-color-primary);
-}
-
-.tiptap-toolbar {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  padding: 12px 20px 0;
-  overflow: hidden;
-  z-index: 10;
-
-  .toolbar-scroll {
-    display: flex;
-    max-width: calc(100% - 40px);
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-radius: 10px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-
-  .toolbar-inner {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-
-    > * {
-      flex-shrink: 0;
-    }
-  }
-}
-
-.tiptap-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  flex: 1;
-  min-height: 0;
-  margin-top: 8px;
-  border-top: 1px solid var(--nuist-border-color);
-
-  &.show-source {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 38%);
-  }
-}
-
-.editor-panel {
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  background: var(--default-box-color);
-}
-
-.tiptap-content {
-  min-height: 100%;
-}
-
-.source-panel {
-  min-width: 0;
-  min-height: 0;
-  border-left: 1px solid var(--nuist-border-color);
-  background: var(--default-bg-color);
-}
-
-.source-textarea {
-  width: 100%;
-  height: 100%;
-  padding: 24px;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: var(--el-text-color-regular);
-  font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
-  font-size: 13px;
-  line-height: 1.7;
-  white-space: pre;
-  tab-size: 2;
-}
-
-.tiptap-statusbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 28px;
-  padding: 0 16px;
-  border-top: 1px solid var(--nuist-border-color);
-  color: var(--nuist-gray-500);
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-:deep(.el-divider--vertical) {
-  height: 16px;
-  margin: 0 6px;
-}
-
-:deep(.is-active) {
-  background-color: var(--el-color-primary-light-9) !important;
-  border-radius: 8px !important;
-  color: var(--el-color-primary) !important;
-}
-
-:deep(.is-active) .nuist-svg-icon {
-  color: var(--el-color-primary) !important;
-}
-
-:deep(.ProseMirror) {
-  min-height: 100%;
-  padding: 32px 48px 56px;
-  outline: none;
-  line-height: 1.75;
-  font-size: 15px;
-  word-break: break-word;
-
-  > *:first-child {
-    margin-top: 0;
-  }
-
-  p {
-    margin: 0.65em 0;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    margin: 1.35em 0 0.65em;
-    line-height: 1.3;
-    font-weight: 700;
-    color: var(--el-text-color-primary);
-  }
-
-  h1 {
-    font-size: 28px;
-  }
-
-  h2 {
-    font-size: 23px;
-  }
-
-  h3 {
-    font-size: 19px;
-  }
-
-  blockquote {
-    margin: 16px 0;
-    padding: 8px 14px;
-    border-left: 4px solid var(--el-color-primary);
-    background: var(--el-fill-color-light);
-    color: var(--el-text-color-regular);
-  }
-
-  code {
-    padding: 2px 5px;
-    border-radius: 4px;
-    border: 1px solid var(--el-border-color-lighter);
-    background: var(--el-fill-color-light);
-    color: var(--el-color-danger);
-    font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
-    font-size: 0.92em;
-  }
-
-  pre {
-    position: relative;
-    margin: 16px 0;
-    padding: 16px 18px;
-    border: 1px solid var(--tiptap-code-border);
-    border-radius: 8px;
-    overflow-x: auto;
-    background: var(--tiptap-code-bg);
-    color: var(--tiptap-code-text);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    tab-size: 2;
-    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
-
-    code {
-      display: block;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: inherit;
-      font-size: 13px;
-      line-height: 1.65;
-      white-space: pre;
-      word-break: normal;
-    }
-  }
-
-  .hljs-comment,
-  .hljs-quote {
-    color: var(--tiptap-code-muted);
-    font-style: italic;
-  }
-
-  .hljs-keyword,
-  .hljs-doctag,
-  .hljs-formula {
-    color: var(--tiptap-code-keyword);
-  }
-
-  .hljs-title,
-  .hljs-section,
-  .hljs-name,
-  .hljs-selector-tag {
-    color: var(--tiptap-code-title);
-  }
-
-  .hljs-string,
-  .hljs-regexp,
-  .hljs-addition,
-  .hljs-attribute,
-  .hljs-meta-string {
-    color: var(--tiptap-code-string);
-  }
-
-  .hljs-number,
-  .hljs-literal,
-  .hljs-variable,
-  .hljs-template-variable,
-  .hljs-attr {
-    color: var(--tiptap-code-number);
-  }
-
-  .hljs-type,
-  .hljs-class,
-  .hljs-built_in {
-    color: var(--tiptap-code-type);
-  }
-
-  .hljs-meta,
-  .hljs-symbol,
-  .hljs-bullet,
-  .hljs-link {
-    color: var(--tiptap-code-meta);
-  }
-
-  ul,
-  ol {
-    padding-left: 1.5em;
-  }
-
-  ul[data-type='taskList'] {
-    padding-left: 0;
-    list-style: none;
-
-    li {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-
-      > label {
-        margin-top: 2px;
-      }
-
-      > div {
-        flex: 1;
-      }
-    }
-  }
-
-  a {
-    color: var(--el-color-primary);
-    text-decoration: none;
-  }
-
-  img {
-    max-width: 100%;
-    border-radius: 8px;
-  }
-
-  table {
-    width: 100%;
-    margin: 16px 0;
-    border-collapse: collapse;
-    table-layout: fixed;
-  }
-
-  th,
-  td {
-    min-width: 80px;
-    padding: 8px 10px;
-    border: 1px solid var(--nuist-border-color);
-    vertical-align: top;
-  }
-
-  th {
-    background: var(--el-fill-color-light);
-    font-weight: 600;
-  }
-
-  .column-resize-handle {
-    position: absolute;
-    right: -2px;
-    top: 0;
-    bottom: -2px;
-    width: 4px;
-    background-color: var(--el-color-primary);
-    pointer-events: none;
-  }
-
-  .is-empty::before {
-    content: attr(data-placeholder);
-    float: left;
-    height: 0;
-    color: var(--el-text-color-placeholder);
-    pointer-events: none;
-  }
-}
-
-:global(.dark) :deep(.is-active) {
-  background-color: transparent !important;
-  box-shadow: inset 0 0 0 1px var(--nuist-gray-500) !important;
-  color: #fff !important;
-}
-
-:global(.dark) :deep(.is-active) .nuist-svg-icon {
-  color: #fff !important;
-}
-
-@media (max-width: 960px) {
-  .tiptap-main.show-source {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .source-panel {
-    display: none;
-  }
-
-  :deep(.ProseMirror) {
-    padding: 24px 20px 48px;
-  }
-}
+@use './styles/index.scss';
 </style>

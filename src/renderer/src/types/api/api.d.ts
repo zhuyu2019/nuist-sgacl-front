@@ -82,8 +82,6 @@ declare namespace Api {
 
     /** 用户信息 */
     interface UserInfo {
-      buttons: string[]
-      roles: string[]
       userId: string
       userName: string
       realName?: string
@@ -94,7 +92,6 @@ declare namespace Api {
       gender?: number
       address?: string
       introduction?: string
-      role?: string
       tags?: Api.TagItem[]
     }
   }
@@ -116,7 +113,6 @@ declare namespace Api {
       userPhone: string
       userEmail: string
       address: string
-      userRoles: string[]
       createBy: string
       createTime: string
       updateBy: string
@@ -249,6 +245,8 @@ declare namespace Api {
     interface BatchCitationResult {
       items: { id: string; text: string; bibtex: string }[]
     }
+
+    type PaperShareImportParams = Partial<PaperListItem>
   }
 
   /** 笔记库管理类型 */
@@ -398,6 +396,14 @@ declare namespace Api {
     interface NoteUpdateParams {
       title?: string
       content?: string
+    }
+
+    interface NotebookShareImportParams extends NotebookCreateParams {
+      notes: NoteCreateParams[]
+    }
+
+    interface NoteShareImportParams extends NoteCreateParams {
+      notebookId: string
     }
   }
 
@@ -837,7 +843,7 @@ declare namespace Api {
       quality: number
     }
 
-    interface     DeckStats {
+    interface DeckStats {
       total: number
       dueToday: number
       reviewedToday: number
@@ -968,39 +974,235 @@ declare namespace Api {
     }
   }
 
-  /** 项目管理类型 */
-  namespace ProjectManage {
-    interface ProjectItem {
+  namespace Chat {
+    interface ContactItem {
       id: string
+      userId: string
       name: string
+      nickName: string
+      remark: string
+      avatar: string
+      email: string
+      phone: string
+      introduction: string
+      online: boolean
+      lastMessage: string
+      lastTime: string
+      unreadCount: number
+      conversationId?: string
+    }
+
+    interface ConversationItem {
+      id: string
+      type: 'single' | 'group'
+      name: string
+      avatar: string
       description: string
-      directoryPath: string
-      createdAt: string
+      peerUserId: string
+      nickName: string
+      remark: string
+      lastMessage: string
+      lastTime: string
+      unreadCount: number
+      online: boolean
+      pinned: boolean
       updatedAt: string
     }
 
-    interface ProjectCreate {
+    interface MessageItem {
+      id: string
+      conversationId: string
+      senderUserId: string
+      senderName: string
+      senderAvatar: string
+      senderRole: string
+      content: string
+      contentType: string
+      isMe: boolean
+      createdAt: string
+      time: string
+    }
+
+    type RichBlockType = 'image' | 'document' | 'video' | 'audio' | 'file' | 'share'
+    type ShareSource = 'paper' | 'notebook' | 'note'
+    type AttachmentStatus = 'uploading' | 'ready' | 'failed' | 'expired'
+
+    interface PendingAttachmentItem {
+      id: string
+      file: File
       name: string
-      description?: string
-      directoryPath?: string
+      previewUrl: string
+      localPath: string
+      thumbnailUrl?: string
+      size: number
+      mime: string
+      type: RichBlockType
+      progress: number
+      status: AttachmentStatus
     }
 
-    interface ProjectUpdate {
+    interface MixedMessageImage {
+      url: string
       name?: string
-      description?: string
-      directoryPath?: string
+      size?: number
     }
 
-    interface ProjectSearchParams {
-      keyword?: string
-      page?: number
-      pageSize?: number
+    interface MixedMessageContent {
+      text: string
+      images: MixedMessageImage[]
     }
 
-    interface ProjectListResponse {
-      records: ProjectItem[]
+    interface RichMessageBlock {
+      id?: string
+      type: RichBlockType
+      attachmentId?: string
+      name?: string
+      mime?: string
+      size?: number
+      status?: AttachmentStatus
+      progress?: number
+      url?: string
+      localUrl?: string
+      localPath?: string
+      thumbnailUrl?: string
+      checksum?: string
+      source?: ShareSource | string
+      sourceId?: string
+      title?: string
+      summary?: string
+      payload?: Record<string, any>
+      expireAt?: string
+    }
+
+    interface RichMessageContent {
+      text: string
+      blocks: RichMessageBlock[]
+    }
+
+    interface FriendCreate {
+      friendUserId: string
+      remark?: string
+    }
+
+    interface FriendUpdate {
+      remark?: string
+    }
+
+    interface ConversationMemberUpdate {
+      pinned?: boolean
+      hidden?: boolean
+    }
+
+    interface FriendRequestHandle {
+      action: 'accepted' | 'rejected'
+      remark?: string
+    }
+
+    interface GroupCreate {
+      name: string
+      memberUserIds: string[]
+      avatar?: string
+    }
+
+    interface GroupInvite {
+      memberUserIds: string[]
+    }
+
+    interface GroupUpdate {
+      name?: string
+      notice?: string
+      avatar?: string
+    }
+
+    interface GroupJoinCreate {
+      conversationId: string
+      remark?: string
+    }
+
+    interface GroupMemberItem {
+      id: string
+      userId: string
+      name: string
+      avatar: string
+      email: string
+      role: string
+      joinedAt: string
+    }
+
+    interface GroupDetail {
+      id: string
+      name: string
+      avatar: string
+      description: string
+      notice: string
+      ownerUserId: string
+      currentUserRole: string
+      records: GroupMemberItem[]
       total: number
     }
-  }
 
+    interface MessageCreate {
+      content: string
+      contentType?: string
+      clientMessageId?: string
+    }
+
+    interface UnreadRecord {
+      conversationId: string
+      unreadCount: number
+    }
+
+    interface UnreadSummary {
+      records: UnreadRecord[]
+      totalUnread: number
+    }
+
+    interface ReadResult {
+      conversationId: string
+      unreadCount: number
+      totalUnread: number
+    }
+
+    interface FriendRequestItem {
+      id: string
+      requesterUserId: string
+      requesterName: string
+      requesterAvatar: string
+      requesterEmail: string
+      receiverUserId: string
+      remark: string
+      status: 'pending' | 'accepted' | 'rejected'
+      createdAt: string
+      handledAt: string
+    }
+
+    type NotificationType = 'friend_request' | 'group_invite' | 'group_join_request'
+    type NotificationHandleType = 'friend-request' | 'group-invite' | 'group-join-request'
+
+    interface NotificationItem {
+      id: string
+      type: NotificationType
+      title: string
+      summary: string
+      requesterUserId: string
+      requesterName: string
+      requesterAvatar: string
+      requesterEmail: string
+      receiverUserId: string
+      receiverName?: string
+      conversationId?: string
+      groupName?: string
+      groupAvatar?: string
+      remark: string
+      status: 'pending' | 'accepted' | 'rejected'
+      createdAt: string
+      handledAt: string
+    }
+
+    interface NotificationList {
+      records: NotificationItem[]
+      total: number
+      pendingCount: number
+    }
+  }
 }

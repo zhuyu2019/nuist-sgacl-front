@@ -29,6 +29,7 @@
       <LatexDialog
         v-model:visible="dialogVisible"
         :type="dialogType"
+        :project-data="currentProjectData"
         @submit="handleDialogSubmit"
       />
     </ElCard>
@@ -50,6 +51,7 @@ type LatexProjectItem = Api.LatexManage.LatexProjectItem
 
 const dialogType = ref<DialogType>('add')
 const dialogVisible = ref(false)
+const currentProjectData = ref<Partial<LatexProjectItem>>({})
 
 const selectedRows = ref<LatexProjectItem[]>([])
 
@@ -139,6 +141,10 @@ const {
               onClick: () => openProject(row)
             }),
             h(NuistButtonTable, {
+              type: 'edit',
+              onClick: () => showDialog('edit', row)
+            }),
+            h(NuistButtonTable, {
               type: 'delete',
               onClick: () => deleteProject(row)
             })
@@ -162,8 +168,9 @@ const handleSearch = (params: Api.LatexManage.LatexSearchParams) => {
   getData()
 }
 
-const showDialog = (type: DialogType): void => {
+const showDialog = (type: DialogType, row?: LatexProjectItem): void => {
   dialogType.value = type
+  currentProjectData.value = row || {}
   nextTick(() => {
     dialogVisible.value = true
   })
@@ -196,6 +203,7 @@ const deleteProject = async (row: LatexProjectItem) => {
 
 const handleDialogSubmit = async () => {
   dialogVisible.value = false
+  currentProjectData.value = {}
   getData()
 }
 

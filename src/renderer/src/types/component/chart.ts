@@ -257,19 +257,24 @@ export interface ScatterChartProps extends BaseChartProps, AxisDisplayProps, Int
 }
 
 // 双柱对比图 Props 接口 - 统一双柱对比图配置
-export interface DualBarCompareChartProps extends BaseChartProps {
+export interface DualBarCompareChartProps
+  extends BaseChartProps, AxisDisplayProps, InteractionProps {
   /** 上方数据 */
-  topData: number[]
+  positiveData: number[]
   /** 下方数据 */
-  bottomData: number[]
+  negativeData: number[]
   /** X轴标签数据 */
   xAxisData: string[]
+  /** 正向数据名称 */
+  positiveName?: string
+  /** 负向数据名称 */
+  negativeName?: string
   /** 上方柱子颜色 */
   topColor?: string
   /** 下方柱子颜色 */
   bottomColor?: string
   /** 柱状图宽度 */
-  barWidth?: number
+  barWidth?: string | number
 }
 
 // 地图图表 Props 接口 - 统一地图图表配置

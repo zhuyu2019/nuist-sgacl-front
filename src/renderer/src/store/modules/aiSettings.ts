@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 export interface AiContextSettings {
   avatar: string
@@ -20,7 +20,44 @@ export interface AiContextSettings {
   terminalPermission: 'ask' | 'trust' | 'disabled'
 }
 
+export interface TerminalPermissionRules {
+  mode: 'allow' | 'ask' | 'deny'
+  allow: string[]
+  ask: string[]
+  deny: string[]
+}
+
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
+export type ToolPermissionMode = 'off' | 'plan' | 'ask' | 'autonomous'
+export type ToolPermissionSelection = 'plan' | ToolPermissionMode
+export type LegacyToolPermissionMode =
+  | ToolPermissionSelection
+  | 'readonly'
+  | 'workspace'
+  | 'allow'
+  | 'deny'
+export type AiExecutionMode = 'chat' | 'agent'
+export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+export type ActiveReasoningEffort = 'high' | 'max'
+
+export function normalizeToolPermissionMode(mode: LegacyToolPermissionMode): ToolPermissionMode {
+  if (mode === 'readonly' || mode === 'workspace' || mode === 'plan') return 'ask'
+  if (mode === 'allow') return 'autonomous'
+  if (mode === 'deny') return 'off'
+  if (mode === 'off' || mode === 'ask' || mode === 'autonomous') return mode
+  return 'ask'
+}
+
+export function isPlanModeSelection(mode: LegacyToolPermissionMode | undefined): boolean {
+  return mode === 'readonly' || mode === 'plan'
+}
+
+export function resolveToolPermissionSelection(
+  planMode: boolean,
+  mode: ToolPermissionMode
+): ToolPermissionSelection {
+  return planMode ? 'plan' : mode
+}
 
 const defaultSettings = (): AiContextSettings => ({
   avatar: '',
@@ -51,6 +88,19 @@ export const useAiSettingsStore = defineStore(
     const proxyUrl = ref('http://127.0.0.1:7890')
     const proxyTools = ref<string[]>([])
     const agentKeys = ref<Record<string, string>>({})
+    const showLocalDebugPanel = ref(false)
+    const executionMode = ref<AiExecutionMode>('agent')
+    const toolPermissionMode = ref<ToolPermissionMode>('ask')
+    const planMode = ref(false)
+    const terminalPermissionRules = ref<TerminalPermissionRules>({
+      mode: 'ask',
+      allow: ['bash(git status*)', 'bash(git diff*)', 'bash(rg *)', 'bash(ls *)'],
+      ask: [],
+      deny: ['bash(rm -rf*)', 'bash(git push*)', 'bash(git reset --hard*)', 'bash(git clean -f*)']
+    })
+    const reasoningEffort = ref<ActiveReasoningEffort>('high')
+    const agentWorkspace = ref('')
+    const agentWorkspaceHistory = ref<string[]>([])
 
     function getContextSettings(contextType: string): AiContextSettings {
       if (!contexts.value[contextType]) {
@@ -74,7 +124,8 @@ export const useAiSettingsStore = defineStore(
       if (settings.customPrompt !== undefined) current.customPrompt = settings.customPrompt
       if (settings.ragEnabled !== undefined) current.ragEnabled = settings.ragEnabled
       if (settings.ragKnowledgeId !== undefined) current.ragKnowledgeId = settings.ragKnowledgeId
-      if (settings.ragKnowledgeMode !== undefined) current.ragKnowledgeMode = settings.ragKnowledgeMode
+      if (settings.ragKnowledgeMode !== undefined)
+        current.ragKnowledgeMode = settings.ragKnowledgeMode
       if (settings.ragTopK !== undefined) current.ragTopK = settings.ragTopK
       if (settings.ragMinScore !== undefined) current.ragMinScore = settings.ragMinScore
       if (settings.terminalPermission !== undefined)
@@ -99,6 +150,67 @@ export const useAiSettingsStore = defineStore(
       agentKeys.value = { ...keys }
     }
 
+    function setShowLocalDebugPanel(visible: boolean) {
+      showLocalDebugPanel.value = visible
+    }
+
+    function setExecutionMode(mode: AiExecutionMode) {
+      executionMode.value = mode === 'chat' ? 'chat' : 'agent'
+    }
+
+    function setToolPermissionMode(mode: LegacyToolPermissionMode) {
+      planMode.value = isPlanModeSelection(mode)
+      toolPermissionMode.value = normalizeToolPermissionMode(mode)
+    }
+
+    function setTerminalPermissionRules(rules: Partial<TerminalPermissionRules>) {
+      terminalPermissionRules.value = {
+        mode: rules.mode || terminalPermissionRules.value.mode,
+        allow: Array.isArray(rules.allow) ? rules.allow : terminalPermissionRules.value.allow,
+        ask: Array.isArray(rules.ask) ? rules.ask : terminalPermissionRules.value.ask,
+        deny: Array.isArray(rules.deny) ? rules.deny : terminalPermissionRules.value.deny
+      }
+    }
+
+    function normalizeReasoningEffort(level: ReasoningEffort): ActiveReasoningEffort {
+      if (level === 'max' || level === 'xhigh') return 'max'
+      return 'high'
+    }
+
+    function setReasoningEffort(level: ReasoningEffort) {
+      reasoningEffort.value = normalizeReasoningEffort(level)
+    }
+
+    function setAgentWorkspace(workspace: string) {
+      const value = workspace.trim()
+      agentWorkspace.value = value
+      if (!value) return
+
+      const next = [value, ...agentWorkspaceHistory.value.filter((item) => item !== value)]
+      agentWorkspaceHistory.value = next.slice(0, 8)
+    }
+
+    watch(
+      toolPermissionMode,
+      (mode) => {
+        const normalized = normalizeToolPermissionMode(mode as LegacyToolPermissionMode)
+        if (normalized !== mode) toolPermissionMode.value = normalized
+        if (isPlanModeSelection(mode as LegacyToolPermissionMode)) planMode.value = true
+      },
+      { immediate: true }
+    )
+
+    watch(
+      planMode,
+      (enabled) => {
+        if (!enabled && toolPermissionMode.value === 'off') return
+        if (enabled && toolPermissionMode.value === 'off') {
+          toolPermissionMode.value = 'ask'
+        }
+      },
+      { immediate: true }
+    )
+
     return {
       contexts,
       sortOrder,
@@ -106,12 +218,26 @@ export const useAiSettingsStore = defineStore(
       proxyUrl,
       proxyTools,
       agentKeys,
+      showLocalDebugPanel,
+      executionMode,
+      planMode,
+      toolPermissionMode,
+      terminalPermissionRules,
+      reasoningEffort,
+      agentWorkspace,
+      agentWorkspaceHistory,
       getContextSettings,
       updateContextSettings,
       setSortOrder,
       setProxy,
       setAgentKey,
-      setAgentKeys
+      setAgentKeys,
+      setShowLocalDebugPanel,
+      setExecutionMode,
+      setToolPermissionMode,
+      setTerminalPermissionRules,
+      setReasoningEffort,
+      setAgentWorkspace
     }
   },
   {

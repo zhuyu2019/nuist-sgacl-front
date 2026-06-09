@@ -28,6 +28,16 @@ export const aiRoutes: AppRouteRecord = {
         icon: 'ri:database-2-line',
         keepAlive: true
       }
+    },
+    {
+      path: 'local-agent-test',
+      name: 'AiLocalAgentTest',
+      component: '/ai/local-agent-test',
+      meta: {
+        title: '本地 Agent',
+        icon: 'ri:terminal-window-line',
+        keepAlive: true
+      }
     }
   ]
 }

@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
 import { getCssVar } from '@/utils/ui'
-import { graphic, type EChartsOption } from '@/plugins/echarts'
+import type { EChartsOption } from '@/plugins/echarts'
 import type { DualBarCompareChartProps } from '@/types/component/chart'
 
 defineOptions({ name: 'NuistDualBarCompareChart' })
@@ -146,6 +146,7 @@ const {
   ],
   generateOptions: generateChartOptions
 })
+void chartRef
 
 const renderChart = () => {
   if (!isEmpty.value) {

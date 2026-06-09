@@ -3,8 +3,8 @@ import type { Annotation } from '../types'
 type EventMap = {
   'text:highlight': { text: string; pageNumber: number }
   'text:note': { text: string }
-  'text:translate': { text: string; suffix: string }
-  'text:explain': { text: string; suffix: string }
+  'text:translate': { type: 'translate'; text: string; suffix: string; pageNumber?: number }
+  'text:explain': { type: 'explain'; text: string; suffix: string; pageNumber?: number }
   'page:rendered': { pageNumber: number }
   'page:released': { pageNumber: number }
   'scale:changed': { scale: number }

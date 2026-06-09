@@ -112,4 +112,5 @@ const { chartRef } = useChartComponent({
     }
   }
 })
+void chartRef
 </script>

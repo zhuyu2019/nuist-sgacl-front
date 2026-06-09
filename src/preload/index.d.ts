@@ -10,11 +10,158 @@ interface DownloadProgressData {
 interface DownloadCompleteData {
   recordId: string
   filePath: string
+  url?: string
+  name?: string
 }
 
 interface DownloadErrorData {
   recordId: string
   error: string
+}
+
+interface LocalChatMessage {
+  id: string
+  conversationId: string
+  senderUserId: string
+  senderName: string
+  senderAvatar: string
+  senderRole: string
+  content: string
+  contentType: string
+  isMe: boolean
+  createdAt: string
+  time: string
+}
+
+interface AgentServiceStatus {
+  running: boolean
+  pid?: number
+  host: string
+  port: number
+  url: string
+  dataDir: string
+  workspaceDir: string
+  entry?: string
+  version?: string
+  buildTime?: string
+  buildHash?: string
+  startedAt?: string
+  buildStale?: boolean
+  sourceMtimeMs?: number
+  distMtimeMs?: number
+  lastError?: string
+}
+
+interface AgentProviderInfo {
+  name: string
+  configured: boolean
+  model?: string
+  baseUrl?: string
+  contextLength?: number
+  saved?: boolean
+  maskedApiKey?: string
+}
+
+interface AgentProviderBalanceItem {
+  currency: string
+  totalBalance: string
+  grantedBalance: string
+  toppedUpBalance: string
+}
+
+interface AgentProviderBalanceInfo {
+  providerName: string
+  configured: boolean
+  supported: boolean
+  isAvailable?: boolean
+  balances: AgentProviderBalanceItem[]
+  checkedAt?: string
+  error?: string
+}
+
+interface AgentToolItem {
+  name: string
+  label: string
+  icon: string
+  category: string
+  needs_network: boolean
+  is_agent: boolean
+  permission?: string
+  risk?: string
+}
+
+interface AgentSkillItem {
+  name: string
+  description: string
+  runAs: 'inline' | 'subagent'
+  allowedTools: string[]
+  scope: string
+  path: string
+  updatedAt?: string
+  bodyBytes?: number
+  bodyLines?: number
+  frontmatterKeys?: string[]
+  issues?: Array<{
+    code: string
+    severity: 'warning' | 'error'
+    message: string
+    paths?: string[]
+  }>
+}
+
+interface AgentSkillDocument extends AgentSkillItem {
+  body: string
+  frontmatter: Record<string, string>
+}
+
+interface AgentMemoryDoc {
+  id: string
+  path: string
+  scope: 'user' | 'project' | 'local'
+  body: string
+  exists?: boolean
+  defaultTarget?: boolean
+}
+
+interface AgentMemoryOverview {
+  cwd: string
+  storeDir: string
+  docs: AgentMemoryDoc[]
+  saved: Array<{
+    name?: string
+    description: string
+    type?: string
+    body: string
+  }>
+  index: string
+}
+
+interface LocalAiConversation {
+  id: string
+  title: string
+  contextType: string
+  contextId?: string
+  createdAt: string
+  updatedAt: string
+}
+
+interface LocalAiMessage {
+  id: string
+  conversationId: string
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: string
+  segments?: unknown[]
+  citations?: unknown[]
+  [key: string]: unknown
+}
+
+interface LocalAiEvent {
+  id: string
+  conversationId: string
+  type: string
+  data: unknown
+  createdAt: string
 }
 
 interface Api {
@@ -25,22 +172,40 @@ interface Api {
   minimizeWindow: () => void
   maximizeWindow: () => void
   closeWindow: () => void
+  mainLayoutReady: () => void
   pinWindow: () => Promise<boolean | null>
   navigateMain: (path: string) => void
   onNavigateMain: (callback: (path: string) => void) => void
   removeNavigateMainListeners: () => void
   openPdfReader: (pdfUrl: string, title?: string, paperId?: string, convId?: string) => void
-  openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
-  openLatexEditor: (params: { projectId: string }) => void
-  openProjectChat: (params: {
-    projectId: string
-    projectName?: string
-    directoryPath: string
+  openPdfReaderWithOptions: (params: {
+    pdfUrl: string
+    title?: string
+    paperId?: string
+    convId?: string
+    messageId?: string
   }) => void
+  openNoteEditor: (notebookId: string, noteId?: string, convId?: string) => void
+  openNoteEditorWithOptions: (params: {
+    notebookId: string
+    noteId?: string
+    convId?: string
+    messageId?: string
+  }) => void
+  openLatexEditor: (params: { projectId: string }) => void
   updateMaxInstances: (type: string, count: number) => void
   openDownloadWindow: (url?: string, name?: string) => void
+  getPathForFile: (file: File) => string
   openAiAssistant: (convId?: string) => void
+  openAiAssistantWithOptions: (params: { convId?: string; messageId?: string }) => void
+  onAiAssistantOpenParams: (callback: (params: Record<string, string>) => void) => void
+  removeAiAssistantOpenParamsListeners: () => void
+  openChat: (params?: { targetId?: string; targetName?: string; share?: unknown }) => void
+  onChatOpenParams: (callback: (params: Record<string, string>) => void) => void
+  removeChatOpenParamsListeners: () => void
+  getPendingChatShare: (shareId: string) => Promise<unknown | null>
   selectDirectory: () => Promise<string | null>
+  fileExists: (filePath: string) => Promise<boolean>
   readDirectory: (dirPath: string) => Promise<
     {
       name: string
@@ -55,13 +220,15 @@ interface Api {
   getPendingDownloadUrl: () => Promise<string | null>
   getPendingDownloadName: () => Promise<string | null>
   getDirectorySize: (dirPath: string) => Promise<number>
-  startDownload: (url: string, name: string, recordId: string) => void
+  startDownload: (url: string, name: string, recordId: string, scope?: 'default' | 'chat') => void
   getDownloadPath: () => Promise<string>
   setDownloadPath: (path: string) => Promise<boolean>
   selectDownloadPath: () => Promise<string | null>
-  openDownloadFolder: (filePath: string) => void
+  openDownloadFolder: (filePath: string) => Promise<boolean>
   deleteDownloadFile: (filePath: string) => Promise<boolean>
-  onDownloadStarted: (callback: (data: { name: string; recordId: string }) => void) => void
+  onDownloadStarted: (
+    callback: (data: { name: string; recordId: string; url?: string }) => void
+  ) => void
   onDownloadProgress: (callback: (data: DownloadProgressData) => void) => void
   onDownloadComplete: (callback: (data: DownloadCompleteData) => void) => void
   onDownloadError: (callback: (data: DownloadErrorData) => void) => void
@@ -76,33 +243,7 @@ interface Api {
   saveCredentials: (username: string, password: string) => Promise<boolean>
   loadCredentials: () => Promise<{ username: string; password: string } | null>
   clearCredentials: () => Promise<boolean>
-  executeLocalTool: (args: {
-    command: string
-    workdir?: string
-  }) => Promise<{ stdout: string; stderr: string; exitCode: number; durationMs: number }>
-
-  // ── Terminal ──
-  createTerminal: (options?: {
-    shell?: string
-    cwd?: string
-  }) => Promise<{ id: string; pid: number | null; shell: string }>
-  writeToTerminal: (id: string, data: string) => Promise<boolean>
-  resizeTerminal: (id: string, cols: number, rows: number) => Promise<boolean>
-  killTerminal: (id: string) => Promise<boolean>
-  listTerminals: () => Promise<string[]>
-  onTerminalData: (callback: (id: string, data: string) => void) => void
-  onTerminalExit: (callback: (id: string, code: number | null) => void) => void
-  removeTerminalListeners: () => void
-
-  // ── OpenCode ──
-  opencodeStart: (
-    port?: number
-  ) => Promise<{ status: string; port?: number; pid?: number | null; message?: string }>
-  opencodeStop: () => Promise<{ status: string }>
-  opencodeStatus: () => Promise<{ status: string; port?: number; pid?: number }>
-  onOpenCodeLog: (callback: (log: string) => void) => void
-  onOpenCodeStopped: (callback: (code: number | null) => void) => void
-  removeOpenCodeListeners: () => void
+  opencodeStatus: (port?: number) => Promise<{ status: string; port: number; url: string }>
   opencodeStartService: (port?: number) => Promise<{ success: boolean; error?: string }>
   opencodeNetworkDiagnostics: (port?: number) => Promise<{
     port: number
@@ -151,6 +292,131 @@ interface Api {
     opencodeUrl: string
     error?: string
   }>
+  agentStatus: () => Promise<AgentServiceStatus>
+  agentStart: () => Promise<AgentServiceStatus & { success: boolean }>
+  agentStop: () => Promise<AgentServiceStatus>
+  agentRestart: () => Promise<AgentServiceStatus & { success: boolean }>
+  agentHealth: () => Promise<AgentServiceStatus & { healthy: boolean }>
+  agentOpenPath: (filePath: string) => Promise<boolean>
+  agentProvider: () => Promise<AgentProviderInfo | null>
+  agentProviderBalance: () => Promise<AgentProviderBalanceInfo>
+  agentConfigureProvider: (config: {
+    name?: string
+    apiKey?: string
+    baseUrl?: string
+    model?: string
+  }) => Promise<AgentProviderInfo | null>
+  agentConfigureSavedProvider: () => Promise<AgentProviderInfo | null>
+  agentClearProviderConfig: () => Promise<boolean>
+  agentTools: () => Promise<AgentToolItem[]>
+  agentSkills: (workspace?: string) => Promise<AgentSkillItem[]>
+  agentSkill: (name: string, workspace?: string) => Promise<AgentSkillDocument | null>
+  agentMemoryList: (workspace?: string) => Promise<AgentMemoryOverview | null>
+  agentMemoryRead: (docId: string, workspace?: string) => Promise<AgentMemoryDoc | null>
+  agentMemoryWrite: (
+    docId: string,
+    body: string,
+    workspace?: string
+  ) => Promise<AgentMemoryDoc | null>
+  agentMemoryQuickAdd: (payload: {
+    note: string
+    docId?: string
+    workspace?: string
+  }) => Promise<AgentMemoryDoc | null>
+  agentListProviders: () => Promise<{ records: Api.AiManage.ProviderItem[]; total: number }>
+  agentCreateProvider: (payload: Api.AiManage.ProviderCreate) => Promise<Api.AiManage.ProviderItem>
+  agentUpdateProvider: (
+    providerId: string,
+    payload: Api.AiManage.ProviderUpdate
+  ) => Promise<Api.AiManage.ProviderItem | null>
+  agentDeleteProvider: (providerId: string) => Promise<boolean>
+  agentListApiKeys: (
+    params?: Api.AiManage.ApiKeySearchParams
+  ) => Promise<{ records: Api.AiManage.ApiKeyItem[]; total: number }>
+  agentCreateApiKey: (payload: Api.AiManage.ApiKeyCreate) => Promise<Api.AiManage.ApiKeyItem>
+  agentUpdateApiKey: (
+    keyId: string,
+    payload: Api.AiManage.ApiKeyUpdate
+  ) => Promise<Api.AiManage.ApiKeyItem | null>
+  agentDeleteApiKey: (keyId: string) => Promise<boolean>
+  agentSetDefaultApiKey: (keyId: string) => Promise<boolean>
+  loadLocalChatMessages: (
+    userId: string,
+    conversationId: string
+  ) => Promise<{
+    conversationId: string
+    messages: LocalChatMessage[]
+    syncedAt?: string
+  }>
+  saveLocalChatMessages: (
+    userId: string,
+    payload: {
+      conversationId: string
+      messages: LocalChatMessage[]
+      syncedAt?: string
+    }
+  ) => Promise<{
+    conversationId: string
+    messages: LocalChatMessage[]
+    syncedAt?: string
+  }>
+  upsertLocalChatMessage: (
+    userId: string,
+    message: LocalChatMessage
+  ) => Promise<{
+    conversationId: string
+    messages: LocalChatMessage[]
+    syncedAt?: string
+  }>
+  listLocalAiConversations: (
+    userId: string,
+    params?: { contextType?: string; contextId?: string; sortOrder?: string }
+  ) => Promise<{ records: LocalAiConversation[]; total: number }>
+  createLocalAiConversation: (
+    userId: string,
+    payload: { contextType: string; contextId?: string; title?: string }
+  ) => Promise<LocalAiConversation>
+  updateLocalAiConversationTitle: (
+    userId: string,
+    conversationId: string,
+    title: string
+  ) => Promise<LocalAiConversation | null>
+  deleteLocalAiConversation: (userId: string, conversationId: string) => Promise<boolean>
+  listLocalAiMessages: (
+    userId: string,
+    conversationId: string
+  ) => Promise<{ records: LocalAiMessage[]; total: number }>
+  saveLocalAiMessages: (
+    userId: string,
+    conversationId: string,
+    messages: LocalAiMessage[]
+  ) => Promise<{ records: LocalAiMessage[]; total: number }>
+  upsertLocalAiMessage: (
+    userId: string,
+    message: LocalAiMessage
+  ) => Promise<{ records: LocalAiMessage[]; total: number }>
+  deleteLocalAiMessage: (
+    userId: string,
+    conversationId: string,
+    messageId: string
+  ) => Promise<{ records: LocalAiMessage[]; total: number }>
+  listLocalAiEvents: (
+    userId: string,
+    conversationId: string
+  ) => Promise<{ records: LocalAiEvent[]; total: number }>
+  saveLocalAiEvents: (
+    userId: string,
+    conversationId: string,
+    events: LocalAiEvent[]
+  ) => Promise<{ records: LocalAiEvent[]; total: number }>
+  appendLocalAiEvent: (
+    userId: string,
+    event: LocalAiEvent
+  ) => Promise<{ records: LocalAiEvent[]; total: number }>
+  exportLocalAiConversationMarkdown: (payload: {
+    name: string
+    content: string
+  }) => Promise<{ recordId: string; name: string; filePath: string }>
 }
 
 declare global {

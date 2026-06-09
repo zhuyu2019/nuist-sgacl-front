@@ -39,7 +39,13 @@
 <script setup lang="ts">
 import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
 import { useTable } from '@/hooks/core/useTable'
-import { fetchGetNotebookList, fetchDeleteNotebook } from '@/api/note-manage'
+import {
+  fetchGetNotebookList,
+  fetchDeleteNotebook,
+  fetchGetNotebookDetail,
+  fetchGetNoteList,
+  fetchGetNoteDetail
+} from '@/api/note-manage'
 import NotebookSearch from './modules/notebook-search.vue'
 import NotebookDialog from './modules/notebook-dialog.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -222,6 +228,13 @@ const {
               onClick: () => openNotebook(row)
             }),
             h(NuistButtonTable, {
+              icon: 'ri:share-forward-line',
+              buttonBgColor: 'rgba(64, 158, 255, 0.12)',
+              iconColor: '#409EFF',
+              tooltip: '分享',
+              onClick: () => shareNotebook(row)
+            }),
+            h(NuistButtonTable, {
               type: 'edit',
               onClick: () => showDialog('edit', row)
             }),
@@ -259,6 +272,36 @@ const showDialog = (type: DialogType, row?: NotebookListItem): void => {
 
 const openNotebook = (row: NotebookListItem) => {
   window.api?.openNoteEditor(row.id)
+}
+
+const shareNotebook = async (row: NotebookListItem) => {
+  try {
+    const notebook = await fetchGetNotebookDetail(row.id)
+    const list = await fetchGetNoteList(row.id, { current: 1, size: 1000 })
+    const notes = await Promise.all((list.records || []).map((note) => fetchGetNoteDetail(note.id)))
+    window.api?.openChat({
+      share: {
+        type: 'share',
+        source: 'notebook',
+        sourceId: notebook.id,
+        title: notebook.name || '未命名笔记库',
+        summary: `${notes.length} 篇笔记${notebook.description ? ` · ${notebook.description}` : ''}`,
+        payload: {
+          name: notebook.name,
+          description: notebook.description,
+          coverImage: notebook.coverImage,
+          sortOrder: notebook.sortOrder,
+          tags: notebook.tags,
+          notes: notes.map((note) => ({
+            title: note.title,
+            content: note.content || ''
+          }))
+        }
+      } satisfies Api.Chat.RichMessageBlock
+    })
+  } catch {
+    ElMessage.error('分享笔记库失败')
+  }
 }
 
 const deleteNotebook = async (row: NotebookListItem) => {

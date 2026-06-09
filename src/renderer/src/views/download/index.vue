@@ -245,6 +245,18 @@ const handleProgress = (data: {
   store.updateProgress(data.recordId, data.progress, data.receivedBytes, data.totalBytes)
 }
 
+const handleStarted = (data: { recordId: string; name: string; url?: string }) => {
+  if (records.value.some((item) => item.id === data.recordId)) return
+  store.addRecord({
+    id: data.recordId,
+    url: data.url || '',
+    name: data.name,
+    status: 'downloading',
+    progress: 0,
+    filePath: ''
+  })
+}
+
 const handleComplete = (data: { recordId: string; filePath: string }) => {
   store.updateStatus(data.recordId, 'completed', data.filePath)
 }
@@ -259,6 +271,7 @@ onMounted(async () => {
   if (path) {
     downloadPath.value = path
   }
+  window.api?.onDownloadStarted(handleStarted)
   window.api?.onDownloadProgress(handleProgress)
   window.api?.onDownloadComplete(handleComplete)
   window.api?.onDownloadError(handleError)

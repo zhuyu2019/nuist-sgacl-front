@@ -63,101 +63,12 @@
   margin-top: 8px;
 }
 
-.editor-area {
-  flex: none;
-  min-width: 0;
-  overflow: hidden;
-  border-top: 1px solid var(--nuist-border-color);
-  border-left: 1px solid var(--nuist-border-color);
-}
-
-.splitter {
-  width: 1px;
-  cursor: col-resize;
-  background: var(--nuist-border-color);
-  transition:
-    width 0.2s,
-    background 0.2s;
-  flex-shrink: 0;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -3px;
-    width: 7px;
-    height: 100%;
-  }
-
-  &:hover,
-  &.dragging {
-    width: 5px;
-    background: var(--el-color-primary);
-  }
-}
-
-.splitter-h {
-  height: 1px;
-  cursor: row-resize;
-  background: var(--nuist-border-color);
-  transition:
-    height 0.2s,
-    background 0.2s;
-  flex-shrink: 0;
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: -3px;
-    left: 0;
-    width: 100%;
-    height: 7px;
-  }
-
-  &:hover,
-  &.dragging {
-    height: 5px;
-    background: var(--el-color-primary);
-  }
-}
-
-.preview-area {
+.tiptap-editor-area {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border-top: 1px solid var(--nuist-border-color);
-}
-
-.editor-main.is-read-mode {
-  .preview-area {
-    flex: none;
-    width: 100%;
-  }
-}
-
-.editor-main.vertical-layout {
-  flex-direction: column;
-  height: 100%;
-
-  .editor-area {
-    flex: none;
-    width: 100%;
-    border-left: none;
-    border-bottom: 1px solid var(--nuist-border-color);
-    overflow: hidden;
-  }
-
-  .preview-area {
-    flex: none;
-    width: 100%;
-    overflow: hidden;
-  }
-
-  .splitter-h {
-    flex-shrink: 0;
-  }
 }
 
 .outline-panel {
@@ -182,10 +93,14 @@
   }
 
   .save-status {
-    color: var(--nuist-gray-400);
+    color: var(--el-color-warning);
 
     &.saved {
       color: var(--el-color-success);
+    }
+
+    &.failed {
+      color: var(--el-color-danger);
     }
   }
 }

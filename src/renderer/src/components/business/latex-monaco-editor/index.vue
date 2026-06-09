@@ -142,8 +142,28 @@ onUnmounted(() => {
   }
 })
 
+const getSelectedText = () => {
+  const selection = editor?.getSelection()
+  const model = editor?.getModel()
+  return selection && model ? model.getValueInRange(selection) : ''
+}
+
+const insertText = (text: string) => {
+  const selection = editor?.getSelection()
+  if (!editor || !selection) return
+
+  editor.executeEdits('latex-ai-insert', [
+    {
+      range: selection,
+      text,
+      forceMoveMarkers: true
+    }
+  ])
+  editor.focus()
+}
+
 // Expose editor instance for KaTeX hover preview and parent access
-defineExpose({ getEditor: () => editor })
+defineExpose({ getEditor: () => editor, getSelectedText, insertText })
 
 // 监听外部 modelValue 变更，同步到编辑器
 watch(

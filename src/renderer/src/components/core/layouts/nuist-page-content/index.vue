@@ -99,18 +99,19 @@ watch(isFullPage, (val, oldVal) => {
 const containerStyle = computed(
   (): CSSProperties =>
     isFullPage.value
-      ? {
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100vh',
-          zIndex: 2500,
-          background: 'var(--default-bg-color)'
-        }
-      : {
-          maxWidth: containerWidth.value
-        }
+        ? {
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100dvh',
+            zIndex: 2500,
+            background: 'var(--default-bg-color)'
+          }
+        : {
+            minWidth: 0,
+            maxWidth: `min(${containerWidth.value}, 100%)`
+          }
 )
 
 const contentStyle = computed(
@@ -139,7 +140,22 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .layout-scrollbar {
+  width: 100%;
+  min-width: 0;
   height: 100%;
+  overflow: hidden;
+
+  :deep(.el-scrollbar__wrap) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  :deep(.el-scrollbar__view) {
+    width: 100%;
+    min-width: 0;
+  }
 
   :deep(.el-scrollbar__bar.is-horizontal) {
     display: none;

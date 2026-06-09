@@ -4,7 +4,15 @@ out
 .DS_Store
 .eslintcache
 *.log*
+*.tsbuildinfo
 nul
+nul.map
+
+# 本地 Agent/IDE 辅助目录
+.agents/
+.claude/
+.trae/
+.sisyphus/
 
 # 环境变量
 .env

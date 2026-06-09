@@ -24,24 +24,29 @@
           <img
             class="w-10 h-10 mr-3 ml-0 overflow-hidden rounded-full float-left"
             :src="avatarUrl"
+            alt="avatar"
           />
           <div class="w-[calc(100%-60px)] h-full">
-            <span class="block text-sm font-medium text-g-800 truncate">{{
-              userInfo.realName ? `${userInfo.userName} | ${userInfo.realName}` : userInfo.userName
-            }}</span>
+            <span class="block text-sm font-medium text-g-800 truncate">
+              {{
+                userInfo.realName
+                  ? `${userInfo.userName} | ${userInfo.realName}`
+                  : userInfo.userName
+              }}
+            </span>
             <span class="block mt-0.5 text-xs text-g-500 truncate">{{ userInfo.email }}</span>
           </div>
         </div>
         <ul class="py-4 mt-3 border-t border-g-300/80">
-          <li class="btn-item" @click="goPage('/user-center')">
+          <li class="btn-item" @click="openUserCenter">
             <NuistSvgIcon icon="ri:user-3-line" />
             <span>{{ $t('topBar.user.userCenter') }}</span>
           </li>
-          <li class="btn-item" @click="toGitee()">
+          <li class="btn-item" @click="toGitee">
             <NuistSvgIcon icon="ri:git-repository-line" />
             <span>Gitee</span>
           </li>
-          <li class="btn-item" @click="lockScreen()">
+          <li class="btn-item" @click="lockScreen">
             <NuistSvgIcon icon="ri:lock-line" />
             <span>{{ $t('topBar.user.lockScreen') }}</span>
           </li>
@@ -53,76 +58,48 @@
       </div>
     </template>
   </ElPopover>
+  <NuistUserCenterDialog v-model="showUserCenter" />
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/store/modules/user'
-import { useWorktabStore } from '@/store/modules/worktab'
 import { mittBus } from '@/utils/sys'
+import NuistUserCenterDialog from './NuistUserCenterDialog.vue'
 
 defineOptions({ name: 'NuistUserMenu' })
 
-const router = useRouter()
 const { t } = useI18n()
 const userStore = useUserStore()
 
 const { getUserInfo: userInfo } = storeToRefs(userStore)
 const userMenuPopover = ref()
+const showUserCenter = ref(false)
 
-// 计算头像URL
 const avatarUrl = computed(() => {
   if (userInfo.value.avatar) {
     if (userInfo.value.avatar.startsWith('http')) {
       return userInfo.value.avatar
     }
-    return `http://localhost:8080${userInfo.value.avatar}`
+    return `http://localhost:8090${userInfo.value.avatar}`
   }
   return '/files/system/avatar/default.png'
 })
 
-/**
- * 页面跳转
- * @param {string} path - 目标路径
- */
-const goPage = (path: string): void => {
-  const currentPath = router.currentRoute.value.path
-  if (currentPath === path) {
-    // 如果已经在该路由，手动触发 worktab 显示
-    const worktabStore = useWorktabStore()
-    const currentRoute = router.currentRoute.value
-    worktabStore.openTab({
-      title: currentRoute.meta.title as string,
-      path: currentRoute.path,
-      name: currentRoute.name as string,
-      keepAlive: currentRoute.meta.keepAlive as boolean,
-      params: currentRoute.params,
-      query: currentRoute.query
-    })
-    return
-  }
-  router.push(path)
+const openUserCenter = (): void => {
+  closeUserMenu()
+  showUserCenter.value = true
 }
 
-/**
- * 打开 Gitee 页面
- */
 const toGitee = (): void => {
   window.open('https://gitee.com/carzy-zy/nuist-sgacl-front')
 }
 
-/**
- * 打开锁屏功能
- */
 const lockScreen = (): void => {
   mittBus.emit('openLockScreen')
 }
 
-/**
- * 用户登出确认
- */
 const loginOut = (): void => {
   closeUserMenu()
   setTimeout(() => {
@@ -136,12 +113,9 @@ const loginOut = (): void => {
   }, 200)
 }
 
-/**
- * 关闭用户菜单弹出层
- */
 const closeUserMenu = (): void => {
   setTimeout(() => {
-    userMenuPopover.value.hide()
+    userMenuPopover.value?.hide()
   }, 100)
 }
 </script>

@@ -125,7 +125,7 @@
 [data-box-mode='shadow-mode'] {
   .page-content,
   .nuist-table-card {
-    box-shadow: 0px 0px 4px 0px rgba(0, 0, 0, 0.04) !important;
+    box-shadow: none !important;
     border: 1px solid var(--nuist-gray-200) !important;
   }
 

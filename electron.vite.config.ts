@@ -1,4 +1,4 @@
-import { resolve } from 'path'
+﻿import { resolve } from 'path'
 import { defineConfig, loadEnv } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,7 +11,7 @@ import { readFileSync } from 'fs'
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
 const appVersion = pkg.version
 
-// Element Plus 组件样式列表
+// Element Plus 缁勪欢鏍峰紡鍒楄〃
 const elComponentStyles = [
   'affix',
   'alert',
@@ -120,7 +120,7 @@ const elComponentStyles = [
   'watermark'
 ]
 
-// 生成 Element Plus 样式依赖
+// 鐢熸垚 Element Plus 鏍峰紡渚濊禆
 const elStyleDeps = elComponentStyles.flatMap((name) => [
   `element-plus/es/components/${name}/style/css`,
   `element-plus/es/components/${name}/style/index`
@@ -135,8 +135,7 @@ export default defineConfig(({ mode }) => {
       build: {
         rollupOptions: {
           input: {
-            index: resolve(__dirname, 'src/main/index.ts'),
-            'terminal-server': resolve(__dirname, 'src/main/terminal-server/index.ts')
+            index: resolve(__dirname, 'src/main/index.ts')
           }
         }
       }
@@ -241,3 +240,5 @@ export default defineConfig(({ mode }) => {
     }
   }
 })
+
+

@@ -2,7 +2,7 @@ import { ref, watch, nextTick } from 'vue'
 import { usePdfViewer } from './usePdfViewer'
 import { usePdfEvents } from './usePdfEvents'
 import { getSavedSelectionRects } from './useTextSelection'
-import type { AnnotationType } from '../types'
+import type { Annotation, AnnotationType, TextAnnotationData } from '../types'
 
 export interface Highlight {
   id: string
@@ -225,8 +225,26 @@ export function usePdfHighlight() {
     // Deprecated: highlights loaded from API
   }
 
-  const loadHighlights = (data: Highlight[]) => {
-    highlights.value = data
+  const toHighlight = (item: Highlight | Annotation): Highlight | null => {
+    if ('rects' in item) return item
+    if (!['highlight', 'underline', 'squiggly'].includes(item.type)) return null
+
+    const data = item.data as TextAnnotationData
+    if (!Array.isArray(data.rects)) return null
+
+    return {
+      id: item.id,
+      pageNumber: item.pageNumber,
+      type: item.type,
+      text: item.text || '',
+      color: item.color,
+      rects: data.rects,
+      createdAt: item.createdAt
+    }
+  }
+
+  const loadHighlights = (data: Array<Highlight | Annotation>) => {
+    highlights.value = data.map(toHighlight).filter((item): item is Highlight => Boolean(item))
     nextTick(() => {
       reRenderAllHighlights()
     })

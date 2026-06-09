@@ -1,5 +1,4 @@
 import { ref, computed, watch } from 'vue'
-import { useDebounceFn } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchGetNoteDetail, fetchUpdateNote } from '@/api/note-manage'
 
@@ -14,25 +13,42 @@ export function useNoteManagement(
   const isSaving = ref(false)
   const isLoadingNote = ref(false)
   const savedContent = ref('')
+  const saveFailed = ref(false)
 
   const isDirty = computed(() => savedContent.value !== content.value)
 
   const saveStatusText = computed(() => {
     if (!currentNoteId.value) return ''
-    return isSaving.value ? '保存中...' : '已保存'
+    if (isSaving.value) return '保存中...'
+    if (saveFailed.value) return '保存失败'
+    if (isDirty.value) return '未保存'
+    return '已保存'
   })
+
+  const confirmDiscardUnsaved = async () => {
+    try {
+      await ElMessageBox.confirm('当前笔记保存失败，是否放弃更改并继续？', '未保存更改', {
+        confirmButtonText: '放弃更改',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const saveIfDirty = async () => {
+    if (!isDirty.value) return true
+    return await doSave({ silentSuccess: true })
+  }
 
   const handleSelectNote = async (noteId: string) => {
     if (noteId === currentNoteId.value) return
 
     if (isDirty.value) {
-      try {
-        await ElMessageBox.confirm('当前笔记有未保存的更改，是否放弃更改并切换？', '未保存更改', {
-          confirmButtonText: '放弃并切换',
-          cancelButtonText: '取消',
-          type: 'warning'
-        })
-      } catch {
+      const saved = await saveIfDirty()
+      if (!saved && !(await confirmDiscardUnsaved())) {
         return
       }
     }
@@ -42,6 +58,7 @@ export function useNoteManagement(
       currentNoteTitle.value = ''
       content.value = ''
       savedContent.value = ''
+      saveFailed.value = false
       emit('note-change', { id: '', title: '', wordCount: 0, lastEditedAt: '-', isSaved: true })
       return
     }
@@ -53,6 +70,7 @@ export function useNoteManagement(
       currentNoteTitle.value = note.title
       content.value = note.content || ''
       savedContent.value = note.content || ''
+      saveFailed.value = false
       currentLastEditedAt.value = note.lastEditedAt || '-'
       emit('note-change', {
         id: note.id,
@@ -73,9 +91,10 @@ export function useNoteManagement(
     handleSelectNote(noteId)
   }
 
-  const doSave = async () => {
-    if (!currentNoteId.value) return
+  const doSave = async (options: { silentSuccess?: boolean } = {}) => {
+    if (!currentNoteId.value) return true
     isSaving.value = true
+    saveFailed.value = false
     emit('note-change', {
       id: currentNoteId.value,
       title: currentNoteTitle.value,
@@ -89,6 +108,7 @@ export function useNoteManagement(
       const lastEdited = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
       currentLastEditedAt.value = lastEdited
       savedContent.value = content.value
+      saveFailed.value = false
       emit('note-change', {
         id: currentNoteId.value,
         title: currentNoteTitle.value,
@@ -96,8 +116,13 @@ export function useNoteManagement(
         lastEditedAt: lastEdited,
         isSaved: true
       })
+      if (!options.silentSuccess) {
+        ElMessage.success('已保存')
+      }
+      return true
     } catch (error) {
       console.error('保存失败:', error)
+      saveFailed.value = true
       ElMessage.error('笔记保存失败，请检查网络后重试')
       emit('note-change', {
         id: currentNoteId.value,
@@ -106,15 +131,15 @@ export function useNoteManagement(
         lastEditedAt: currentLastEditedAt.value,
         isSaved: false
       })
+      return false
     } finally {
       isSaving.value = false
     }
   }
 
-  const autoSave = useDebounceFn(doSave, 1000)
-
   watch(content, () => {
     if (!notebookId.value || !currentNoteId.value) return
+    saveFailed.value = false
     emit('note-change', {
       id: currentNoteId.value,
       title: currentNoteTitle.value,
@@ -122,7 +147,6 @@ export function useNoteManagement(
       lastEditedAt: currentLastEditedAt.value,
       isSaved: false
     })
-    autoSave()
   })
 
   watch(
@@ -131,6 +155,8 @@ export function useNoteManagement(
       currentNoteId.value = ''
       currentNoteTitle.value = ''
       currentLastEditedAt.value = '-'
+      savedContent.value = ''
+      saveFailed.value = false
       if (!notebookId.value) {
         content.value = ''
       }
@@ -146,9 +172,10 @@ export function useNoteManagement(
     isLoadingNote,
     savedContent,
     isDirty,
+    saveFailed,
     saveStatusText,
     doSave,
-    autoSave,
+    saveIfDirty,
     handleSelectNote,
     handleNoteCreated
   }

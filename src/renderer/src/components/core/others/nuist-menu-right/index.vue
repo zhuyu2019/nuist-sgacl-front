@@ -12,18 +12,18 @@
             <!-- 普通菜单项 -->
             <li
               v-if="!item.children"
-              class="menu-item relative flex-c c-p select-none rounded text-xs transition-colors duration-150 hover:bg-g-200"
+              class="menu-item relative flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
               :class="{ 'is-disabled': item.disabled, 'has-line': item.showLine }"
               :style="menuItemStyle"
               @click="handleMenuClick(item)"
             >
               <NuistSvgIcon
                 v-if="item.icon"
-                class="mr-2 shrink-0 text-base text-g-800"
+                class="menu-icon mr-2 shrink-0"
                 :icon="item.icon"
               />
               <span
-                class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-g-800"
+                class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                 >{{ item.label }}</span
               >
             </li>
@@ -31,22 +31,22 @@
             <!-- 子菜单 -->
             <li
               v-else
-              class="menu-item submenu relative flex-c c-p select-none rounded text-xs transition-colors duration-150 hover:bg-g-200"
+              class="menu-item submenu relative flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
               :style="menuItemStyle"
             >
               <div class="submenu-title flex-c w-full">
                 <NuistSvgIcon
                   v-if="item.icon"
-                  class="mr-2 shrink-0 text-base text-g-800"
+                  class="menu-icon mr-2 shrink-0"
                   :icon="item.icon"
                 />
                 <span
-                  class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-g-800"
+                  class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                   >{{ item.label }}</span
                 >
                 <NuistSvgIcon
                   icon="ri:arrow-right-s-line"
-                  class="ubmenu-arrow ml-auto mr-0 text-base text-g-500 transition-transform duration-150"
+                  class="submenu-arrow ml-auto mr-0 transition-transform duration-150"
                 />
               </div>
               <ul
@@ -56,18 +56,18 @@
                 <li
                   v-for="child in item.children"
                   :key="child.key"
-                  class="menu-item relative mx-1.5 flex-c c-p select-none rounded text-xs transition-colors duration-150 hover:bg-g-200"
+                  class="menu-item relative mx-1.5 flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
                   :class="{ 'is-disabled': child.disabled, 'has-line': child.showLine }"
                   :style="menuItemStyle"
                   @click="handleMenuClick(child)"
                 >
                   <NuistSvgIcon
                     v-if="child.icon"
-                    class="r-2 shrink-0 text-base text-g-800 mr-1"
+                    class="menu-icon mr-1 shrink-0"
                     :icon="child.icon"
                   />
                   <span
-                    class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-g-800"
+                    class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                     >{{ child.label }}</span
                   >
                 </li>
@@ -353,6 +353,33 @@ defineExpose({
 .menu-right {
   --menu-width: v-bind('props.menuWidth + "px"');
   --border-radius: v-bind('props.borderRadius + "px"');
+}
+
+.menu-item {
+  color: var(--nuist-gray-800);
+  font-family: var(--nuist-font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.menu-icon,
+.submenu-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--nuist-gray-800);
+  font-size: 16px;
+}
+
+.submenu-arrow {
+  color: var(--nuist-gray-500);
+}
+
+.menu-label {
+  color: var(--nuist-gray-800);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
 }
 
 .menu-item.has-line {

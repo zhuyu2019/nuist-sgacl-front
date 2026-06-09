@@ -63,6 +63,32 @@
   font-size: 13px;
 }
 
+.feature-list {
+  display: grid;
+  gap: 10px;
+}
+
+.feature-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+}
+
+.feature-title {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.feature-desc {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 :global(.dark) {
   .section-title {
     color: var(--nuist-gray-300);
@@ -77,5 +103,10 @@
 
   .shortcut-desc {
     color: var(--nuist-gray-400);
+  }
+
+  .feature-item {
+    border-color: var(--nuist-gray-700);
+    background: rgba(255, 255, 255, 0.04);
   }
 }

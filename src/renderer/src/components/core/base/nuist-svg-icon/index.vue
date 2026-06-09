@@ -11,14 +11,22 @@ defineOptions({ name: 'NuistSvgIcon', inheritAttrs: false })
 interface Props {
   /** Iconify icon name */
   icon?: string
+  /** 图标尺寸 */
+  size?: number | string
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const attrs = useAttrs()
 
-const bindAttrs = computed<{ class: string; style: string }>(() => ({
-  class: (attrs.class as string) || '',
-  style: (attrs.style as string) || ''
+const normalizedSize = computed(() => {
+  if (props.size === undefined || props.size === null || props.size === '') return undefined
+  return typeof props.size === 'number' ? `${props.size}px` : props.size
+})
+
+const bindAttrs = computed(() => ({
+  ...attrs,
+  width: normalizedSize.value,
+  height: normalizedSize.value
 }))
 </script>

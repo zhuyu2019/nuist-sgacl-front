@@ -1,5 +1,10 @@
 import { BrowserWindow } from 'electron'
-import { WindowType, windowConfigs, createBrowserWindow } from './window-config'
+import {
+  WindowType,
+  windowConfigs,
+  createBrowserWindow,
+  revealBrowserWindow
+} from './window-config'
 
 interface WindowInstance {
   window: BrowserWindow
@@ -25,7 +30,7 @@ class WindowManager {
       if (existingId) {
         const instance = this.windows.get(existingId)
         if (instance && !instance.window.isDestroyed()) {
-          instance.window.focus()
+          revealBrowserWindow(instance.window)
           return instance.window
         }
       }

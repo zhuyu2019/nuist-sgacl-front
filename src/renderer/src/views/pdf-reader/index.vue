@@ -52,14 +52,17 @@
         <ElEmpty :description="emptyText" />
       </div>
 
-      <NuistAiAssistant
-        v-if="showAiPanel && paperId"
+      <NuistAiWorkspace
+        v-if="showAiPanel && pdfAssistantContextId"
         class="pdf-ai-panel"
         :style="{ width: aiPanelWidth + '%' }"
+        mode="panel"
         context-type="pdf"
-        :context-id="paperId"
+        :context-id="pdfAssistantContextId"
         :context-title="docTitle"
+        :runtime-policy="pdfAssistantRuntimePolicy"
         :initial-conv-id="convIdParam"
+        :initial-message-id="messageIdParam"
         @close="showAiPanel = false"
         @resize="handleAiPanelResize"
       />
@@ -71,10 +74,13 @@
 
 <script setup lang="ts">
 import NuistPdfViewer from '@/components/core/media/nuist-pdf-viewer/index.vue'
-import NuistAiAssistant from '@/components/core/ai/nuist-ai-assistant/index.vue'
+import { NuistAiWorkspace, type AiRuntimePolicy } from '@/components/core/ai'
 import PdfHelpDialog from './modules/PdfHelpDialog.vue'
 import PdfSettingsDialog from './modules/PdfSettingsDialog.vue'
-import { setTextSelectionListener } from '@/components/core/media/nuist-pdf-viewer/composables/useTextSelection'
+import {
+  setTextSelectionListener,
+  removeTextSelectionListener
+} from '@/components/core/media/nuist-pdf-viewer/composables/useTextSelection'
 import mittBus from '@/utils/sys/mittBus'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 import { useStudyTimer } from '@/hooks/useStudyTimer'
@@ -87,7 +93,10 @@ const route = useRoute()
 
 const paperId = ref<string | null>(null)
 const convIdParam = computed(() => (route.query.convId as string) || '')
+const messageIdParam = computed(() => (route.query.messageId as string) || '')
 let studyTimer: ReturnType<typeof useStudyTimer> | null = null
+let disposeTextSelectionListener: (() => void) | null = null
+let lastAiSelectionEvent: { key: string; time: number } | null = null
 
 const relativeUrl = computed(() => {
   const url = route.query.url as string
@@ -98,6 +107,27 @@ const fullUrl = computed(() => {
   if (!relativeUrl.value) return ''
   const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
   return relativeUrl.value.startsWith('http') ? relativeUrl.value : baseUrl + relativeUrl.value
+})
+
+const pdfAssistantMetadata = computed(() => ({
+  paperId: paperId.value,
+  paperTitle: docTitle.value,
+  sourceUrl: fullUrl.value
+}))
+
+const pdfAssistantRuntimePolicy = computed<AiRuntimePolicy>(() => ({
+  assistantMode: 'embedded',
+  toolPolicy: 'contextual',
+  allowedToolScopes: ['pdf', 'note', 'backend', 'agent'],
+  deniedToolScopes: ['terminal', 'filesystem', 'project', 'task'],
+  requireUserConfirm: true,
+  metadata: pdfAssistantMetadata.value
+}))
+
+const pdfAssistantContextId = computed(() => {
+  if (paperId.value) return paperId.value
+  const source = fullUrl.value || docTitle.value
+  return source ? `pdf:${source}` : ''
 })
 
 const viewerUrl = ref('')
@@ -123,8 +153,15 @@ onMounted(() => {
     showAiPanel.value = true
   }
 
-  setTextSelectionListener((event) => {
+  disposeTextSelectionListener?.()
+  disposeTextSelectionListener = setTextSelectionListener((event) => {
     if (event.type === 'translate' || event.type === 'explain') {
+      const eventKey = `${event.type}:${event.text}`
+      const now = Date.now()
+      if (lastAiSelectionEvent?.key === eventKey && now - lastAiSelectionEvent.time < 500) {
+        return
+      }
+      lastAiSelectionEvent = { key: eventKey, time: now }
       showAiPanel.value = true
       nextTick(() => {
         mittBus.emit('pdf-ai-action', { action: event.type, text: event.text })
@@ -206,6 +243,9 @@ const handleClose = () => {
 
 onUnmounted(() => {
   studyTimer?.endSession()
+  disposeTextSelectionListener?.()
+  disposeTextSelectionListener = null
+  removeTextSelectionListener()
 })
 </script>
 

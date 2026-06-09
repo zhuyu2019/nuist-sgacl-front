@@ -199,7 +199,7 @@
               <div class="input-append">
                 <div class="input-actions">
                   <div class="action-left">
-                    <AiActionButton
+                    <NuistActionButton
                       icon="ri:slash-commands-2"
                       text="命令"
                       :size="28"
@@ -211,7 +211,7 @@
                     />
                   </div>
                   <div class="action-right">
-                    <AiActionButton
+                    <NuistActionButton
                       class="send-action-btn"
                       :class="{ disabled: !inputText.trim() || sending, loading: sending }"
                       :icon="sending ? 'ri:loader-4-line' : 'ri:send-plane-line'"
@@ -221,7 +221,7 @@
                       :icon-size="14"
                       shape="rounded"
                       :radius="10"
-                      @click="send"
+                      @click="() => send()"
                     />
                   </div>
                 </div>
@@ -287,7 +287,7 @@ import NuistMdRender from './components/NuistMdRender.vue'
 import ExpandableSegment from './components/ExpandableSegment.vue'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
-import AiActionButton from '@/components/core/ai/ai-action-button.vue'
+import NuistActionButton from '@/components/core/widget/nuist-action-button/index.vue'
 
 interface Props {
   rootPath?: string
@@ -1431,7 +1431,6 @@ onUnmounted(() => {
   position: relative;
   flex-shrink: 0;
   padding: 12px 24px 18px;
-  border-top: 1px solid var(--nuist-card-border);
   background: #fff;
 }
 

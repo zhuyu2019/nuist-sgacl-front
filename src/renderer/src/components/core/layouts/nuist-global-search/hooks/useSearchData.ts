@@ -2,9 +2,9 @@ import type { AppRouteRecord } from '@/types/router'
 import { useMenuStore } from '@/store/modules/menu'
 import { formatMenuTitle } from '@/utils/router'
 import { useDebounceFn } from '@vueuse/core'
-import { fetchGetPaperList } from '@/api/paper-manage'
-import { fetchGetNotebookList, fetchGetNoteList } from '@/api/note-manage'
-import { fetchGetConversations } from '@/api/ai-chat'
+import { fetchGetPaperDetail, fetchGetPaperList } from '@/api/paper-manage'
+import { fetchGetNotebookList, fetchGetNoteDetail, fetchGetNoteList } from '@/api/note-manage'
+import { fetchLocalAiConversations, fetchLocalAiMessages } from '@/api/local-ai-chat'
 import { fetchSearchFlashcards } from '@/api/flashcard'
 
 export interface SearchResults {
@@ -28,6 +28,8 @@ export function useSearchData() {
   const highlightedGroup = ref<string>('pages')
   const highlightedIndex = ref(0)
   const isKeyboardNavigating = ref(false)
+  const paperDetailCache = new Map<string, Promise<any | null>>()
+  const noteDetailCache = new Map<string, Promise<any | null>>()
 
   const totalCount = computed(
     () =>
@@ -139,10 +141,148 @@ export function useSearchData() {
     }
   }
 
+  const loadPaperDetail = (paperId: string) => {
+    if (!paperDetailCache.has(paperId)) {
+      paperDetailCache.set(
+        paperId,
+        fetchGetPaperDetail(paperId).catch((error) => {
+          console.error('加载论文详情失败:', error)
+          return null
+        })
+      )
+    }
+    return paperDetailCache.get(paperId)!
+  }
+
+  const loadNoteDetail = (noteId: string) => {
+    if (!noteDetailCache.has(noteId)) {
+      noteDetailCache.set(
+        noteId,
+        fetchGetNoteDetail(noteId).catch((error) => {
+          console.error('加载笔记详情失败:', error)
+          return null
+        })
+      )
+    }
+    return noteDetailCache.get(noteId)!
+  }
+
+  const enrichConversation = async (conversation: any) => {
+    const contextId = String(conversation.contextId || '')
+    if (conversation.contextType === 'pdf' && contextId) {
+      const paper = await loadPaperDetail(contextId)
+      const paperTitle = paper?.title || paper?.pdfName || conversation.title
+      return {
+        ...conversation,
+        paperId: String(paper?.id || contextId),
+        paperTitle,
+        pdfUrl: paper?.pdfUrl || conversation.pdfUrl || '',
+        sourceTypeLabel: '论文',
+        sourceTitle: paperTitle,
+        sourceLabel: paperTitle ? `论文：${paperTitle}` : '论文'
+      }
+    }
+
+    if (conversation.contextType === 'markdown' && contextId) {
+      const note = await loadNoteDetail(contextId)
+      const noteTitle = note?.title || conversation.title
+      return {
+        ...conversation,
+        noteId: String(note?.id || contextId),
+        notebookId: note?.notebookId ? String(note.notebookId) : conversation.notebookId,
+        noteTitle,
+        sourceTypeLabel: '笔记',
+        sourceTitle: noteTitle,
+        sourceLabel: noteTitle ? `笔记：${noteTitle}` : '笔记'
+      }
+    }
+
+    return {
+      ...conversation,
+      sourceTypeLabel: '独立对话',
+      sourceTitle: '',
+      sourceLabel: '独立对话'
+    }
+  }
+
+  const getMessageSearchText = (message: any) => {
+    const segmentsText = Array.isArray(message.segments)
+      ? message.segments
+          .map((segment: any) =>
+            [
+              segment?.thinkingContent,
+              segment?.result,
+              segment?.output,
+              segment?.stdout,
+              segment?.stderr
+            ]
+              .filter(Boolean)
+              .join('\n')
+          )
+          .filter(Boolean)
+          .join('\n')
+      : ''
+    return [message.content, message.thinkingContent, segmentsText].filter(Boolean).join('\n')
+  }
+
+  const buildMatchSnippet = (text: string, keyword: string) => {
+    const content = String(text || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    const index = content.toLowerCase().indexOf(keyword)
+    if (index === -1) return content.slice(0, 80)
+
+    const start = Math.max(0, index - 28)
+    const end = Math.min(content.length, index + keyword.length + 48)
+    const prefix = start > 0 ? '...' : ''
+    const suffix = end < content.length ? '...' : ''
+    return `${prefix}${content.slice(start, end)}${suffix}`
+  }
+
+  const findConversationMessageMatch = async (conversationId: string, keyword: string) => {
+    try {
+      const res = await fetchLocalAiMessages(conversationId)
+      const records = res.records || []
+      const matched = records.find((message: any) =>
+        getMessageSearchText(message).toLowerCase().includes(keyword)
+      )
+      if (!matched) return null
+
+      return {
+        matchMessageId: matched.id,
+        matchRole: matched.role,
+        matchSnippet: buildMatchSnippet(getMessageSearchText(matched), keyword)
+      }
+    } catch (error) {
+      console.error('搜索本地 AI 消息失败:', error)
+      return null
+    }
+  }
+
   const searchConversations = async (val: string): Promise<any[]> => {
     try {
-      const res = await fetchGetConversations({ title: val } as any)
-      return res.records || []
+      const keyword = val.toLowerCase()
+      const res = await fetchLocalAiConversations({ sortOrder: 'time-desc' })
+      const matchedConversations: any[] = []
+      const searchableConversations = (res.records || []).slice(0, 80)
+
+      for (const conversation of searchableConversations) {
+        const titleMatched = String(conversation.title || '')
+          .toLowerCase()
+          .includes(keyword)
+        const messageMatch = await findConversationMessageMatch(conversation.id, keyword)
+        if (!titleMatched && !messageMatch) continue
+
+        matchedConversations.push({
+          ...conversation,
+          matchType: messageMatch ? 'message' : 'title',
+          ...(messageMatch || {})
+        })
+
+        if (matchedConversations.length >= 10) break
+      }
+
+      return Promise.all(matchedConversations.map(enrichConversation))
     } catch {
       return []
     }

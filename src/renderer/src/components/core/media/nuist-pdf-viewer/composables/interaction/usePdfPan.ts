@@ -3,6 +3,7 @@ import { usePdfCursor } from './usePdfCursor'
 
 export function usePdfPan() {
   const { cursorMode, drawingTool } = usePdfState()
+  const cursor = usePdfCursor()
 
   const isDragging = ref(false)
   let dragStartX = 0
@@ -13,7 +14,6 @@ export function usePdfPan() {
   const bindDragListener = (viewerWrapper: HTMLElement) => {
     viewerWrapper.addEventListener('mousedown', (e: MouseEvent) => {
       if (cursorMode.value !== 'pan') return
-      const { drawingTool } = usePdfState()
       const isDrawingTool = drawingTool.value !== 'select'
       if (isDrawingTool) {
         if (e.button !== 2) return

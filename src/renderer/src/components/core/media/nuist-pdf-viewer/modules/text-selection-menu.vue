@@ -8,29 +8,13 @@
             <span>复制</span>
           </div>
           <div class="menu-divider"></div>
-          <div class="menu-item" @click="handleAction('highlight')">
-            <NuistSvgIcon icon="ri:mark-pen-line" />
-            <span>高亮</span>
-          </div>
-          <div class="menu-item" @click="handleAction('underline')">
-            <NuistSvgIcon icon="ri:underline" />
-            <span>下划线</span>
-          </div>
-          <div class="menu-item" @click="handleAction('squiggly')">
-            <NuistSvgIcon icon="ri:edit-2-line" />
-            <span>波浪线</span>
-          </div>
-          <div class="menu-item" @click="handleAction('note')">
-            <NuistSvgIcon icon="ri:sticky-note-line" />
-            <span>笔记</span>
+          <div class="menu-item" @click="handleAction('explain')">
+            <NuistSvgIcon icon="ri:lightbulb-line" />
+            <span>解释</span>
           </div>
           <div class="menu-item" @click="handleAction('translate')">
             <NuistSvgIcon icon="ri:translate-2" />
             <span>翻译</span>
-          </div>
-          <div class="menu-item" @click="handleAction('explain')">
-            <NuistSvgIcon icon="ri:lightbulb-line" />
-            <span>AI 解释</span>
           </div>
         </div>
       </div>
@@ -76,18 +60,6 @@ const handleAction = (action: string) => {
   switch (action) {
     case 'copy':
       ElMessage.success('已复制到剪贴板')
-      break
-    case 'highlight':
-      ElMessage.success('高亮已添加')
-      break
-    case 'underline':
-      ElMessage.success('下划线已添加')
-      break
-    case 'squiggly':
-      ElMessage.success('波浪线已添加')
-      break
-    case 'note':
-      ElMessage.info('切换到笔记区域')
       break
     case 'translate':
       ElMessage.info('正在翻译...')

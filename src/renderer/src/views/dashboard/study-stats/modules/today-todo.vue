@@ -54,7 +54,6 @@ import mittBus from '@/utils/sys/mittBus'
 const todoList = ref<Api.TodoManage.TodoItem[]>([])
 const newTodo = ref('')
 const dialogVisible = ref(false)
-const inputRef = ref()
 
 const pendingCount = computed(() => todoList.value.filter((t) => !t.completed).length)
 

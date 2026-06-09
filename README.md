@@ -55,7 +55,7 @@ npm run format         # Prettier 格式化
 | 变量                 | 说明                 | 默认值                  |
 | -------------------- | -------------------- | ----------------------- |
 | `VITE_API_URL`       | API 请求基础路径     | `/`                     |
-| `VITE_API_PROXY_URL` | 后端代理地址（开发） | `http://localhost:8080` |
+| `VITE_API_PROXY_URL` | 后端代理地址（开发） | `http://localhost:8090` |
 | `VITE_ACCESS_MODE`   | 菜单权限模式         | `frontend` / `backend`  |
 
 ## 项目结构
@@ -115,4 +115,4 @@ src/
 
 ## 后端配置
 
-开发时后端地址通过 `.env.development` 中的 `VITE_API_PROXY_URL` 配置，默认 `http://localhost:8080`。
+开发时后端地址通过 `.env.development` 中的 `VITE_API_PROXY_URL` 配置，默认 `http://localhost:8090`。

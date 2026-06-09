@@ -1,18 +1,33 @@
 @charset "UTF-8";
 
+:root {
+  --nuist-font-sans: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    'Noto Sans CJK SC', sans-serif;
+  --nuist-font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --el-font-family: var(--nuist-font-sans);
+}
+
 html,
 body,
 #app {
-  width: 100vw;
-  height: 100vh;
-  min-width: 100vw;
-  min-height: 100vh;
+  width: 100%;
+  height: 100dvh;
+  min-width: 0;
+  min-height: 0;
   margin: 0;
+  font-family: var(--nuist-font-sans);
   overflow: hidden;
 }
 
 body {
   position: relative;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 /*滚动条*/

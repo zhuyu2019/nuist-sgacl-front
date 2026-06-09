@@ -121,4 +121,5 @@ const { chartRef, isDark, getAnimationConfig, getTooltipStyle, getLegendStyle } 
     }
   }
 )
+void chartRef
 </script>

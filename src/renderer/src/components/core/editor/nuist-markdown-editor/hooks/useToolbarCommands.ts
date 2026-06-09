@@ -4,7 +4,22 @@ export function useToolbarCommands(
   tableDialogVisible: import('vue').Ref<boolean>
 ) {
   const handleToolbarCommand = (command: string) => {
+    if (command === 'image') {
+      imageDialogVisible.value = true
+      return
+    }
+
+    if (command === 'table') {
+      tableDialogVisible.value = true
+      return
+    }
+
     if (!editorRef.value) return
+
+    if (typeof editorRef.value.runCommand === 'function') {
+      editorRef.value.runCommand(command)
+      return
+    }
 
     switch (command) {
       case 'undo':
@@ -52,6 +67,12 @@ export function useToolbarCommands(
       case 'code-plain':
         editorRef.value.insertText('```\n\n```')
         break
+      case 'math-inline':
+        editorRef.value.insertText('$x$')
+        break
+      case 'math-block':
+        editorRef.value.insertText('\n$$\nx\n$$\n')
+        break
       default:
         if (command.startsWith('code-')) {
           const lang = command.replace('code-', '')
@@ -60,12 +81,6 @@ export function useToolbarCommands(
         break
       case 'link':
         editorRef.value.insertText('[](url)')
-        break
-      case 'image':
-        imageDialogVisible.value = true
-        break
-      case 'table':
-        tableDialogVisible.value = true
         break
     }
   }

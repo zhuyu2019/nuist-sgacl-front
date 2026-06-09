@@ -152,35 +152,59 @@ const getAlignSeparator = (): string => {
   return ' ---: '
 }
 
+const escapeHtml = (value: string): string => {
+  return value
+    .trim()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+const getCellAlignAttribute = (): string => {
+  if (tableAlign.value === 'left') return ''
+  return ` style="text-align:${tableAlign.value};"`
+}
+
+const generateHtmlTable = (rows: number, cols: number): string => {
+  const alignAttribute = getCellAlignAttribute()
+  const lines = ['<table>', '<tbody>']
+
+  for (let r = 1; r <= rows; r++) {
+    const cells: string[] = []
+    for (let c = 1; c <= cols; c++) {
+      cells.push(`<td${alignAttribute}>${escapeHtml(getCellContent(r, c))}</td>`)
+    }
+    lines.push(`<tr>${cells.join('')}</tr>`)
+  }
+
+  lines.push('</tbody>', '</table>')
+  return lines.join('\n')
+}
+
 const generateTable = (rows: number, cols: number): string => {
+  if (!hasHeader.value) {
+    return generateHtmlTable(rows, cols)
+  }
+
   const lines: string[] = []
   const alignSep = getAlignSeparator()
 
-  if (hasHeader.value) {
-    const headerCells: string[] = []
+  const headerCells: string[] = []
+  for (let c = 1; c <= cols; c++) {
+    headerCells.push(getCellContent(0, c))
+  }
+  lines.push(`|${headerCells.join('|')}|`)
+
+  const sepCells = Array(cols).fill(alignSep)
+  lines.push(`|${sepCells.join('|')}|`)
+
+  for (let r = 1; r < rows; r++) {
+    const cells: string[] = []
     for (let c = 1; c <= cols; c++) {
-      headerCells.push(getCellContent(0, c))
+      cells.push(getCellContent(r, c))
     }
-    lines.push(`|${headerCells.join('|')}|`)
-
-    const sepCells = Array(cols).fill(alignSep)
-    lines.push(`|${sepCells.join('|')}|`)
-
-    for (let r = 1; r < rows; r++) {
-      const cells: string[] = []
-      for (let c = 1; c <= cols; c++) {
-        cells.push(getCellContent(r, c))
-      }
-      lines.push(`|${cells.join('|')}|`)
-    }
-  } else {
-    for (let r = 1; r <= rows; r++) {
-      const cells: string[] = []
-      for (let c = 1; c <= cols; c++) {
-        cells.push(getCellContent(r, c))
-      }
-      lines.push(`|${cells.join('|')}|`)
-    }
+    lines.push(`|${cells.join('|')}|`)
   }
 
   return lines.join('\n')

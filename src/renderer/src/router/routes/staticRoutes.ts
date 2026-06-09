@@ -36,10 +36,10 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'AI 助手', isHideTab: true }
   },
   {
-    path: '/project-chat',
-    name: 'ProjectChat',
-    component: () => import('@views/project-chat/index.vue'),
-    meta: { title: '项目对话', isHideTab: true }
+    path: '/chat',
+    name: 'Chat',
+    component: () => import('@views/chat/index.vue'),
+    meta: { title: '聊天', isHideTab: true }
   },
   {
     path: '/latex-editor',

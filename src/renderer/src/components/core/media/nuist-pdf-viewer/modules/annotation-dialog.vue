@@ -82,9 +82,13 @@ const typeLabels: Record<AnnotationType, string> = {
   underline: '下划线',
   squiggly: '波浪线',
   pen: '画笔',
+  highlighter: '荧光笔',
   rectangle: '矩形',
   ellipse: '椭圆',
   arrow: '箭头',
+  line: '直线',
+  triangle: '三角形',
+  polygon: '多边形',
   note: '笔记'
 }
 

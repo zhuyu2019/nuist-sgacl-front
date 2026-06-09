@@ -467,7 +467,6 @@ async function confirmRename(): Promise<void> {
     cancelRename()
     return
   }
-  const oldPath = editingPath.value
   const parentPath = getParentPath(getFsPath(contextNode.value))
   const newFullPath = parentPath + '\\' + editingName.value
 

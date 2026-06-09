@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
 import { useTable } from '@/hooks/core/useTable'
-import { fetchGetPaperList, fetchDeletePaper } from '@/api/paper-manage'
+import { fetchGetPaperList, fetchDeletePaper, fetchGetPaperDetail } from '@/api/paper-manage'
 import PaperSearch from './modules/paper-search.vue'
 import PaperDialog from './modules/paper-dialog.vue'
 import CitationDialog from './modules/citation-dialog.vue'
@@ -329,6 +329,13 @@ const {
                 onClick: () => showCitation(row)
               }),
               h(NuistButtonTable, {
+                icon: 'ri:share-forward-line',
+                buttonBgColor: 'rgba(64, 158, 255, 0.12)',
+                iconColor: '#409EFF',
+                tooltip: '分享',
+                onClick: () => sharePaper(row)
+              }),
+              h(NuistButtonTable, {
                 type: 'edit',
                 onClick: () => showDialog('edit', row)
               }),
@@ -411,6 +418,28 @@ const handleSelectionChange = (selection: PaperListItem[]): void => {
 const showCitation = (row: PaperListItem) => {
   citationPaperId.value = row.id
   citationVisible.value = true
+}
+
+const buildPaperSummary = (paper: PaperListItem) => {
+  return [paper.authors, paper.journal, paper.publishYear].filter(Boolean).join(' · ')
+}
+
+const sharePaper = async (row: PaperListItem) => {
+  try {
+    const paper = await fetchGetPaperDetail(row.id)
+    window.api?.openChat({
+      share: {
+        type: 'share',
+        source: 'paper',
+        sourceId: paper.id,
+        title: paper.title || '未命名论文',
+        summary: buildPaperSummary(paper),
+        payload: paper
+      } satisfies Api.Chat.RichMessageBlock
+    })
+  } catch {
+    ElMessage.error('分享论文失败')
+  }
 }
 
 const handleBatchExport = async () => {

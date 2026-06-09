@@ -11,6 +11,7 @@ defineOptions({ name: 'NuistResizeOverlay' })
 
 const visible = ref(false)
 let hideTimer: number | null = null
+let ignoreResizeUntil = 0
 
 const clearHideTimer = () => {
   if (hideTimer !== null) {
@@ -24,8 +25,15 @@ const hideOverlay = () => {
   visible.value = false
 }
 
+const handleFullscreenChange = () => {
+  ignoreResizeUntil = Date.now() + 1200
+  hideOverlay()
+}
+
 onMounted(() => {
   window.api?.onWindowResizing(() => {
+    if (Date.now() < ignoreResizeUntil) return
+    if (document.fullscreenElement) return
     visible.value = true
     clearHideTimer()
     hideTimer = window.setTimeout(() => {
@@ -35,12 +43,20 @@ onMounted(() => {
   })
 
   window.api?.onWindowResized(() => {
+    if (Date.now() < ignoreResizeUntil) {
+      hideOverlay()
+      return
+    }
+    if (document.fullscreenElement) return
     hideOverlay()
   })
+
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
 })
 
 onUnmounted(() => {
   clearHideTimer()
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
   window.api?.removeResizeListeners()
 })
 </script>

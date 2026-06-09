@@ -35,9 +35,11 @@
  */
 export interface CompileInput {
   /** 项目 ID */
-  projectId: string
+  projectId?: string
   /** 主文件名（可选，不指定则自动检测 main.tex） */
   mainFile?: string
+  /** 旧版浏览器端编译输入，保留给测试与兼容调用 */
+  files?: Array<{ name: string; content: string | Blob | ArrayBuffer | Uint8Array }>
 }
 
 /**
@@ -51,13 +53,20 @@ export interface CompileProgress {
 /**
  * 编译结果
  */
-export interface CompileResult {
-  success: boolean
-  pdf?: Blob
-  pdfUrl?: string
-  log?: string
-  error?: string
-}
+export type CompileResult =
+  | {
+      success: true
+      pdf: Blob
+      pdfUrl?: string
+      log?: string
+    }
+  | {
+      success: false
+      pdf?: undefined
+      pdfUrl?: undefined
+      log?: string
+      error?: string
+    }
 
 // ============================================================
 // 配置（保留接口兼容性，后端编译不再需要 baseUrl）
@@ -103,7 +112,7 @@ export async function compileLatex(
     onProgress?.({ stage: '编译中', percent: 30 })
 
     const result = await fetchCompileLatex({
-      projectId: input.projectId,
+      projectId: input.projectId || '',
       mainFile: input.mainFile
     })
 
@@ -112,6 +121,7 @@ export async function compileLatex(
     if (result.success) {
       return {
         success: true,
+        pdf: new Blob([], { type: 'application/pdf' }),
         pdfUrl: result.pdfUrl,
         log: result.log
       }

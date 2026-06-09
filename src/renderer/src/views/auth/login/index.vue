@@ -21,18 +21,6 @@
             @keyup.enter="handleSubmit"
             style="margin-top: 25px"
           >
-            <ElFormItem prop="account">
-              <ElSelect v-model="formData.account" @change="setupAccount">
-                <ElOption
-                  v-for="account in accounts"
-                  :key="account.key"
-                  :label="account.label"
-                  :value="account.key"
-                >
-                  <span>{{ account.label }}</span>
-                </ElOption>
-              </ElSelect>
-            </ElFormItem>
             <ElFormItem prop="username">
               <ElInput
                 class="custom-height"
@@ -132,36 +120,6 @@ watch(locale, () => {
   formKey.value++
 })
 
-type AccountKey = 'super' | 'admin' | 'user'
-
-export interface Account {
-  key: AccountKey
-  label: string
-  userName: string
-  password: string
-}
-
-const accounts = computed<Account[]>(() => [
-  {
-    key: 'super',
-    label: t('login.roles.super'),
-    userName: 'Super',
-    password: '123456'
-  },
-  {
-    key: 'admin',
-    label: t('login.roles.admin'),
-    userName: 'admin',
-    password: '123456'
-  },
-  {
-    key: 'user',
-    label: t('login.roles.user'),
-    userName: 'User',
-    password: '123456'
-  }
-])
-
 const dragVerify = ref()
 
 const userStore = useUserStore()
@@ -170,7 +128,6 @@ const isClickPass = ref(false)
 const formRef = ref<FormInstance>()
 
 const formData = reactive({
-  account: '',
   username: '',
   password: '',
   rememberPassword: true
@@ -238,14 +195,6 @@ const checkSystemError = () => {
     localStorage.removeItem('SYSTEM_ERROR')
     ElMessage.error(error)
   }
-}
-
-// 设置账号
-const setupAccount = (key: AccountKey) => {
-  const selectedAccount = accounts.value.find((account: Account) => account.key === key)
-  formData.account = key
-  formData.username = selectedAccount?.userName ?? ''
-  formData.password = selectedAccount?.password ?? ''
 }
 
 // 登录
@@ -353,7 +302,4 @@ const resetDragVerify = () => {
   pointer-events: none;
 }
 
-:deep(.el-select__wrapper) {
-  height: 40px !important;
-}
 </style>

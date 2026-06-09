@@ -34,6 +34,9 @@
                       <ElDropdownItem command="rename">
                         <ElIcon><Edit /></ElIcon>重命名
                       </ElDropdownItem>
+                      <ElDropdownItem command="share">
+                        <NuistSvgIcon icon="ri:share-forward-line" />分享
+                      </ElDropdownItem>
                       <ElDropdownItem command="delete" divided>
                         <ElIcon color="var(--el-color-danger)"><Delete /></ElIcon>
                         <span style="color: var(--el-color-danger)">删除</span>
@@ -76,6 +79,7 @@ import { Plus, Loading, MoreFilled, Edit, Delete, Notebook } from '@element-plus
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import {
   fetchGetNoteList,
+  fetchGetNoteDetail,
   fetchCreateNote,
   fetchUpdateNote,
   fetchDeleteNote
@@ -168,8 +172,32 @@ const handleCommand = (command: string, note: Api.NoteManage.NoteListItem) => {
     currentRenameNote.value = note
     renameTitle.value = note.title
     renameDialogVisible.value = true
+  } else if (command === 'share') {
+    shareNote(note)
   } else if (command === 'delete') {
     handleDelete(note)
+  }
+}
+
+const shareNote = async (note: Api.NoteManage.NoteListItem) => {
+  try {
+    const detail = await fetchGetNoteDetail(note.id)
+    window.api?.openChat({
+      share: {
+        type: 'share',
+        source: 'note',
+        sourceId: detail.id,
+        title: detail.title || '未命名笔记',
+        summary: detail.content ? detail.content.replace(/\s+/g, ' ').slice(0, 80) : '',
+        payload: {
+          notebookId: props.notebookId,
+          title: detail.title,
+          content: detail.content || ''
+        }
+      } satisfies Api.Chat.RichMessageBlock
+    })
+  } catch {
+    ElMessage.error('分享笔记失败')
   }
 }
 

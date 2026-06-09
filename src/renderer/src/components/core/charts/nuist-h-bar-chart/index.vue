@@ -183,6 +183,7 @@ const {
   watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
   generateOptions: generateChartOptions
 })
+void chartRef
 
 const renderChart = () => {
   if (!isEmpty.value) {

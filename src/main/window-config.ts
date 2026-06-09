@@ -20,7 +20,7 @@ export type WindowType =
   | 'noteEditor'
   | 'aiAssistant'
   | 'latexEditor'
-  | 'projectChat'
+  | 'chat'
 
 export interface WindowConfig {
   width: number
@@ -50,8 +50,8 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     single: true
   },
   pdfReader: {
-    width: 1200,
-    height: 1040,
+    width: 1900,
+    height: 1000,
     resizable: true,
     route: '/pdf-reader',
     single: false
@@ -64,35 +64,36 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     single: true
   },
   noteEditor: {
-    width: 1400,
-    height: 900,
+    width: 1900,
+    height: 1000,
     resizable: true,
     route: '/note-editor',
     single: false
   },
   aiAssistant: {
-    width: 1296,
-    height: 700,
-    minWidth: 900,
+    width: 2200,
+    height: 1500,
+    minWidth: 1280,
     resizable: true,
     route: '/ai-assistant',
     single: true
   },
   latexEditor: {
-    width: 1900,
-    height: 900,
+    width: 1800,
+    height: 1000,
     minWidth: 1200,
     resizable: true,
     route: '/latex-editor',
     single: false
   },
-  projectChat: {
-    width: 1296,
-    height: 760,
+  chat: {
+    width: 1350,
+    height: 770,
     minWidth: 900,
+    minHeight: 440,
     resizable: true,
-    route: '/project-chat',
-    single: false
+    route: '/chat',
+    single: true
   }
 }
 
@@ -109,10 +110,44 @@ function getFittedWindowSize(config: WindowConfig): { width: number; height: num
   }
 }
 
-function emitStableResize(window: BrowserWindow): void {
+export function emitStableResize(window: BrowserWindow): void {
   if (window.isDestroyed()) return
   window.webContents.send('window-resized')
   window.webContents.executeJavaScript("window.dispatchEvent(new Event('resize'))").catch(() => {})
+}
+
+export function keepWindowInsideWorkArea(window: BrowserWindow): void {
+  if (window.isDestroyed() || window.isMaximized() || window.isFullScreen()) return
+
+  const bounds = window.getBounds()
+  const display = screen.getDisplayMatching(bounds)
+  const { x, y, width, height } = display.workArea
+  const nextWidth = Math.min(bounds.width, Math.max(640, width - WINDOW_WORKAREA_MARGIN))
+  const nextHeight = Math.min(bounds.height, Math.max(480, height - WINDOW_WORKAREA_MARGIN))
+  const nextX = Math.min(Math.max(bounds.x, x), x + width - nextWidth)
+  const nextY = Math.min(Math.max(bounds.y, y), y + height - nextHeight)
+
+  if (
+    nextX !== bounds.x ||
+    nextY !== bounds.y ||
+    nextWidth !== bounds.width ||
+    nextHeight !== bounds.height
+  ) {
+    window.setBounds({ x: nextX, y: nextY, width: nextWidth, height: nextHeight }, false)
+  }
+}
+
+export function revealBrowserWindow(window: BrowserWindow): void {
+  if (window.isDestroyed()) return
+  keepWindowInsideWorkArea(window)
+  if (window.isMinimized()) window.restore()
+  if (!window.isVisible()) {
+    window.center()
+    window.show()
+  }
+  window.focus()
+  setTimeout(() => emitStableResize(window), 50)
+  setTimeout(() => emitStableResize(window), 250)
 }
 
 export function createBrowserWindow(
@@ -132,25 +167,57 @@ export function createBrowserWindow(
     icon: icon,
     resizable: config.resizable ?? true,
     backgroundColor: getDefaultBgColor(),
+    paintWhenInitiallyHidden: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: false,
+      backgroundThrottling: false
     }
   })
 
   window.on('ready-to-show', () => {
-    window.center()
-    window.show()
-    setTimeout(() => emitStableResize(window), 50)
-    setTimeout(() => emitStableResize(window), 250)
+    keepWindowInsideWorkArea(window)
+    if (type !== 'main') {
+      window.center()
+      window.show()
+      setTimeout(() => emitStableResize(window), 50)
+      setTimeout(() => emitStableResize(window), 250)
+    }
+    setTimeout(() => {
+      keepWindowInsideWorkArea(window)
+      emitStableResize(window)
+    }, 800)
+    if (type === 'main') {
+      setTimeout(() => {
+        if (!window.isDestroyed() && !window.isVisible()) {
+          revealBrowserWindow(window)
+        }
+      }, 3000)
+    }
   })
 
   if (config.resizable !== false) {
+    let ignoreResizeUntil = 0
+
     window.on('resize', () => {
+      if (Date.now() < ignoreResizeUntil) return
+      if (window.isFullScreen()) return
       window.webContents.send('window-resizing')
     })
 
+    window.on('enter-html-full-screen', () => {
+      ignoreResizeUntil = Date.now() + 1200
+      window.webContents.send('window-resized')
+    })
+
+    window.on('leave-html-full-screen', () => {
+      ignoreResizeUntil = Date.now() + 1200
+      window.webContents.send('window-resized')
+    })
+
     window.on('resized', () => {
+      if (Date.now() < ignoreResizeUntil) return
+      if (window.isFullScreen()) return
       window.webContents.send('window-resized')
     })
 

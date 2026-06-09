@@ -95,4 +95,5 @@ const { chartRef, isDark, getAnimationConfig, getTooltipStyle } = useChartCompon
     }
   }
 })
+void chartRef
 </script>

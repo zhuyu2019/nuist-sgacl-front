@@ -107,7 +107,25 @@ vi.mock('@/api/latex-manage', () => ({
 }))
 
 vi.mock('@/utils/latex-compiler', () => ({
-  compileLatex: vi.fn()
+  compileLatex: vi.fn(),
+  configureLatexCompiler: vi.fn()
+}))
+
+vi.mock('@/components/core/ai', () => ({
+  NuistAiWorkspace: {
+    name: 'NuistAiWorkspace',
+    template: '<div class="nuist-ai-workspace" />',
+    props: [
+      'mode',
+      'contextType',
+      'contextId',
+      'contextTitle',
+      'selectedText',
+      'runtimePolicy',
+      'initialConvId',
+      'initialMessageId'
+    ]
+  }
 }))
 
 vi.mock('@/utils/compiled-worker-notification', () => ({

@@ -1,9 +1,10 @@
 <template>
   <ElDrawer
+    class="latex-snapshot-drawer"
     :model-value="visible"
     @update:model-value="$emit('update:visible', $event)"
     title="快照历史"
-    size="800px"
+    size="860px"
     :with-header="true"
     @closed="handleDrawerClosed"
   >
@@ -19,38 +20,77 @@
       <div v-else-if="snapshots.length === 0" class="status-container">
         <NuistSvgIcon icon="ri:camera-line" class="empty-icon" />
         <span class="status-text">暂无快照记录</span>
-        <ElButton type="primary" size="small" @click="handleCreateSnapshot" :disabled="creating">
-          <ElIcon v-if="creating" class="is-loading"><Loading /></ElIcon>
+        <ElButton :loading="creating" @click="handleCreateSnapshot" v-ripple>
           {{ creating ? '创建中...' : '创建快照' }}
         </ElButton>
       </div>
 
-      <!-- 快照列表 -->
-      <div v-else class="snapshot-list">
+      <div v-else class="snapshot-panel-body">
+        <div class="snapshot-summary">
+          <div class="summary-item">
+            <span class="summary-value">{{ snapshots.length }}</span>
+            <span class="summary-label">全部版本</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-value">{{ manualSnapshotCount }}</span>
+            <span class="summary-label">手动快照</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-value">{{ autoSnapshotCount }}</span>
+            <span class="summary-label">自动快照</span>
+          </div>
+          <ElButton
+            class="snapshot-create-button"
+            :loading="creating"
+            @click="handleCreateSnapshot"
+            v-ripple
+          >
+            <span>{{ creating ? '创建中...' : '创建快照' }}</span>
+          </ElButton>
+        </div>
+
+        <div class="snapshot-filter">
+          <ElRadioGroup v-model="snapshotFilter" size="small">
+            <ElRadioButton label="all">全部</ElRadioButton>
+            <ElRadioButton label="manual">手动</ElRadioButton>
+            <ElRadioButton label="auto">自动</ElRadioButton>
+            <ElRadioButton label="backup">回退备份</ElRadioButton>
+          </ElRadioGroup>
+        </div>
+
+        <!-- 快照列表 -->
+        <div v-if="filteredSnapshots.length" class="snapshot-list">
         <div
-          v-for="snap in snapshots"
+          v-for="snap in filteredSnapshots"
           :key="snap.id"
           class="snapshot-item"
         >
           <div class="snapshot-icon-wrapper">
-            <NuistSvgIcon :icon="snap.snapshotName.includes('自动') ? 'ri:time-line' : 'ri:bookmark-line'" class="snapshot-type-icon" />
+            <NuistSvgIcon :icon="getSnapshotIcon(snap)" class="snapshot-type-icon" />
           </div>
           <div class="snapshot-main">
             <div class="snapshot-header">
               <span class="snapshot-name">{{ snap.snapshotName }}</span>
               <ElTag
-                :type="snap.snapshotName.includes('自动') ? 'info' : 'success'"
+                :type="getSnapshotTagType(snap)"
                 size="small"
                 effect="plain"
                 round
               >
-                {{ snap.snapshotName.includes('自动') ? '自动' : '手动' }}
+                {{ getSnapshotTypeLabel(snap) }}
               </ElTag>
+            </div>
+            <div v-if="snap.description" class="snapshot-description">
+              {{ snap.description }}
             </div>
             <div class="snapshot-meta">
               <span class="snapshot-time">{{ formatTime(snap.createdAt) }}</span>
               <span class="meta-divider">·</span>
               <span class="snapshot-files">{{ snap.fileCount }} 个文件</span>
+              <template v-if="snap.mainFile">
+                <span class="meta-divider">·</span>
+                <span class="snapshot-main-file">{{ snap.mainFile }}</span>
+              </template>
             </div>
           </div>
           <div class="snapshot-actions">
@@ -63,43 +103,61 @@
           </div>
         </div>
 
-        <!-- 创建快照按钮（列表底部） -->
-        <div class="create-snapshot-card" @click="handleCreateSnapshot">
-          <NuistSvgIcon icon="ri:add-circle-line" />
-          <span>{{ creating ? '创建中...' : '创建快照' }}</span>
+        </div>
+        <div v-else class="status-container snapshot-filter-empty">
+          <NuistSvgIcon icon="ri:filter-3-line" class="empty-icon" />
+          <span class="status-text">当前筛选下暂无快照</span>
         </div>
       </div>
     </template>
 
     <!-- ======== 差异对比视图 ======== -->
     <template v-else-if="view === 'diff'">
-      <div class="diff-header">
-        <ElButton size="small" @click="switchToListView">
-          返回列表
-        </ElButton>
-        <span class="diff-title">{{ selectedSnapshot?.snapshotName }}</span>
-      </div>
+      <div class="diff-view">
+        <div class="diff-header">
+          <ElButton class="diff-back-button" @click="switchToListView" v-ripple>
+            <NuistSvgIcon icon="ri:arrow-left-line" />
+            <span>返回</span>
+          </ElButton>
+          <div class="diff-heading">
+            <span class="diff-title">{{ selectedSnapshot?.snapshotName }}</span>
+            <span class="diff-meta">
+              {{ selectedSnapshot ? formatTime(selectedSnapshot.createdAt) : '' }}
+              <template v-if="selectedSnapshot?.mainFile">
+                · 主文件 {{ selectedSnapshot.mainFile }}
+              </template>
+            </span>
+          </div>
+        </div>
 
-      <!-- 文件选择器（快照包含多个文件时） -->
-      <div v-if="snapshotFiles.length > 1" class="file-selector">
-        <span class="file-selector-label">对比文件：</span>
-        <ElSelect
-          v-model="selectedFileId"
-          size="small"
-          style="width: 100%"
-          @change="handleFileChange"
-        >
-          <ElOption
-            v-for="f in snapshotFiles"
-            :key="f.id"
-            :label="f.fileName"
-            :value="f.id"
-          />
-        </ElSelect>
-      </div>
+        <!-- 文件选择器（快照包含多个文件时） -->
+        <div v-if="diffableSnapshotFiles.length > 1" class="file-selector">
+          <span class="file-selector-label">
+            <NuistSvgIcon icon="ri:file-search-line" />
+            <span>对比文件</span>
+          </span>
+          <ElSelect
+            v-model="selectedFileId"
+            size="small"
+            class="file-selector-control"
+            @change="handleFileChange"
+          >
+            <ElOption
+              v-for="f in diffableSnapshotFiles"
+              :key="f.id"
+              :label="getSnapshotFileLabel(f)"
+              :value="f.id"
+            />
+          </ElSelect>
+        </div>
 
-      <!-- Monaco DiffEditor 容器 -->
-      <div ref="diffContainerRef" class="diff-editor-container"></div>
+        <!-- Monaco DiffEditor 容器 -->
+        <div v-if="diffableSnapshotFiles.length" ref="diffContainerRef" class="diff-editor-container"></div>
+        <div v-else class="status-container">
+          <NuistSvgIcon icon="ri:file-list-3-line" class="empty-icon" />
+          <span class="status-text">该快照没有可对比的文本文件</span>
+        </div>
+      </div>
     </template>
   </ElDrawer>
 </template>
@@ -112,7 +170,7 @@
  * 查看与当前内容的差异对比、以及回退操作。
  */
 import * as monaco from 'monaco-editor'
-import { ref, watch, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 import { formatTime } from '@/utils/time-format'
@@ -131,8 +189,14 @@ defineOptions({ name: 'LatexSnapshotPanel' })
 const props = defineProps<{
   projectId: string
   currentFileId: string | null
+  currentFilePath?: string | null
   currentFileContent: string
   visible: boolean
+  beforeCreateSnapshot?: () => Promise<boolean>
+  beforeRestoreSnapshot?: () => Promise<boolean>
+  getCurrentFileContentBySnapshotFile?: (
+    file: Api.LatexManage.LatexSnapshotFileItem
+  ) => Promise<string>
 }>()
 
 // ── Emits ────────────────────────────────────────────
@@ -143,15 +207,44 @@ const emit = defineEmits<{
 
 // ── View 状态 ───────────────────────────────────────
 type PanelView = 'list' | 'diff'
+type SnapshotFilter = 'all' | 'manual' | 'auto' | 'backup'
 const view = ref<PanelView>('list')
 const loading = ref(false)
 const creating = ref(false)
+const snapshotFilter = ref<SnapshotFilter>('all')
 const snapshots = ref<Api.LatexManage.LatexSnapshotItem[]>([])
+const autoSnapshotCount = computed(() =>
+  snapshots.value.filter((snapshot) => isAutoSnapshot(snapshot)).length
+)
+const manualSnapshotCount = computed(() => snapshots.value.length - autoSnapshotCount.value)
+const filteredSnapshots = computed(() => {
+  switch (snapshotFilter.value) {
+    case 'manual':
+      return snapshots.value.filter(
+        (snapshot) => !isAutoSnapshot(snapshot) && !isPreRestoreSnapshot(snapshot)
+      )
+    case 'auto':
+      return snapshots.value.filter((snapshot) => isAutoSnapshot(snapshot))
+    case 'backup':
+      return snapshots.value.filter((snapshot) => isPreRestoreSnapshot(snapshot))
+    default:
+      return snapshots.value
+  }
+})
 
 // ── Diff 状态 ────────────────────────────────────────
 const selectedSnapshot = ref<Api.LatexManage.LatexSnapshotDetailItem | null>(null)
 const snapshotFiles = ref<Api.LatexManage.LatexSnapshotFileItem[]>([])
 const selectedFileId = ref<string | null>(null)
+const modifiedFileContent = ref('')
+
+const diffableSnapshotFiles = computed(() =>
+  snapshotFiles.value.filter((file) => isDiffableSnapshotFile(file))
+)
+
+const selectedSnapshotFile = computed(() =>
+  diffableSnapshotFiles.value.find((file) => file.id === selectedFileId.value) ?? null
+)
 
 let diffEditor: monaco.editor.IStandaloneDiffEditor | null = null
 const diffContainerRef = ref<HTMLDivElement | null>(null)
@@ -171,6 +264,31 @@ async function loadSnapshots() {
   }
 }
 
+function isAutoSnapshot(snapshot: Api.LatexManage.LatexSnapshotItem): boolean {
+  return snapshot.snapshotName.includes('自动')
+}
+
+function isPreRestoreSnapshot(snapshot: Api.LatexManage.LatexSnapshotItem): boolean {
+  return snapshot.snapshotName.includes('回退前备份')
+}
+
+function getSnapshotIcon(snapshot: Api.LatexManage.LatexSnapshotItem): string {
+  if (isPreRestoreSnapshot(snapshot)) return 'ri:shield-check-line'
+  return isAutoSnapshot(snapshot) ? 'ri:time-line' : 'ri:bookmark-line'
+}
+
+function getSnapshotTypeLabel(snapshot: Api.LatexManage.LatexSnapshotItem): string {
+  if (isPreRestoreSnapshot(snapshot)) return '备份'
+  return isAutoSnapshot(snapshot) ? '自动' : '手动'
+}
+
+function getSnapshotTagType(
+  snapshot: Api.LatexManage.LatexSnapshotItem
+): 'success' | 'info' | 'warning' {
+  if (isPreRestoreSnapshot(snapshot)) return 'warning'
+  return isAutoSnapshot(snapshot) ? 'info' : 'success'
+}
+
 // ── 创建快照 ─────────────────────────────────────────
 async function handleCreateSnapshot() {
   try {
@@ -181,6 +299,11 @@ async function handleCreateSnapshot() {
       inputValidator: (val: string) => (val.trim() ? true : '快照名称不能为空')
     })
     if (!name) return
+
+    if (props.beforeCreateSnapshot) {
+      const ready = await props.beforeCreateSnapshot()
+      if (!ready) return
+    }
 
     creating.value = true
     await fetchCreateLatexSnapshot({
@@ -204,14 +327,8 @@ async function handleViewSnapshot(snap: Api.LatexManage.LatexSnapshotItem) {
     snapshotFiles.value = selectedSnapshot.value.files || []
 
     // 默认选中当前文件（如果快照中包含了当前文件）
-    if (props.currentFileId) {
-      const matched = snapshotFiles.value.find(
-        (f) => f.fileId === props.currentFileId
-      )
-      selectedFileId.value = matched?.id ?? snapshotFiles.value[0]?.id ?? null
-    } else {
-      selectedFileId.value = snapshotFiles.value[0]?.id ?? null
-    }
+    selectedFileId.value = resolveDefaultDiffFileId()
+    await loadModifiedFileContent()
 
     view.value = 'diff'
 
@@ -224,7 +341,8 @@ async function handleViewSnapshot(snap: Api.LatexManage.LatexSnapshotItem) {
 }
 
 // ── 切换文件 ─────────────────────────────────────────
-function handleFileChange() {
+async function handleFileChange() {
+  await loadModifiedFileContent()
   updateDiffEditor()
 }
 
@@ -234,14 +352,64 @@ function switchToListView() {
   selectedSnapshot.value = null
   snapshotFiles.value = []
   selectedFileId.value = null
+  modifiedFileContent.value = ''
   view.value = 'list'
 }
 
 // ── Monaco DiffEditor ────────────────────────────────
 function getSelectedFileContent(): string {
-  if (!selectedFileId.value) return ''
-  const file = snapshotFiles.value.find((f) => f.id === selectedFileId.value)
-  return file?.content || ''
+  return selectedSnapshotFile.value?.content || ''
+}
+
+function isDiffableSnapshotFile(file: Api.LatexManage.LatexSnapshotFileItem): boolean {
+  return ['latex', 'bib', 'cls', 'sty'].includes(file.fileType)
+}
+
+function getSnapshotFileLabel(file: Api.LatexManage.LatexSnapshotFileItem): string {
+  return file.relativePath || file.fileName
+}
+
+function normalizeSnapshotPath(path?: string | null): string {
+  return (path || '')
+    .replace(/\\/g, '/')
+    .replace(/^\.?\//, '')
+    .replace(/^files\//, '')
+}
+
+function resolveDefaultDiffFileId(): string | null {
+  const files = diffableSnapshotFiles.value
+  if (!files.length) return null
+
+  const currentPath = normalizeSnapshotPath(props.currentFilePath)
+  if (currentPath) {
+    const matchedByPath = files.find(
+      (file) => normalizeSnapshotPath(file.relativePath || file.fileName) === currentPath
+    )
+    if (matchedByPath) return matchedByPath.id
+  }
+
+  if (props.currentFileId) {
+    const matchedById = files.find((file) => file.fileId === props.currentFileId)
+    if (matchedById) return matchedById.id
+  }
+
+  return files[0].id
+}
+
+async function loadModifiedFileContent() {
+  const file = selectedSnapshotFile.value
+  if (!file) {
+    modifiedFileContent.value = ''
+    return
+  }
+
+  try {
+    modifiedFileContent.value = props.getCurrentFileContentBySnapshotFile
+      ? await props.getCurrentFileContentBySnapshotFile(file)
+      : props.currentFileContent
+  } catch {
+    modifiedFileContent.value = ''
+  }
 }
 
 function createDiffEditor() {
@@ -261,22 +429,26 @@ function createDiffEditor() {
     overviewRulerBorder: false,
   })
 
-  updateDiffEditor()
+  void updateDiffEditor()
 }
 
 function updateDiffEditor() {
   if (!diffEditor) return
 
   const originalContent = getSelectedFileContent()
-  const modifiedContent = props.currentFileContent
+  const modifiedContent = modifiedFileContent.value
 
   const originalModel = monaco.editor.createModel(originalContent, 'latex')
   const modifiedModel = monaco.editor.createModel(modifiedContent, 'latex')
+  const previousModel = diffEditor.getModel()
 
   diffEditor.setModel({
     original: originalModel,
     modified: modifiedModel
   })
+
+  previousModel?.original?.dispose()
+  previousModel?.modified?.dispose()
 
   // 设置子编辑器的总览区域为 0 宽度
   diffEditor.getOriginalEditor().updateOptions({
@@ -317,6 +489,11 @@ async function handleRestoreSnapshot(snap: Api.LatexManage.LatexSnapshotItem) {
       }
     )
 
+    if (props.beforeRestoreSnapshot) {
+      const ready = await props.beforeRestoreSnapshot()
+      if (!ready) return
+    }
+
     await fetchRestoreLatexSnapshot(snap.id)
     ElMessage.success('快照已恢复')
     emit('restore-complete')
@@ -334,6 +511,7 @@ function handleDrawerClosed() {
     selectedSnapshot.value = null
     snapshotFiles.value = []
     selectedFileId.value = null
+    modifiedFileContent.value = ''
   }
 }
 
@@ -349,6 +527,7 @@ watch(
       selectedSnapshot.value = null
       snapshotFiles.value = []
       selectedFileId.value = null
+      modifiedFileContent.value = ''
     }
   },
   { immediate: true }
@@ -364,6 +543,7 @@ onBeforeUnmount(() => {
 /* 去掉 ElDrawer body 的内边距，让 diff 编辑器铺满 */
 :deep(.el-drawer__body) {
   padding: 0;
+  overflow: hidden;
 }
 
 .status-container {
@@ -386,26 +566,101 @@ onBeforeUnmount(() => {
   color: var(--nuist-gray-300);
 }
 
+.snapshot-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 10px 12px 12px;
+  min-height: 0;
+  background: var(--el-fill-color-extra-light);
+}
+
+.snapshot-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.summary-value {
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--nuist-gray-800);
+}
+
+.summary-label {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--nuist-gray-500);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── 快照列表 ── */
 
 .snapshot-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px 2px 0 0;
+}
+
+.snapshot-filter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  min-height: 32px;
+}
+
+.snapshot-filter-empty {
+  flex: 1;
+  min-height: 0;
 }
 
 .snapshot-item {
   display: flex;
   align-items: center;
-  padding: 12px;
+  position: relative;
+  padding: 10px 12px 10px 14px;
   border: 1px solid var(--nuist-gray-200);
   border-radius: 8px;
   background: var(--default-box-color);
   transition: all 0.2s;
 
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--el-color-primary-light-5);
+  }
+
   &:hover {
-    border-color: var(--nuist-gray-300);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border-color: var(--el-color-primary-light-5);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
   }
 }
 
@@ -447,12 +702,23 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.snapshot-description {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nuist-gray-600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .snapshot-meta {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   color: var(--nuist-gray-500);
+  min-width: 0;
 }
 
 .meta-divider {
@@ -466,67 +732,166 @@ onBeforeUnmount(() => {
   margin-left: 8px;
 }
 
-/* ── 创建快照卡片 ── */
+/* ── 创建快照按钮：对齐笔记库表格管理页“新增笔记库”按钮 ── */
 
-.create-snapshot-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px;
-  border: 1px dashed var(--nuist-gray-300);
-  border-radius: 8px;
-  cursor: pointer;
-  color: var(--nuist-gray-500);
-  font-size: 13px;
-  transition: all 0.2s;
-
-  &:hover {
-    border-color: var(--el-color-primary);
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-  }
+.snapshot-create-button {
+  align-self: center;
+  min-width: 92px;
 }
 
 /* ── Diff 视图 ── */
 
+.diff-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--el-bg-color);
+}
+
 .diff-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px;
+  background: var(--el-bg-color);
+}
+
+.diff-back-button {
+  gap: 5px;
+}
+
+.diff-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .diff-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.25;
   color: var(--nuist-gray-800);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--nuist-gray-500);
 }
 
 .file-selector {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin: 6px 12px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 8px;
+  background: var(--el-fill-color-extra-light);
 }
 
 .file-selector-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 82px;
   font-size: 13px;
-  color: var(--nuist-gray-500);
+  font-weight: 500;
+  color: var(--nuist-gray-600);
   white-space: nowrap;
 }
 
+.file-selector-control {
+  flex: 1;
+  min-width: 0;
+
+  :deep(.el-select__wrapper) {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--el-bg-color);
+    box-shadow: 0 0 0 1px var(--nuist-gray-200) inset;
+    transition:
+      box-shadow 0.2s,
+      background-color 0.2s;
+  }
+
+  :deep(.el-select__wrapper:hover) {
+    box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset;
+  }
+
+  :deep(.el-select__wrapper.is-focused) {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+  }
+
+  :deep(.el-select__selected-item) {
+    font-size: 13px;
+    color: var(--nuist-gray-700);
+  }
+}
+
 .diff-editor-container {
-  width: 100%;
-  height: calc(100vh - 180px);
+  flex: 1;
+  min-height: 0;
+  margin: 8px 10px 10px;
+  width: calc(100% - 20px);
   border: 1px solid var(--nuist-gray-200);
-  border-radius: 8px;
+  border-radius: 6px;
   overflow: hidden;
+  background: var(--el-bg-color);
+  box-shadow: none;
 }
 </style>
 
 <!-- 非 scoped：Monaco Editor scrollbar 样式覆盖 -->
 <style lang="scss">
+.latex-snapshot-drawer.el-drawer,
+.latex-snapshot-drawer .el-drawer {
+  overflow: hidden;
+  background: var(--el-bg-color);
+}
+
+.latex-snapshot-drawer.el-drawer .el-drawer__header,
+.latex-snapshot-drawer .el-drawer__header {
+  margin-bottom: 0;
+  padding: 12px 18px 8px;
+  border-bottom: 1px solid var(--nuist-gray-200);
+}
+
+.latex-snapshot-drawer.el-drawer .el-drawer__title,
+.latex-snapshot-drawer .el-drawer__title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--nuist-gray-800);
+}
+
+.latex-snapshot-drawer.el-drawer .el-drawer__close-btn,
+.latex-snapshot-drawer .el-drawer__close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.latex-snapshot-drawer.el-drawer .el-drawer__close-btn:hover,
+.latex-snapshot-drawer .el-drawer__close-btn:hover {
+  background: var(--el-fill-color-light);
+}
+
+.latex-snapshot-drawer.el-drawer .el-drawer__body,
+.latex-snapshot-drawer .el-drawer__body {
+  padding: 0;
+  overflow: hidden;
+  background: var(--el-bg-color);
+}
+
 .diff-editor-container .monaco-editor .scrollbar > .slider {
   width: 6px !important;
   border-radius: 3px !important;

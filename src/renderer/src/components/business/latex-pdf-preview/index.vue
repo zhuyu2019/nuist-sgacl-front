@@ -91,6 +91,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/utils/pdfjs-compat'
 import { ref, watch, nextTick, onUnmounted } from 'vue'
 import { ArrowLeft, ArrowRight, Loading, WarningFilled } from '@element-plus/icons-vue'
 import axios from 'axios'
@@ -114,7 +115,6 @@ const props = defineProps<{
 const ZOOM_LEVELS = [0.5, 0.75, 1, 1.25, 1.5]
 
 // API 基础 URL（用于拼接 PDF 相对路径）
-const API_BASE_URL = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
 // ── 状态 ──
 const pdfCanvasRef = ref<HTMLCanvasElement | null>(null)
@@ -234,10 +234,8 @@ watch(
       await nextTick()
       try {
         // 使用 axios 请求 PDF（走 Vite 代理 / 统一 baseURL），避免 Electron 中 fetch 相对路径问题
-        const { default: request } = await import('@/utils/http')
-        const resp = await request.get(url, { responseType: 'blob' })
-        const blobData = resp instanceof Blob ? resp : new Blob([resp], { type: 'application/pdf' })
-        await loadPdf(blobData)
+        const resp = await axios.get<Blob>(url, { responseType: 'blob' })
+        await loadPdf(resp.data)
       } catch (err) {
         console.error('[LatexPdfPreview] Failed to fetch PDF:', err)
       }

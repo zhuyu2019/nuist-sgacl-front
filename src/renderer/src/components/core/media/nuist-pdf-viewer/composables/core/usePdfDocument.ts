@@ -1,3 +1,4 @@
+import '@/utils/pdfjs-compat'
 import * as pdfjs from 'pdfjs-dist'
 import { usePdfState } from './usePdfState'
 import { usePdfViewport } from './usePdfViewport'

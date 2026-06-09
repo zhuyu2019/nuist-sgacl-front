@@ -42,17 +42,84 @@ onBeforeMount(() => {
 
 const route = useRoute()
 const router = useRouter()
+let layoutHealCount = 0
+let mainLayoutReadySent = false
 
 const syncWindowSize = () => {
   document.documentElement.style.setProperty('--nuist-window-width', `${window.innerWidth}px`)
   document.documentElement.style.setProperty('--nuist-window-height', `${window.innerHeight}px`)
 }
 
+const triggerBrowserRelayout = () => {
+  document.documentElement.classList.add('nuist-layout-healing')
+  requestAnimationFrame(() => {
+    document.documentElement.classList.remove('nuist-layout-healing')
+    window.dispatchEvent(new Event('resize'))
+  })
+}
+
+const healLayoutIfNeeded = () => {
+  syncWindowSize()
+
+  const viewportWidth = document.documentElement.clientWidth || window.innerWidth
+  const viewportHeight = document.documentElement.clientHeight || window.innerHeight
+  const layout = document.querySelector<HTMLElement>('.app-layout')
+  const main = document.querySelector<HTMLElement>('#app-main')
+  const content = document.querySelector<HTMLElement>('#app-content')
+
+  if (!layout || !main || !content || viewportWidth <= 0 || viewportHeight <= 0) return
+
+  const layoutRect = layout.getBoundingClientRect()
+  const mainRect = main.getBoundingClientRect()
+  const contentRect = content.getBoundingClientRect()
+  const pageScrollWidth = document.documentElement.scrollWidth
+
+  const hasHorizontalOverflow = pageScrollWidth - viewportWidth > 24
+  const hasLayoutWidthDrift = Math.abs(layoutRect.width - viewportWidth) > 24
+  const hasContentOverflow = contentRect.right - viewportWidth > 24 || mainRect.right - viewportWidth > 24
+  const hasHeightDrift = Math.abs(layoutRect.height - viewportHeight) > 24
+
+  if (hasHorizontalOverflow || hasLayoutWidthDrift || hasContentOverflow || hasHeightDrift) {
+    if (layoutHealCount >= 3) return
+    layoutHealCount += 1
+    triggerBrowserRelayout()
+    return
+  }
+
+  layoutHealCount = 0
+}
+
 const scheduleLayoutSync = () => {
   syncWindowSize()
-  requestAnimationFrame(syncWindowSize)
-  setTimeout(syncWindowSize, 80)
-  setTimeout(syncWindowSize, 300)
+  requestAnimationFrame(healLayoutIfNeeded)
+  setTimeout(healLayoutIfNeeded, 80)
+  setTimeout(healLayoutIfNeeded, 300)
+  setTimeout(healLayoutIfNeeded, 900)
+}
+
+const waitFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+
+const isMainWindowRoute = () => {
+  const path = route.path
+  return (
+    !path.startsWith('/auth/') &&
+    !path.startsWith('/pdf-reader') &&
+    !path.startsWith('/note-editor') &&
+    !path.startsWith('/download') &&
+    !path.startsWith('/chat') &&
+    !path.startsWith('/ai-assistant') &&
+    !path.startsWith('/latex-editor')
+  )
+}
+
+const notifyMainLayoutReady = async () => {
+  if (mainLayoutReadySent || !isMainWindowRoute()) return
+  mainLayoutReadySent = true
+  await nextTick()
+  await waitFrame()
+  await waitFrame()
+  scheduleLayoutSync()
+  window.api?.mainLayoutReady?.()
 }
 
 onMounted(() => {
@@ -104,16 +171,8 @@ onMounted(() => {
   // 等 router 初始导航完成后，再判断是否启动 OpenCode
   // 仅在主窗口（非独立窗口）中启动
   router.isReady().then(() => {
-    const path = route.path
-    const isMainWindow =
-      !path.startsWith('/auth/') &&
-      !path.startsWith('/pdf-reader') &&
-      !path.startsWith('/note-editor') &&
-      !path.startsWith('/download') &&
-      !path.startsWith('/ai-assistant') &&
-      !path.startsWith('/project-chat') &&
-      !path.startsWith('/latex-editor')
-    if (isMainWindow) {
+    notifyMainLayoutReady()
+    if (isMainWindowRoute()) {
       startOpenCodeService()
     }
   })

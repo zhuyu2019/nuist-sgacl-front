@@ -334,7 +334,7 @@ const handleSubmit = async () => {
 
     if (dialogType.value === 'add') {
       const res = await fetchCreatePaper(params)
-      paperId = res?.id || props.paperData?.id
+      paperId = (res as { id?: string } | undefined)?.id || props.paperData?.id
       ElMessage.success('新增成功')
     } else {
       paperId = props.paperData?.id

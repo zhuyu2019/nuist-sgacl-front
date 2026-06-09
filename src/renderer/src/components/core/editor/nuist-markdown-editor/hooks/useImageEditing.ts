@@ -13,7 +13,6 @@ export interface EditImageInfo {
 
 export function useImageEditing(
   content: import('vue').WritableComputedRef<string>,
-  emit: (event: string, ...args: any[]) => void,
   editorRef: import('vue').Ref<any>
 ) {
   const imageDialogVisible = ref(false)
@@ -29,12 +28,22 @@ export function useImageEditing(
     editorRef.value?.insertText(html)
   }
 
+  const handleEditImage = (info: EditImageInfo) => {
+    editImageInfo.value = info
+    imageDialogVisible.value = true
+  }
+
   const handleUpdateImage = (rawText: string, newHtml: string) => {
+    if (editorRef.value?.updateCurrentImage?.(newHtml)) {
+      editImageInfo.value = null
+      return
+    }
+
     let target = rawText
 
     if (!target && editImageInfo.value) {
       const url = editImageInfo.value.url
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8080'
+      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8090'
       const c = content.value
 
       const scan = (pattern: RegExp, urlIdx: number): string | null => {
@@ -69,30 +78,11 @@ export function useImageEditing(
     editImageInfo.value = null
   }
 
-  const handleDeleteImage = (rawText: string) => {
-    const newContent = content.value.replace(rawText, '')
-    content.value = newContent
-  }
-
-  const handleEditImage = (info: {
-    url: string
-    alt: string
-    width?: number
-    widthUnit?: 'px' | '%'
-    align?: 'left' | 'center' | 'right'
-    border?: boolean
-    rawText: string
-  }) => {
-    editImageInfo.value = info
-    imageDialogVisible.value = true
-  }
-
   return {
     imageDialogVisible,
     editImageInfo,
     handleInsertImage,
-    handleUpdateImage,
-    handleDeleteImage,
-    handleEditImage
+    handleEditImage,
+    handleUpdateImage
   }
 }

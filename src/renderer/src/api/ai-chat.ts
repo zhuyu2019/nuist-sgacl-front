@@ -1,142 +1,41 @@
 import request from '@/utils/http'
-import { fetchTaskStatus } from './knowledge'
-
-export async function fetchExportAiMessage(content: string, title?: string) {
-  const res = await request.post<{ taskId: string }>({
-    url: '/api/ai/export',
-    params: { content, title }
-  })
-  const taskId = res.taskId
-
-  for (let i = 0; i < 30; i++) {
-    await new Promise((r) => setTimeout(r, 1000))
-    try {
-      const status = await fetchTaskStatus(taskId)
-      if (status.state === 'SUCCESS') {
-        const r = status.result || {}
-        if (r.download_token) {
-          return {
-            url: `/api/ai/download/${r.download_token}`,
-            name: r.filename || 'ai-message.md'
-          }
-        }
-        break
-      }
-      if (status.state === 'FAILURE') break
-    } catch {}
-  }
-  throw new Error('导出超时或失败')
-}
 
 export function fetchGetProviderList() {
-  return request.get<Api.AiManage.ProviderItem[]>({
-    url: '/api/ai/provider/list'
-  })
+  return window.api.agentListProviders()
 }
 
 export function fetchCreateProvider(params: Api.AiManage.ProviderCreate) {
-  return request.post({
-    url: '/api/ai/provider',
-    params
-  })
+  return window.api.agentCreateProvider(params)
 }
 
 export function fetchUpdateProvider(providerId: string, params: Api.AiManage.ProviderUpdate) {
-  return request.put({
-    url: `/api/ai/provider/${providerId}`,
-    params
-  })
+  return window.api.agentUpdateProvider(providerId, params)
 }
 
 export function fetchDeleteProvider(providerId: string) {
-  return request.del({
-    url: `/api/ai/provider/${providerId}`
-  })
+  return window.api.agentDeleteProvider(providerId)
 }
 
 // ==================== API Key管理 ====================
 
 export function fetchGetApiKeyList(params?: Api.AiManage.ApiKeySearchParams) {
-  return request.get<{ records: Api.AiManage.ApiKeyItem[]; total: number }>({
-    url: '/api/ai/api-key/list',
-    params
-  })
+  return window.api.agentListApiKeys(params)
 }
 
 export function fetchCreateApiKey(params: Api.AiManage.ApiKeyCreate) {
-  return request.post({
-    url: '/api/ai/api-key',
-    params
-  })
+  return window.api.agentCreateApiKey(params)
 }
 
 export function fetchUpdateApiKey(keyId: string, params: Api.AiManage.ApiKeyUpdate) {
-  return request.put({
-    url: `/api/ai/api-key/${keyId}`,
-    params
-  })
+  return window.api.agentUpdateApiKey(keyId, params)
 }
 
 export function fetchDeleteApiKey(keyId: string) {
-  return request.del({
-    url: `/api/ai/api-key/${keyId}`
-  })
+  return window.api.agentDeleteApiKey(keyId)
 }
 
 export function fetchSetDefaultApiKey(keyId: string) {
-  return request.put({
-    url: `/api/ai/api-key/${keyId}/default`
-  })
-}
-
-// ==================== AI聊天 ====================
-
-export function fetchGetConversations(params?: {
-  contextType?: string
-  contextId?: string
-  sortOrder?: string
-  title?: string
-}) {
-  return request.get<{ records: Api.AiManage.ConversationItem[]; total: number }>({
-    url: '/api/ai/conversations',
-    params
-  })
-}
-
-export function fetchCreateConversation(params: {
-  contextType: string
-  contextId?: string
-  title?: string
-}) {
-  return request.post({
-    url: '/api/ai/conversation',
-    params
-  })
-}
-
-export function fetchDeleteConversation(convId: string) {
-  return request.del({
-    url: `/api/ai/conversation/${convId}`
-  })
-}
-
-export function fetchUpdateConversationTitle(convId: string, title: string) {
-  return request.put({
-    url: `/api/ai/conversation/${convId}/title`,
-    params: { title }
-  })
-}
-
-export function fetchGetMessages(convId: string) {
-  return request.get<{ records: Api.AiManage.MessageItem[]; total: number }>({
-    url: `/api/ai/conversation/${convId}/messages`
-  })
-}
-
-export function fetchDeleteMessage(messageId: string) {
-  return request.del({
-    url: `/api/ai/message/${messageId}`
-  })
+  return window.api.agentSetDefaultApiKey(keyId)
 }
 
 // ==================== Token 统计 ====================
@@ -170,19 +69,5 @@ export function fetchGetTokenConversations(params?: {
   return request.get<Api.AiManage.TokenConversationResponse>({
     url: '/api/ai/token-stats/conversations',
     params
-  })
-}
-
-export function fetchGetToolList() {
-  return request.get<Api.AiManage.ToolItem[]>({
-    url: '/api/ai/tools'
-  })
-}
-
-// ==================== 子Agent ====================
-
-export function fetchGetAvailableKeys() {
-  return request.get<Api.AiManage.AvailableKeyItem[]>({
-    url: '/api/ai/available-keys'
   })
 }

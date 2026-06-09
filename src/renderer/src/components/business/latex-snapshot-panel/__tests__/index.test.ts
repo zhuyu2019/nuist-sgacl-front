@@ -12,13 +12,16 @@ const monacoMocks = vi.hoisted(() => {
   const mockDispose = vi.fn()
   const mockGetModel = vi.fn(() => null)
   const mockSetModel = vi.fn()
+  const mockUpdateOptions = vi.fn()
   const mockCreateModel = vi.fn(() => ({ dispose: vi.fn() }))
   const mockCreateDiffEditor = vi.fn(() => ({
     dispose: mockDispose,
     getModel: mockGetModel,
-    setModel: mockSetModel
+    setModel: mockSetModel,
+    getOriginalEditor: vi.fn(() => ({ updateOptions: mockUpdateOptions })),
+    getModifiedEditor: vi.fn(() => ({ updateOptions: mockUpdateOptions }))
   }))
-  return { mockDispose, mockGetModel, mockSetModel, mockCreateModel, mockCreateDiffEditor }
+  return { mockDispose, mockGetModel, mockSetModel, mockUpdateOptions, mockCreateModel, mockCreateDiffEditor }
 })
 
 vi.mock('monaco-editor', () => ({
@@ -121,13 +124,33 @@ function mountPanel(props?: Record<string, unknown>) {
           template: '<button class="el-button-stub" @click="$emit(\'click\', $event)"><slot /></button>',
           emits: ['click']
         },
+        ElTooltip: { template: '<span class="el-tooltip-stub"><slot /></span>' },
         ElIcon: { template: '<span class="el-icon-stub"><slot /></span>' },
         ElTag: { template: '<span class="el-tag-stub"><slot /></span>' },
         ElSelect: { template: '<div class="el-select-stub"><slot /></div>' },
-        ElOption: { template: '<div class="el-option-stub"><slot /></div>' }
+        ElOption: { template: '<div class="el-option-stub"><slot /></div>' },
+        ElRadioGroup: { template: '<div class="el-radio-group-stub"><slot /></div>' },
+        ElRadioButton: { template: '<button class="el-radio-button-stub"><slot /></button>' },
+        NuistIconButton: {
+          template: '<button class="nuist-icon-button-stub" @click="$emit(\'click\', $event)">{{ icon }}</button>',
+          props: ['icon'],
+          emits: ['click']
+        },
+        NuistSvgIcon: {
+          template: '<span class="nuist-svg-icon-stub">{{ icon }}</span>',
+          props: ['icon']
+        }
       }
     }
   })
+}
+
+function findCreateSnapshotButton(wrapper: ReturnType<typeof mount>) {
+  return wrapper.find('.snapshot-create-button')
+}
+
+function findSnapshotActionButtons(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findAll('.snapshot-actions .nuist-icon-button-stub')
 }
 
 describe('LatexSnapshotPanel', () => {
@@ -209,7 +232,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const createBtn = wrapper.find('.snapshot-actions-top button')
+      const createBtn = findCreateSnapshotButton(wrapper)
       await createBtn.trigger('click')
 
       expect(elMocks.mockMessageBoxPrompt).toHaveBeenCalled()
@@ -227,10 +250,41 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const createBtn = wrapper.find('.snapshot-actions-top button')
+      const createBtn = findCreateSnapshotButton(wrapper)
       await createBtn.trigger('click')
 
       await flushPromises()
+      expect(apiMocks.mockCreateSnapshot).not.toHaveBeenCalled()
+    })
+
+    it('创建快照前调用保存准备钩子', async () => {
+      const beforeCreateSnapshot = vi.fn().mockResolvedValue(true)
+      elMocks.mockMessageBoxPrompt.mockResolvedValue({ value: 'safe-point', action: 'confirm' })
+      apiMocks.mockCreateSnapshot.mockResolvedValue({ id: 's3' })
+
+      const wrapper = mountPanel({ beforeCreateSnapshot })
+      await flushPromises()
+
+      await findCreateSnapshotButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(beforeCreateSnapshot).toHaveBeenCalledTimes(1)
+      expect(apiMocks.mockCreateSnapshot).toHaveBeenCalledWith({
+        projectId: 'p1',
+        snapshotName: 'safe-point'
+      })
+    })
+
+    it('保存准备钩子返回 false 时取消创建', async () => {
+      const beforeCreateSnapshot = vi.fn().mockResolvedValue(false)
+      elMocks.mockMessageBoxPrompt.mockResolvedValue({ value: 'unsafe-point', action: 'confirm' })
+
+      const wrapper = mountPanel({ beforeCreateSnapshot })
+      await flushPromises()
+
+      await findCreateSnapshotButton(wrapper).trigger('click')
+      await flushPromises()
+
       expect(apiMocks.mockCreateSnapshot).not.toHaveBeenCalled()
     })
   })
@@ -240,7 +294,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const viewBtns = wrapper.findAll('.snapshot-actions button')
+      const viewBtns = findSnapshotActionButtons(wrapper)
       await viewBtns[0].trigger('click')
 
       await flushPromises()
@@ -253,7 +307,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const viewBtns = wrapper.findAll('.snapshot-actions button')
+      const viewBtns = findSnapshotActionButtons(wrapper)
       await viewBtns[0].trigger('click')
       await flushPromises()
 
@@ -265,6 +319,7 @@ describe('LatexSnapshotPanel', () => {
           readOnly: true
         })
       )
+      expect(monacoMocks.mockSetModel).toHaveBeenCalled()
     })
 
     it('返回按钮回到列表视图并销毁 DiffEditor', async () => {
@@ -273,7 +328,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const viewBtns = wrapper.findAll('.snapshot-actions button')
+      const viewBtns = findSnapshotActionButtons(wrapper)
       await viewBtns[0].trigger('click')
       await flushPromises()
 
@@ -281,18 +336,65 @@ describe('LatexSnapshotPanel', () => {
       await backBtn.trigger('click')
 
       expect(monacoMocks.mockDispose).toHaveBeenCalled()
-      expect(wrapper.find('.snapshot-actions-top').exists()).toBe(true)
+      expect(wrapper.find('.snapshot-list').exists()).toBe(true)
     })
 
     it('快照含多个文件时显示文件选择器', async () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const viewBtns = wrapper.findAll('.snapshot-actions button')
+      const viewBtns = findSnapshotActionButtons(wrapper)
       await viewBtns[0].trigger('click')
       await flushPromises()
 
       expect(wrapper.find('.file-selector').exists()).toBe(true)
+    })
+
+    it('fileId 失效时优先按 relativePath 选中当前文件', async () => {
+      apiMocks.mockFetchSnapshotDetail.mockResolvedValue({
+        id: 's1',
+        projectId: 'p1',
+        snapshotName: 'v1.0',
+        fileCount: 2,
+        files: [
+          {
+            id: 'sf-main',
+            snapshotId: 's1',
+            fileId: 'old-main-id',
+            fileName: 'main.tex',
+            fileType: 'latex',
+            relativePath: 'main.tex',
+            content: '\\old-main{}',
+            createdAt: '2024-01-15T08:00:00Z'
+          },
+          {
+            id: 'sf-intro',
+            snapshotId: 's1',
+            fileId: 'old-intro-id',
+            fileName: 'intro.tex',
+            fileType: 'latex',
+            relativePath: 'chapters/intro.tex',
+            content: '\\old-intro{}',
+            createdAt: '2024-01-15T08:00:00Z'
+          }
+        ],
+        createdAt: '2024-01-15T08:00:00Z'
+      })
+      const getCurrentFileContentBySnapshotFile = vi.fn().mockResolvedValue('\\current-intro{}')
+      const wrapper = mountPanel({
+        currentFileId: 'new-intro-id',
+        currentFilePath: 'chapters/intro.tex',
+        getCurrentFileContentBySnapshotFile
+      })
+      await flushPromises()
+
+      const viewBtns = findSnapshotActionButtons(wrapper)
+      await viewBtns[0].trigger('click')
+      await flushPromises()
+
+      expect(getCurrentFileContentBySnapshotFile).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'sf-intro' })
+      )
     })
   })
 
@@ -303,7 +405,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const restoreBtns = wrapper.findAll('.snapshot-actions button')
+      const restoreBtns = findSnapshotActionButtons(wrapper)
       await restoreBtns[1].trigger('click')
 
       expect(elMocks.mockMessageBoxConfirm).toHaveBeenCalled()
@@ -316,12 +418,42 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const restoreBtns = wrapper.findAll('.snapshot-actions button')
+      const restoreBtns = findSnapshotActionButtons(wrapper)
       await restoreBtns[1].trigger('click')
       await flushPromises()
 
       expect(apiMocks.mockRestoreSnapshot).toHaveBeenCalledWith('s1')
       expect(wrapper.emitted('restore-complete')).toBeTruthy()
+    })
+
+    it('回退前调用备份钩子', async () => {
+      const beforeRestoreSnapshot = vi.fn().mockResolvedValue(true)
+      elMocks.mockMessageBoxConfirm.mockResolvedValue({ action: 'confirm' })
+      apiMocks.mockRestoreSnapshot.mockResolvedValue(undefined)
+
+      const wrapper = mountPanel({ beforeRestoreSnapshot })
+      await flushPromises()
+
+      const restoreBtns = findSnapshotActionButtons(wrapper)
+      await restoreBtns[1].trigger('click')
+      await flushPromises()
+
+      expect(beforeRestoreSnapshot).toHaveBeenCalledTimes(1)
+      expect(apiMocks.mockRestoreSnapshot).toHaveBeenCalledWith('s1')
+    })
+
+    it('备份钩子返回 false 时取消回退', async () => {
+      const beforeRestoreSnapshot = vi.fn().mockResolvedValue(false)
+      elMocks.mockMessageBoxConfirm.mockResolvedValue({ action: 'confirm' })
+
+      const wrapper = mountPanel({ beforeRestoreSnapshot })
+      await flushPromises()
+
+      const restoreBtns = findSnapshotActionButtons(wrapper)
+      await restoreBtns[1].trigger('click')
+      await flushPromises()
+
+      expect(apiMocks.mockRestoreSnapshot).not.toHaveBeenCalled()
     })
 
     it('取消回退不调用恢复 API', async () => {
@@ -330,7 +462,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const restoreBtns = wrapper.findAll('.snapshot-actions button')
+      const restoreBtns = findSnapshotActionButtons(wrapper)
       await restoreBtns[1].trigger('click')
       await flushPromises()
 
@@ -345,7 +477,7 @@ describe('LatexSnapshotPanel', () => {
       const wrapper = mountPanel()
       await flushPromises()
 
-      const viewBtns = wrapper.findAll('.snapshot-actions button')
+      const viewBtns = findSnapshotActionButtons(wrapper)
       await viewBtns[0].trigger('click')
       await flushPromises()
 

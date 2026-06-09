@@ -31,19 +31,27 @@
       </div>
     </div>
     <div class="ai-assistant-body">
-      <NuistAiChat :initial-conv-id="convId" />
+      <NuistAiWorkspace
+        ref="aiWorkspaceRef"
+        mode="window"
+        context-type="global"
+        :initial-conv-id="convId"
+        :initial-message-id="messageId"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import NuistAiChat from '@/components/core/ai/nuist-ai-chat/index.vue'
+import { NuistAiWorkspace } from '@/components/core/ai'
 import { useRoute } from 'vue-router'
 
 defineOptions({ name: 'AiAssistantPage' })
 
 const route = useRoute()
 const convId = computed(() => (route.query.convId as string) || '')
+const messageId = computed(() => (route.query.messageId as string) || '')
+const aiWorkspaceRef = ref<InstanceType<typeof NuistAiWorkspace>>()
 
 const isMaximized = ref(false)
 
@@ -65,7 +73,8 @@ const handleMaximize = () => {
   isMaximized.value = !isMaximized.value
 }
 
-const handleClose = () => {
+const handleClose = async () => {
+  await aiWorkspaceRef.value?.cleanupCurrentEmptyConversation?.()
   window.api?.closeWindow()
 }
 </script>
@@ -76,7 +85,7 @@ const handleClose = () => {
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background: var(--default-bg-color);
+  background: transparent;
 }
 
 .ai-assistant-header {

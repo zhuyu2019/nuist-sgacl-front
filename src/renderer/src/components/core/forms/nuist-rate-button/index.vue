@@ -46,7 +46,7 @@ const colorClass = computed(() => {
   return map[props.color] || map.default
 })
 
-const handleClick = (e: MouseEvent) => {
+const handleClick = () => {
   emit('click')
 }
 </script>

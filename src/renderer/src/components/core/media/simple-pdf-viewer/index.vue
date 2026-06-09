@@ -13,11 +13,12 @@
           @change="fullRender"
         />
         <span v-if="showZoom" class="spv-scale-label">{{ Math.round(scale * 100) }}%</span>
+        <span class="spv-page-label">{{ currentPage }} / {{ totalPages || '-' }}</span>
         <NuistIconButton v-if="showReset" icon="ri:refresh-line" @click="resetScale" />
         <NuistIconButton v-if="showDownload" icon="ri:download-2-line" @click="handleDownload" />
       </div>
     </div>
-    <div class="spv-body">
+    <div ref="bodyRef" class="spv-body" @scroll="handleScroll">
       <div v-if="loading" class="spv-loading">加载中...</div>
       <div ref="containerRef" class="spv-pages" />
     </div>
@@ -25,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import '@/utils/pdfjs-compat'
 import * as pdfjs from 'pdfjs-dist'
 import { ElMessage } from 'element-plus'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
@@ -39,22 +41,32 @@ interface Props {
   showZoom?: boolean
   showReset?: boolean
   showDownload?: boolean
+  initialPage?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showZoom: true,
   showReset: true,
-  showDownload: true
+  showDownload: true,
+  initialPage: 1
 })
+
+const emit = defineEmits<{
+  'page-change': [page: number]
+}>()
 
 const showToolbar = computed(() => props.showZoom || props.showReset || props.showDownload)
 
+const bodyRef = ref<HTMLElement>()
 const containerRef = ref<HTMLElement>()
 const loading = ref(false)
 
 const scale = ref(1)
+const currentPage = ref(1)
+const totalPages = ref(0)
 let pdfDoc: any = null
 let renderTasks: Map<number, any> = new Map()
+let scrollEmitTimer: number | null = null
 
 const resetScale = () => {
   scale.value = 1
@@ -119,18 +131,71 @@ const renderCanvas = async (canvas: HTMLCanvasElement, page: any) => {
 const loadPdf = async () => {
   if (!props.src || !containerRef.value) return
   loading.value = true
+  currentPage.value = 1
+  if (bodyRef.value) {
+    bodyRef.value.scrollTop = 0
+    bodyRef.value.scrollLeft = 0
+  }
   try {
     pdfDoc = await pdfjs.getDocument({ url: props.src, verbosity: 1 }).promise
+    totalPages.value = pdfDoc.numPages
     containerRef.value.innerHTML = ''
+    if (bodyRef.value) {
+      bodyRef.value.scrollTop = 0
+      bodyRef.value.scrollLeft = 0
+    }
     const pages: Promise<void>[] = []
     for (let n = 1; n <= pdfDoc.numPages; n++) {
       pages.push(addPage(n))
     }
     await Promise.all(pages)
+    await nextTick()
+    if (props.initialPage > 1) {
+      scrollToPage(props.initialPage)
+    } else {
+      currentPage.value = 1
+      emit('page-change', 1)
+    }
   } catch (e) {
     console.error('PDF load error:', e)
   } finally {
     loading.value = false
+  }
+}
+
+function scrollToPage(page: number) {
+  if (!bodyRef.value || !containerRef.value || !totalPages.value) return
+  const safePage = Math.min(Math.max(1, page || 1), totalPages.value)
+  const target = containerRef.value.querySelector(`[data-page="${safePage}"]`) as HTMLElement | null
+  if (!target) return
+  bodyRef.value.scrollTop = target.offsetTop - 12
+  currentPage.value = safePage
+  emit('page-change', safePage)
+}
+
+function handleScroll() {
+  if (!bodyRef.value || !containerRef.value) return
+  const wrappers = Array.from(containerRef.value.querySelectorAll('.spv-page-wrap')) as HTMLElement[]
+  if (!wrappers.length) return
+
+  const scrollTop = bodyRef.value.scrollTop
+  let nearestPage = currentPage.value
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const wrapper of wrappers) {
+    const page = Number(wrapper.dataset.page || 1)
+    const distance = Math.abs(wrapper.offsetTop - scrollTop - 12)
+    if (distance < nearestDistance) {
+      nearestDistance = distance
+      nearestPage = page
+    }
+  }
+
+  if (nearestPage !== currentPage.value) {
+    currentPage.value = nearestPage
+    if (scrollEmitTimer) window.clearTimeout(scrollEmitTimer)
+    scrollEmitTimer = window.setTimeout(() => {
+      emit('page-change', nearestPage)
+    }, 120)
   }
 }
 
@@ -168,7 +233,7 @@ const handleDownload = async () => {
     // Electron 环境：走下载窗口
     if (window.api?.openDownloadWindow) {
       // 构建完整 URL（src 可能是相对路径）
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080'
+      const baseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8090'
       const fullUrl = props.src.startsWith('http') ? props.src : `${baseUrl}${props.src}`
       window.api.openDownloadWindow(fullUrl, fileName)
       return
@@ -199,6 +264,12 @@ watch(
 )
 onMounted(() => {
   loadPdf()
+})
+
+onBeforeUnmount(() => {
+  renderTasks.forEach((t) => t?.cancel?.())
+  renderTasks.clear()
+  if (scrollEmitTimer) window.clearTimeout(scrollEmitTimer)
 })
 </script>
 
@@ -234,6 +305,7 @@ onMounted(() => {
 
 .spv-body {
   flex: 1;
+  position: relative;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 16px;
@@ -258,6 +330,14 @@ onMounted(() => {
   text-align: center;
 }
 
+.spv-page-label {
+  min-width: 56px;
+  font-size: 12px;
+  color: var(--nuist-gray-500);
+  text-align: center;
+  white-space: nowrap;
+}
+
 .spv-page-wrap {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   border-radius: 4px;
@@ -269,10 +349,13 @@ onMounted(() => {
 }
 
 .spv-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  background: rgba(232, 232, 232, 0.88);
   color: var(--el-text-color-secondary);
   font-size: 14px;
 }

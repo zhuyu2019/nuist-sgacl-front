@@ -36,6 +36,13 @@ export function fetchCreatePaper(params: {
   })
 }
 
+export function fetchImportPaperShare(params: Api.PaperManage.PaperShareImportParams) {
+  return request.post<Api.PaperManage.PaperListItem>({
+    url: '/api/paper/import-share',
+    params
+  })
+}
+
 /**
  * 编辑论文
  */

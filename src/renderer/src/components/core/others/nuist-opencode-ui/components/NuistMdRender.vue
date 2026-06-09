@@ -6,11 +6,11 @@
 
 <script setup lang="ts">
 import MarkdownRender from 'markstream-vue'
+import './styles/nuist-md-render-theme.scss'
 
 defineProps<{ text: string }>()
 </script>
 
 <style scoped>
-.nuist-markdown { line-height: 1.6; }
-.nuist-markdown :deep(p) { margin: 4px 0; white-space: pre-wrap; word-break: break-word; }
+.nuist-markdown { line-height: 1.75; }
 </style>

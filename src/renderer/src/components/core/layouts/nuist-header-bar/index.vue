@@ -119,7 +119,13 @@
           class="chat-button relative"
           @click="openChat"
         >
-          <div class="breathing-dot absolute top-2 right-2 size-1.5 !bg-success rounded-full"></div>
+          <div
+            v-if="displayUnreadTotal"
+            class="chat-unread-badge absolute"
+          >
+            {{ displayUnreadTotal }}
+          </div>
+          <div v-else class="breathing-dot absolute top-2 right-2 size-1.5 !bg-success rounded-full"></div>
         </NuistIconButton>
 
         <!-- AI助手按钮 -->
@@ -194,6 +200,7 @@ import { useWindowSize } from '@vueuse/core'
 import { LanguageEnum, MenuTypeEnum } from '@/enums/appEnum'
 import { useSettingStore } from '@/store/modules/setting'
 import { useUserStore } from '@/store/modules/user'
+import { useChatNotificationStore } from '@/store/modules/chatNotification'
 import { useMenuStore } from '@/store/modules/menu'
 import AppConfig from '@/config'
 import { languageOptions } from '@/locales'
@@ -214,6 +221,7 @@ const { width } = useWindowSize()
 
 const settingStore = useSettingStore()
 const userStore = useUserStore()
+const chatNotificationStore = useChatNotificationStore()
 const menuStore = useMenuStore()
 
 // 顶部栏功能配置
@@ -235,6 +243,7 @@ const { menuOpen, systemThemeColor, showSettingGuide, menuType, isDark, tabStyle
   storeToRefs(settingStore)
 
 const { language } = storeToRefs(userStore)
+const { displayUnreadTotal } = storeToRefs(chatNotificationStore)
 const { menuList } = storeToRefs(menuStore)
 
 const showNotice = ref(false)
@@ -247,6 +256,7 @@ const isTopLeftMenu = computed(() => menuType.value === MenuTypeEnum.TOP_LEFT)
 
 onMounted(() => {
   initLanguage()
+  chatNotificationStore.connect()
   document.addEventListener('click', bodyCloseNotice)
   document.addEventListener('keydown', handleKeydown)
 })
@@ -255,6 +265,18 @@ onUnmounted(() => {
   document.removeEventListener('click', bodyCloseNotice)
   document.removeEventListener('keydown', handleKeydown)
 })
+
+watch(
+  () => userStore.accessToken,
+  (token) => {
+    if (token) {
+      chatNotificationStore.connect()
+      return
+    }
+    chatNotificationStore.disconnect()
+    chatNotificationStore.clearAllLocal()
+  }
+)
 
 const handleKeydown = (e: KeyboardEvent) => {
   if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) {
@@ -363,7 +385,10 @@ const visibleNotice = (): void => {
  * 打开聊天窗口
  */
 const openChat = (): void => {
-  mittBus.emit('openChat')
+  if (chatNotificationStore.unreadTotal > 0) {
+    chatNotificationStore.notifyOtherWindows({ type: 'reload' })
+  }
+  window.api?.openChat()
 }
 
 const openAiAssistant = (): void => {
@@ -531,6 +556,27 @@ const closeWindow = (): void => {
 /* Breathing animation for chat dot */
 .breathing-dot {
   animation: breathing 1.5s ease-in-out infinite;
+}
+
+.chat-unread-badge {
+  top: 0;
+  right: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border: 1px solid var(--default-bg-color);
+  border-radius: 999px;
+  background: rgb(from var(--el-color-danger) r g b / 92%);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 10px;
+  text-align: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(10%, -10%);
 }
 
 /* Window control buttons */

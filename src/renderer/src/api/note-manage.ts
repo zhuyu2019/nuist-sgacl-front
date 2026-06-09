@@ -29,6 +29,16 @@ export function fetchCreateNotebook(params: Api.NoteManage.NotebookCreateParams)
   })
 }
 
+export function fetchImportNotebookShare(params: Api.NoteManage.NotebookShareImportParams) {
+  return request.post<{
+    notebook: Api.NoteManage.NotebookListItem
+    notes: Api.NoteManage.NoteListItem[]
+  }>({
+    url: '/api/notebook/import-share',
+    params
+  })
+}
+
 /**
  * 编辑笔记库
  */
@@ -76,6 +86,13 @@ export function fetchGetNoteDetail(noteId: string) {
 export function fetchCreateNote(notebookId: string, params: Api.NoteManage.NoteCreateParams) {
   return request.post<{ id: string }>({
     url: `/api/notebook/${notebookId}/notes`,
+    params
+  })
+}
+
+export function fetchImportNoteShare(params: Api.NoteManage.NoteShareImportParams) {
+  return request.post<Api.NoteManage.NoteListItem>({
+    url: '/api/notebook/note/import-share',
     params
   })
 }

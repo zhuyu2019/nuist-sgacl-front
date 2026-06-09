@@ -5,43 +5,73 @@ import {
   ipcMain,
   dialog,
   net,
+  protocol,
   nativeTheme,
   Tray,
   Menu,
   safeStorage
 } from 'electron'
-import { join, dirname } from 'path'
+import { join, dirname, normalize, extname } from 'path'
+import { fileURLToPath, pathToFileURL } from 'url'
 import { networkInterfaces } from 'os'
 import { writeFileSync, readFileSync } from 'fs'
 import { exec } from 'child_process'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { existsSync, mkdirSync, unlinkSync, readdirSync, statSync, renameSync, rmSync } from 'fs'
 import { windowManager } from './window-manager'
+import { revealBrowserWindow } from './window-config'
 import { createSplash, closeSplash } from './splash'
-import { executeLocalTool } from './local-tool-executor'
-import { TerminalManager } from './terminal-manager'
 import { OpenCodeRelayConnector } from './opencode-relay-connector'
+import { AgentServiceManager } from './agent-service-manager'
 import {
-  startServer,
-  createTerminal,
-  writeToTerminal,
-  resizeTerminal,
-  killTerminal,
-  listTerminals,
-  onTerminalData,
-  onTerminalExit,
-  removeTerminalCallbacks,
-  getRestoredTerminals,
-  clearRestoredTerminals
-} from './terminal-client'
+  loadLocalChatMessages,
+  saveLocalChatMessages,
+  upsertLocalChatMessage,
+  listLocalAiConversations,
+  createLocalAiConversation,
+  updateLocalAiConversationTitle,
+  deleteLocalAiConversation,
+  loadLocalAiMessages,
+  saveLocalAiMessages,
+  upsertLocalAiMessage,
+  deleteLocalAiMessage,
+  loadLocalAiEvents,
+  saveLocalAiEvents,
+  appendLocalAiEvent,
+  type LocalChatConversationPayload,
+  type LocalChatMessage,
+  type LocalAiMessage,
+  type LocalAiEvent
+} from './chat-local-store'
 
 const maxInstances: Record<string, number> = {
   pdfReader: 0,
   noteEditor: 0,
   latexEditor: 0
 }
+const LOCAL_MEDIA_SCHEME = 'nuist-media'
 
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true'
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: LOCAL_MEDIA_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  }
+])
+
+const isMultiInstanceTestEnabled = process.env.NUIST_ALLOW_MULTI_INSTANCE === 'true'
+const userDataSuffix = process.env.NUIST_USER_DATA_SUFFIX?.trim()
+
+if (userDataSuffix) {
+  app.setPath('userData', join(app.getPath('appData'), `nuist-sgacl-front-${userDataSuffix}`))
+}
 
 let appTray: Tray | null = null
 let isQuitting = false
@@ -49,7 +79,10 @@ let isQuitting = false
 let defaultDownloadPath = join(app.getPath('downloads'), 'nuist-download')
 let pendingDownloadUrl: string | null = null
 let pendingDownloadName: string | null = null
+const pendingChatShares = new Map<string, unknown>()
 const opencodeRelayConnector = new OpenCodeRelayConnector()
+const agentServiceManager = new AgentServiceManager()
+let pendingMainNavigation: string | null = null
 
 const credentialsPath = join(app.getPath('userData'), 'credentials.enc')
 
@@ -88,7 +121,7 @@ async function probeOpenCodeUrl(baseUrl: string): Promise<OpenCodeUrlProbe> {
     return {
       url,
       ok: false,
-      error: error instanceof Error ? error.message : 'OpenCode 探测失败'
+      error: error instanceof Error ? error.message : 'OpenCode 鎺㈡祴澶辫触'
     }
   } finally {
     clearTimeout(timer)
@@ -100,24 +133,46 @@ function getFileExtension(fileName: string): string {
   return index > 0 ? fileName.slice(index + 1).toLowerCase() : ''
 }
 
-const gotTheLock = app.requestSingleInstanceLock()
-if (!gotTheLock) {
-  app.quit()
-} else {
-  app.on('second-instance', () => {
-    const mainWin = windowManager.getSingle('main')
-    if (mainWin) {
-      if (mainWin.isMinimized()) mainWin.restore()
-      mainWin.show()
-      mainWin.focus()
-    } else {
-      const loginWin = windowManager.getSingle('login')
-      if (loginWin) {
-        loginWin.show()
-        loginWin.focus()
+function sanitizeFileName(fileName: string, fallback = 'ai-conversation.md'): string {
+  const cleaned = String(fileName || '')
+    .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+  return cleaned || fallback
+}
+
+function getUniqueFilePath(dir: string, fileName: string): string {
+  const ext = extname(fileName)
+  const baseName = ext ? fileName.slice(0, -ext.length) : fileName
+  let targetPath = join(dir, fileName)
+  let index = 1
+  while (existsSync(targetPath)) {
+    targetPath = join(dir, `${baseName}-${index}${ext}`)
+    index++
+  }
+  return targetPath
+}
+
+if (!isMultiInstanceTestEnabled) {
+  const gotTheLock = app.requestSingleInstanceLock()
+  if (!gotTheLock) {
+    app.quit()
+  } else {
+    app.on('second-instance', () => {
+      const mainWin = windowManager.getSingle('main')
+      if (mainWin) {
+        revealBrowserWindow(mainWin)
+      } else {
+        const loginWin = windowManager.getSingle('login')
+        if (loginWin) {
+          loginWin.show()
+          loginWin.focus()
+        }
       }
-    }
-  })
+    })
+  }
 }
 
 function createTray(): void {
@@ -131,9 +186,7 @@ function createTray(): void {
       click: () => {
         const win = windowManager.getSingle('main')
         if (win) {
-          if (win.isMinimized()) win.restore()
-          win.show()
-          win.focus()
+          revealBrowserWindow(win)
         } else {
           windowManager.create('main')
         }
@@ -155,8 +208,7 @@ function createTray(): void {
     if (win?.isVisible()) {
       win.hide()
     } else if (win) {
-      win.show()
-      win.focus()
+      revealBrowserWindow(win)
     }
   })
 }
@@ -165,6 +217,49 @@ function ensureDir(dir: string): void {
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true })
   }
+}
+
+function getLocalMediaPath(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== `${LOCAL_MEDIA_SCHEME}:` || parsed.hostname !== 'local') return ''
+    return decodeURIComponent(parsed.pathname.replace(/^\/+/, ''))
+  } catch {
+    return ''
+  }
+}
+
+function normalizeLocalFilePath(filePath: string): string {
+  if (!filePath) return ''
+  if (filePath.startsWith('file:')) {
+    try {
+      return fileURLToPath(filePath)
+    } catch {
+      return filePath
+    }
+  }
+  if (filePath.startsWith(`${LOCAL_MEDIA_SCHEME}:`)) {
+    return getLocalMediaPath(filePath)
+  }
+  return normalize(filePath)
+}
+
+function registerLocalMediaProtocol(): void {
+  protocol.handle(LOCAL_MEDIA_SCHEME, (request) => {
+    const filePath = getLocalMediaPath(request.url)
+    if (!filePath || !existsSync(filePath)) {
+      return new Response('本地媒体文件不存在', { status: 404 })
+    }
+
+    const headers = new Headers()
+    const range = request.headers.get('range')
+    if (range) headers.set('range', range)
+
+    return net.fetch(pathToFileURL(filePath).toString(), {
+      headers,
+      bypassCustomProtocolHandlers: true
+    })
+  })
 }
 
 function registerDownloadIpc(): void {
@@ -176,14 +271,16 @@ function registerDownloadIpc(): void {
     return true
   })
 
-  ipcMain.on('start-download', (_event, { url, name, recordId }) => {
-    ensureDir(defaultDownloadPath)
+  ipcMain.on('start-download', (_event, { url, name, recordId, scope }) => {
+    const isChatDownload = scope === 'chat' || String(recordId || '').startsWith('chat-')
+    const targetDir = isChatDownload ? join(defaultDownloadPath, 'chatFile') : defaultDownloadPath
+    ensureDir(targetDir)
     name = name
       .replace(/[<>:"/\\|?*\s]+/g, '-')
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '')
-    const filePath = join(defaultDownloadPath, name)
-    windowManager.broadcast('download-started', { name, recordId })
+    const filePath = join(targetDir, name)
+    windowManager.broadcast('download-started', { name, recordId, url })
 
     try {
       const request = net.request(url)
@@ -200,7 +297,7 @@ function registerDownloadIpc(): void {
           response.on('end', () => {
             windowManager.broadcast('download-error', {
               recordId,
-              error: `服务器返回 ${response.statusCode}: ${body.slice(0, 200)}`
+              error: `鏈嶅姟鍣ㄨ繑鍥?${response.statusCode}: ${body.slice(0, 200)}`
             })
           })
           return
@@ -234,11 +331,11 @@ function registerDownloadIpc(): void {
               return
             }
             writeFileSync(filePath, data)
-            windowManager.broadcast('download-complete', { recordId, filePath })
+            windowManager.broadcast('download-complete', { recordId, filePath, url, name })
           } catch (err) {
             windowManager.broadcast('download-error', {
               recordId,
-              error: err instanceof Error ? err.message : '文件写入失败'
+              error: err instanceof Error ? err.message : '鏂囦欢鍐欏叆澶辫触'
             })
           }
         })
@@ -262,18 +359,72 @@ function registerDownloadIpc(): void {
     } catch (error) {
       windowManager.broadcast('download-error', {
         recordId,
-        error: error instanceof Error ? error.message : '下载失败'
+        error: error instanceof Error ? error.message : '涓嬭浇澶辫触'
       })
     }
   })
 
-  ipcMain.on('open-download-folder', (_, filePath: string) => {
-    const dir = dirname(filePath)
-    if (existsSync(dir)) {
-      shell.openPath(dir)
-    } else if (existsSync(filePath)) {
-      shell.showItemInFolder(filePath)
+  ipcMain.handle(
+    'ai-local:export-conversation-markdown',
+    (_event, payload: { name?: string; content?: string }) => {
+      const targetDir = join(defaultDownloadPath, 'ai-conversations')
+      ensureDir(targetDir)
+
+      const safeName = sanitizeFileName(payload?.name || 'ai-conversation.md')
+      const fileName = safeName.toLowerCase().endsWith('.md') ? safeName : `${safeName}.md`
+      const filePath = getUniqueFilePath(targetDir, fileName)
+      const content = String(payload?.content || '')
+      const data = content.startsWith('\ufeff') ? content : `\ufeff${content}`
+      const recordId = `ai-export-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      const fileUrl = pathToFileURL(filePath).toString()
+
+      writeFileSync(filePath, data, 'utf8')
+      windowManager.broadcast('download-started', {
+        name: fileName,
+        recordId,
+        url: fileUrl
+      })
+      windowManager.broadcast('download-progress', {
+        recordId,
+        progress: 100,
+        receivedBytes: Buffer.byteLength(data, 'utf8'),
+        totalBytes: Buffer.byteLength(data, 'utf8')
+      })
+      windowManager.broadcast('download-complete', {
+        recordId,
+        filePath,
+        url: fileUrl,
+        name: fileName
+      })
+
+      return {
+        recordId,
+        name: fileName,
+        filePath
+      }
     }
+  )
+
+  ipcMain.handle('open-download-folder', async (_event, filePath: string) => {
+    const normalizedPath = normalizeLocalFilePath(filePath)
+    if (!normalizedPath) return false
+    const dir = dirname(normalizedPath)
+    if (existsSync(normalizedPath)) {
+      shell.showItemInFolder(normalizedPath)
+      return true
+    }
+    if (existsSync(dir)) {
+      const error = await shell.openPath(dir)
+      return !error
+    }
+    return false
+  })
+
+  ipcMain.handle('agent:open-path', async (_event, filePath: string) => {
+    const normalizedPath = normalizeLocalFilePath(filePath)
+    if (!normalizedPath || !existsSync(normalizedPath)) return false
+    const error = await shell.openPath(normalizedPath)
+    return !error
   })
 
   ipcMain.handle('delete-download-file', (_, filePath: string) => {
@@ -282,6 +433,14 @@ function registerDownloadIpc(): void {
         unlinkSync(filePath)
       }
       return true
+    } catch {
+      return false
+    }
+  })
+
+  ipcMain.handle('file-exists', (_event, filePath: string) => {
+    try {
+      return Boolean(filePath && existsSync(filePath))
     } catch {
       return false
     }
@@ -426,7 +585,7 @@ function registerProjectIpc(): void {
 
   ipcMain.handle('rename-file', async (_event, oldPath: string, newPath: string) => {
     try {
-      if (!existsSync(oldPath)) throw new Error('源文件不存在')
+      if (!existsSync(oldPath)) throw new Error('婧愭枃浠朵笉瀛樺湪')
       if (existsSync(newPath)) throw new Error('目标文件已存在')
       renameSync(oldPath, newPath)
       return { success: true }
@@ -474,13 +633,23 @@ function registerWindowIpc(): void {
   ipcMain.on('login-success', () => {
     closeSplash()
     windowManager.create('main')
-    windowManager.closeByType('login')
   })
 
   ipcMain.on('silent-login-success', () => {
     closeSplash()
     windowManager.create('main')
+  })
+
+  ipcMain.on('main-layout-ready', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || windowManager.getType(win) !== 'main') return
+    revealBrowserWindow(win)
     windowManager.closeByType('login')
+    if (pendingMainNavigation) {
+      const path = pendingMainNavigation
+      pendingMainNavigation = null
+      win.webContents.send('main-navigate', path)
+    }
   })
 
   ipcMain.on('close-splash', () => {
@@ -501,13 +670,15 @@ function registerWindowIpc(): void {
   })
 
   ipcMain.on('navigate-main', (_event, path: string) => {
-    const mainWin = windowManager.getSingle('main')
-    if (mainWin) {
-      if (mainWin.isMinimized()) mainWin.restore()
-      mainWin.show()
-      mainWin.focus()
-      mainWin.webContents.send('main-navigate', path)
+    pendingMainNavigation = path
+    let mainWin = windowManager.getSingle('main')
+    if (!mainWin) {
+      mainWin = windowManager.create('main')
+      return
     }
+    revealBrowserWindow(mainWin)
+    pendingMainNavigation = null
+    mainWin.webContents.send('main-navigate', path)
   })
 
   ipcMain.on('window-minimize', () => {
@@ -555,12 +726,13 @@ function registerWindowIpc(): void {
 
   ipcMain.on(
     'open-pdf-reader',
-    (_, pdfUrl: string, title?: string, paperId?: string, convId?: string) => {
+    (_, pdfUrl: string, title?: string, paperId?: string, convId?: string, messageId?: string) => {
       enforceMaxInstances('pdfReader')
       const params: Record<string, string> = { url: pdfUrl }
       if (title) params.title = title
       if (paperId) params.paperId = paperId
       if (convId) params.convId = convId
+      if (messageId) params.messageId = messageId
       windowManager.create('pdfReader', params)
     }
   )
@@ -569,20 +741,71 @@ function registerWindowIpc(): void {
     'open-note-editor',
     (
       _,
-      { notebookId, noteId, convId }: { notebookId: string; noteId?: string; convId?: string }
+      {
+        notebookId,
+        noteId,
+        convId,
+        messageId
+      }: { notebookId: string; noteId?: string; convId?: string; messageId?: string }
     ) => {
       enforceMaxInstances('noteEditor')
       const params: Record<string, string> = { notebookId }
       if (noteId) params.noteId = noteId
       if (convId) params.convId = convId
+      if (messageId) params.messageId = messageId
       windowManager.create('noteEditor', params)
     }
   )
 
-  ipcMain.on('open-ai-assistant', (_, convId?: string) => {
-    const params: Record<string, string> = {}
-    if (convId) params.convId = convId
-    windowManager.create('aiAssistant', params)
+  ipcMain.on(
+    'open-ai-assistant',
+    (_, payload?: string | { convId?: string; messageId?: string }) => {
+      const params: Record<string, string> = {}
+      if (typeof payload === 'string') {
+        if (payload) params.convId = payload
+      } else if (payload) {
+        if (payload.convId) params.convId = payload.convId
+        if (payload.messageId) params.messageId = payload.messageId
+      }
+      const aiWin = windowManager.create('aiAssistant', params)
+      if (Object.keys(params).length > 0) {
+        const sendOpenParams = () => aiWin.webContents.send('ai-assistant-open-params', params)
+        if (aiWin.webContents.isLoading()) {
+          aiWin.webContents.once('did-finish-load', sendOpenParams)
+        } else {
+          sendOpenParams()
+        }
+      }
+    }
+  )
+
+  ipcMain.on(
+    'open-chat',
+    (_, params?: { targetId?: string; targetName?: string; share?: unknown }) => {
+      const queryParams: Record<string, string> = {}
+      if (params?.targetId) queryParams.targetId = params.targetId
+      if (params?.targetName) queryParams.targetName = params.targetName
+      if (params?.share) {
+        const shareId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+        pendingChatShares.set(shareId, params.share)
+        queryParams.shareId = shareId
+      }
+      const chatWin = windowManager.create('chat', queryParams)
+      if (Object.keys(queryParams).length > 0) {
+        const sendOpenParams = () => chatWin.webContents.send('chat-open-params', queryParams)
+        if (chatWin.webContents.isLoading()) {
+          chatWin.webContents.once('did-finish-load', sendOpenParams)
+        } else {
+          sendOpenParams()
+        }
+      }
+    }
+  )
+
+  ipcMain.handle('chat-share:get-pending', (_event, shareId: string) => {
+    const share = pendingChatShares.get(shareId) || null
+    pendingChatShares.delete(shareId)
+    return share
   })
 
   ipcMain.on('open-latex-editor', (_, params: { projectId: string }) => {
@@ -590,18 +813,6 @@ function registerWindowIpc(): void {
     const { projectId } = params
     windowManager.create('latexEditor', { projectId })
   })
-
-  ipcMain.on(
-    'open-project-chat',
-    (_, params: { projectId: string; projectName?: string; directoryPath: string }) => {
-      enforceMaxInstances('projectChat')
-      windowManager.create('projectChat', {
-        projectId: params.projectId,
-        projectName: params.projectName || '',
-        directoryPath: params.directoryPath
-      })
-    }
-  )
 
   ipcMain.handle('get-theme', () => {
     return nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
@@ -668,107 +879,24 @@ function registerWindowIpc(): void {
   })
 }
 
-function registerTerminalIpc(): void {
-  ipcMain.handle(
-    'terminal:create',
-    async (_event, options?: { id?: string; shell?: string; cwd?: string }) => {
-      try {
-        const result = await createTerminal(options || {})
-        if (result.success && result.id) {
-          onTerminalData(result.id, (termId, data) => {
-            BrowserWindow.getAllWindows().forEach((win) => {
-              win.webContents.send('terminal:data', termId, data)
-            })
-          })
-          onTerminalExit(result.id, (termId, code) => {
-            BrowserWindow.getAllWindows().forEach((win) => {
-              win.webContents.send('terminal:exit', termId, code)
-            })
-            removeTerminalCallbacks(termId)
-          })
-        }
-        return result.success
-          ? { id: result.id, pid: result.pid, shell: result.shell }
-          : { error: result.error || '创建失败' }
-      } catch (err: any) {
-        console.error('[Terminal] create error:', err)
-        return { error: err.message || String(err) }
-      }
-    }
-  )
+async function getOpenCodeStatus(port: number = 4096): Promise<{
+  status: string
+  port: number
+  url: string
+}> {
+  const safePort = Number.isInteger(Number(port)) ? Number(port) : 4096
+  const baseUrl = `http://127.0.0.1:${safePort}`
+  const probe = await probeOpenCodeUrl(baseUrl)
+  return {
+    status: probe.ok ? 'running' : 'stopped',
+    port: safePort,
+    url: baseUrl
+  }
+}
 
-  ipcMain.handle('terminal:write', async (_event, id: string, data: string) => {
-    try {
-      return await writeToTerminal(id, data)
-    } catch {
-      return false
-    }
-  })
-
-  ipcMain.handle('terminal:resize', async (_event, id: string, cols: number, rows: number) => {
-    try {
-      return await resizeTerminal(id, cols, rows)
-    } catch {
-      return false
-    }
-  })
-
-  ipcMain.handle('terminal:kill', async (_event, id: string) => {
-    try {
-      removeTerminalCallbacks(id)
-      return await killTerminal(id)
-    } catch {
-      return false
-    }
-  })
-
-  ipcMain.handle('terminal:list', async () => {
-    try {
-      const result = await listTerminals()
-      return result.success ? result.data || [] : []
-    } catch {
-      return []
-    }
-  })
-
-  ipcMain.handle('terminal:list-by-project', async (_event, projectId: string) => {
-    try {
-      const result = await listTerminals(projectId)
-      return result.success ? result.data || [] : []
-    } catch {
-      return []
-    }
-  })
-
-  ipcMain.handle('terminal:restored', () => {
-    const list = getRestoredTerminals()
-    clearRestoredTerminals()
-    return list
-  })
-
-  // OpenCode handlers (still uses local TerminalManager for node-pty)
-  const opencodeManager = new TerminalManager()
-  ipcMain.handle('opencode:start', (_event, port?: number) => {
-    const result = opencodeManager.startOpenCode(port)
-    opencodeManager.setOnDataCallback('opencode', (_id, data) => {
-      BrowserWindow.getAllWindows().forEach((win) => {
-        win.webContents.send('opencode:log', data)
-      })
-    })
-    opencodeManager.setOnExitCallback('opencode', (_id, code) => {
-      BrowserWindow.getAllWindows().forEach((win) => {
-        win.webContents.send('opencode:stopped', code)
-      })
-    })
-    return result
-  })
-
-  ipcMain.handle('opencode:stop', () => {
-    return opencodeManager.stopOpenCode()
-  })
-
-  ipcMain.handle('opencode:status', () => {
-    return opencodeManager.getOpenCodeStatus()
+function registerOpenCodeIpc(): void {
+  ipcMain.handle('opencode:status', async (_event, port?: number) => {
+    return await getOpenCodeStatus(port)
   })
 
   ipcMain.handle('opencode:start-service', async (_event, port: number = 4096) => {
@@ -783,7 +911,6 @@ function registerTerminalIpc(): void {
       return { success: false, error: err.message }
     }
   })
-
   ipcMain.handle('opencode:network-diagnostics', async (_event, port: number = 4096) => {
     const safePort = Number.isInteger(Number(port)) ? Number(port) : 4096
     const lanHosts = getLanHosts()
@@ -798,7 +925,7 @@ function registerTerminalIpc(): void {
       probes,
       bindAddress: '0.0.0.0',
       firewallHint:
-        '如果本机 127.0.0.1 可访问，但局域网 IP 不可访问，通常是 OpenCode 未监听 0.0.0.0 或 Windows 防火墙阻止 TCP 4096 入站。'
+        '如果本机 127.0.0.1 可以访问，但局域网 IP 无法访问，通常是 OpenCode 未监听 0.0.0.0 或 Windows 防火墙拦截了 TCP 4096 入站。'
     }
   })
 
@@ -817,13 +944,211 @@ function registerTerminalIpc(): void {
       return opencodeRelayConnector.start(options)
     }
   )
-
   ipcMain.handle('opencode-relay:stop', () => {
     return opencodeRelayConnector.stop()
   })
-
   ipcMain.handle('opencode-relay:status', () => {
     return opencodeRelayConnector.getStatus()
+  })
+}
+
+function registerAgentIpc(): void {
+  ipcMain.handle('agent:status', () => {
+    return agentServiceManager.getStatus()
+  })
+
+  ipcMain.handle('agent:start', async () => {
+    return await agentServiceManager.start()
+  })
+
+  ipcMain.handle('agent:stop', () => {
+    return agentServiceManager.stop()
+  })
+
+  ipcMain.handle('agent:restart', async () => {
+    return await agentServiceManager.restart()
+  })
+
+  ipcMain.handle('agent:health', async () => {
+    return await agentServiceManager.health()
+  })
+
+  ipcMain.handle('agent:provider', async () => {
+    return await agentServiceManager.provider()
+  })
+
+  ipcMain.handle('agent:provider-balance', async () => {
+    return await agentServiceManager.providerBalance()
+  })
+
+  ipcMain.handle(
+    'agent:configure-provider',
+    async (
+      _event,
+      config: { name?: string; apiKey: string; baseUrl?: string; model?: string }
+    ) => {
+      return await agentServiceManager.configure({
+        name: config.name || 'deepseek',
+        apiKey: config.apiKey,
+        baseUrl: config.baseUrl,
+        model: config.model
+      })
+    }
+  )
+
+  ipcMain.handle('agent:configure-saved-provider', async () => {
+    return await agentServiceManager.configureSavedProvider()
+  })
+
+  ipcMain.handle('agent:clear-provider-config', () => {
+    return agentServiceManager.clearProviderConfig()
+  })
+
+  ipcMain.handle('agent:tools', async () => {
+    return await agentServiceManager.tools()
+  })
+
+  ipcMain.handle('agent:skills', async (_event, workspace?: string) => {
+    return await agentServiceManager.skills(workspace)
+  })
+
+  ipcMain.handle('agent:skill', async (_event, name: string, workspace?: string) => {
+    return await agentServiceManager.skill(name, workspace)
+  })
+
+  ipcMain.handle('agent:memory-list', async (_event, workspace?: string) => {
+    return await agentServiceManager.memoryList(workspace)
+  })
+
+  ipcMain.handle('agent:memory-read', async (_event, docId: string, workspace?: string) => {
+    return await agentServiceManager.memoryRead(docId, workspace)
+  })
+
+  ipcMain.handle(
+    'agent:memory-write',
+    async (_event, docId: string, body: string, workspace?: string) => {
+      return await agentServiceManager.memoryWrite(docId, body, workspace)
+    }
+  )
+
+  ipcMain.handle('agent:memory-quick-add', async (_event, payload) => {
+    return await agentServiceManager.memoryQuickAdd(payload)
+  })
+
+  ipcMain.handle('agent:provider-list', () => {
+    return agentServiceManager.listProviders()
+  })
+
+  ipcMain.handle('agent:provider-create', (_event, payload) => {
+    return agentServiceManager.createProvider(payload)
+  })
+
+  ipcMain.handle('agent:provider-update', (_event, providerId: string, payload) => {
+    return agentServiceManager.updateProvider(providerId, payload)
+  })
+
+  ipcMain.handle('agent:provider-delete', (_event, providerId: string) => {
+    return agentServiceManager.deleteProvider(providerId)
+  })
+
+  ipcMain.handle('agent:key-list', (_event, params = {}) => {
+    return agentServiceManager.listApiKeys(params)
+  })
+
+  ipcMain.handle('agent:key-create', (_event, payload) => {
+    return agentServiceManager.createApiKey(payload)
+  })
+
+  ipcMain.handle('agent:key-update', (_event, keyId: string, payload) => {
+    return agentServiceManager.updateApiKey(keyId, payload)
+  })
+
+  ipcMain.handle('agent:key-delete', (_event, keyId: string) => {
+    return agentServiceManager.deleteApiKey(keyId)
+  })
+
+  ipcMain.handle('agent:key-set-default', (_event, keyId: string) => {
+    return agentServiceManager.setDefaultApiKey(keyId)
+  })
+
+}
+
+function registerChatLocalStoreIpc(): void {
+  ipcMain.handle('chat-local:load-messages', (_event, userId: string, conversationId: string) => {
+    return loadLocalChatMessages(userId, conversationId)
+  })
+
+  ipcMain.handle(
+    'chat-local:save-messages',
+    (_event, userId: string, payload: LocalChatConversationPayload) => {
+      return saveLocalChatMessages(userId, payload)
+    }
+  )
+
+  ipcMain.handle(
+    'chat-local:upsert-message',
+    (_event, userId: string, message: LocalChatMessage) => {
+      return upsertLocalChatMessage(userId, message)
+    }
+  )
+
+  ipcMain.handle('ai-local:list-conversations', (_event, userId: string, params = {}) => {
+    return listLocalAiConversations(userId, params)
+  })
+
+  ipcMain.handle('ai-local:create-conversation', (_event, userId: string, payload) => {
+    return createLocalAiConversation(userId, payload)
+  })
+
+  ipcMain.handle(
+    'ai-local:update-conversation-title',
+    (_event, userId: string, conversationId: string, title: string) => {
+      return updateLocalAiConversationTitle(userId, conversationId, title)
+    }
+  )
+
+  ipcMain.handle(
+    'ai-local:delete-conversation',
+    (_event, userId: string, conversationId: string) => {
+      return deleteLocalAiConversation(userId, conversationId)
+    }
+  )
+
+  ipcMain.handle('ai-local:list-messages', (_event, userId: string, conversationId: string) => {
+    return loadLocalAiMessages(userId, conversationId)
+  })
+
+  ipcMain.handle(
+    'ai-local:save-messages',
+    (_event, userId: string, conversationId: string, messages: LocalAiMessage[]) => {
+      return saveLocalAiMessages(userId, conversationId, messages)
+    }
+  )
+
+  ipcMain.handle('ai-local:upsert-message', (_event, userId: string, message: LocalAiMessage) => {
+    return upsertLocalAiMessage(userId, message)
+  })
+
+  ipcMain.handle(
+    'ai-local:delete-message',
+    (_event, userId: string, conversationId: string, messageId: string) => {
+      return deleteLocalAiMessage(userId, conversationId, messageId)
+    }
+  )
+
+  ipcMain.handle('ai-local:list-events', (_event, userId: string, conversationId: string) => {
+    return loadLocalAiEvents(userId, conversationId)
+  })
+
+  ipcMain.handle(
+    'ai-local:save-events',
+    (_event, userId: string, conversationId: string, events: LocalAiEvent[]) => {
+      return saveLocalAiEvents(userId, conversationId, events)
+    }
+  )
+
+  ipcMain.handle('ai-local:append-event', (_event, userId: string, event: LocalAiEvent) => {
+    return appendLocalAiEvent(userId, event)
   })
 }
 
@@ -837,15 +1162,10 @@ app.whenReady().then(() => {
   registerDownloadIpc()
   registerProjectIpc()
   registerWindowIpc()
-  registerTerminalIpc()
-  startServer()
-
-  ipcMain.handle(
-    'local-tool:execute',
-    async (_event, args: { command: string; workdir?: string }) => {
-      return await executeLocalTool(args.command, args.workdir)
-    }
-  )
+  registerOpenCodeIpc()
+  registerAgentIpc()
+  registerChatLocalStoreIpc()
+  registerLocalMediaProtocol()
 
   createSplash()
   windowManager.create('login')
@@ -868,6 +1188,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   isQuitting = true
+  agentServiceManager.stop()
   appTray?.destroy()
   appTray = null
 })

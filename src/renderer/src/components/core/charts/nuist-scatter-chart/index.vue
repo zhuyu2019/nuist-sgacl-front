@@ -102,4 +102,5 @@ const {
     }
   }
 })
+void chartRef
 </script>

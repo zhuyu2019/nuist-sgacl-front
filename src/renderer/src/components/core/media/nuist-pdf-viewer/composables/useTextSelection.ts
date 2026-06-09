@@ -85,6 +85,8 @@ export const getSavedSelectionRects = () => {
   return currentSelectionRects
 }
 
+let textSelectionListenerCleanups: Array<() => void> = []
+
 export function setTextSelectionListener(callback: (event: TextSelectionEvent) => void) {
   const { on } = usePdfEvents()
 
@@ -92,15 +94,25 @@ export function setTextSelectionListener(callback: (event: TextSelectionEvent) =
     callback(data as TextSelectionEvent)
   }
 
-  on('text:highlight', wrappedCallback)
-  on('text:note', wrappedCallback)
-  on('text:translate', wrappedCallback)
-  on('text:explain', wrappedCallback)
+  const cleanups = [
+    on('text:highlight', wrappedCallback),
+    on('text:note', wrappedCallback),
+    on('text:translate', wrappedCallback),
+    on('text:explain', wrappedCallback)
+  ]
+  textSelectionListenerCleanups.push(...cleanups)
+
+  return () => {
+    for (const cleanup of cleanups) cleanup()
+    textSelectionListenerCleanups = textSelectionListenerCleanups.filter(
+      (cleanup) => !cleanups.includes(cleanup)
+    )
+  }
 }
 
 export function removeTextSelectionListener() {
-  const { clear } = usePdfEvents()
-  clear()
+  for (const cleanup of textSelectionListenerCleanups) cleanup()
+  textSelectionListenerCleanups = []
 }
 
 export function useTextSelection() {
@@ -235,10 +247,20 @@ export function useTextSelection() {
         events.emit('text:note', { text })
         break
       case 'translate':
-        events.emit('text:translate', { text, suffix: '\n翻译成中文' })
+        events.emit('text:translate', {
+          type: 'translate',
+          text,
+          suffix: '\n翻译成中文',
+          pageNumber: pageNumber || undefined
+        })
         break
       case 'explain':
-        events.emit('text:explain', { text, suffix: '\n用中文解释这段话' })
+        events.emit('text:explain', {
+          type: 'explain',
+          text,
+          suffix: '\n用中文解释这段话',
+          pageNumber: pageNumber || undefined
+        })
         break
     }
   }

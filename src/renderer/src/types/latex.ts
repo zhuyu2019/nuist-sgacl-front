@@ -34,6 +34,8 @@ declare namespace Api {
       description?: string
       /** 模板名称 */
       templateName?: string
+      /** 主文件相对路径 */
+      mainFile?: string
       /** 项目状态 */
       status: string
       /** 文件数量 */
@@ -54,6 +56,8 @@ declare namespace Api {
       description?: string
       /** 模板名称 */
       templateName?: string
+      /** 主文件相对路径 */
+      mainFile?: string
     }
 
     /** LaTeX 项目更新参数 */
@@ -61,7 +65,9 @@ declare namespace Api {
       /** 项目名称 */
       name?: string
       /** 项目描述 */
-      description?: string
+      description?: string | null
+      /** 主文件相对路径 */
+      mainFile?: string | null
     }
 
     /** LaTeX 文件列表项 */
@@ -142,6 +148,8 @@ declare namespace Api {
       snapshotName: string
       /** 快照描述 */
       description?: string
+      /** 快照时的项目主文件 */
+      mainFile?: string
       /** 快照包含文件数 */
       fileCount: number
       /** 创建时间 */
@@ -166,14 +174,22 @@ declare namespace Api {
       snapshotId: string
       /** 原始文件 ID */
       fileId: string
+      /** 原始父文件 ID */
+      parentFileId?: string
       /** 文件名 */
       fileName: string
       /** 文件类型 */
       fileType: string
+      /** 项目内相对路径 */
+      relativePath?: string
       /** 文本内容快照 */
       content?: string
       /** 图片文件路径 */
       filePath?: string
+      /** 文件大小（字节） */
+      size?: number
+      /** 同级排序值 */
+      sortOrder?: number
       /** 创建时间 */
       createdAt: string
     }
@@ -188,6 +204,8 @@ declare namespace Api {
       snapshotName: string
       /** 快照描述 */
       description?: string
+      /** 快照时的项目主文件 */
+      mainFile?: string
       /** 快照文件数 */
       fileCount: number
       /** 快照文件列表 */
@@ -222,6 +240,12 @@ declare namespace Api {
       log?: string
       /** PDF 文件 URL */
       pdfUrl?: string
+    }
+
+    /** LaTeX 编译缓存清理响应 */
+    interface LatexCleanCompileCacheResponse {
+      /** 删除的缓存文件数量 */
+      deletedCount: number
     }
   }
 }

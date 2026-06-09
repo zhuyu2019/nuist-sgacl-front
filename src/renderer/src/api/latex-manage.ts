@@ -103,9 +103,13 @@ export function fetchDeleteLatexFile(fileId: string) {
 /**
  * 获取 LaTeX 文件内容
  */
-export function fetchGetLatexFileContent(fileId: string) {
+export function fetchGetLatexFileContent(
+  fileId: string,
+  options?: { showErrorMessage?: boolean }
+) {
   return request.get<any>({
-    url: `/api/latex/file/${fileId}/content`
+    url: `/api/latex/file/${fileId}/content`,
+    showErrorMessage: options?.showErrorMessage
   })
 }
 
@@ -183,5 +187,14 @@ export function fetchCompileLatex(params: Api.LatexManage.LatexCompileRequest) {
   return request.post<Api.LatexManage.LatexCompileResponse>({
     url: '/api/latex/compile',
     data: params
+  })
+}
+
+/**
+ * 清理 LaTeX 编译缓存
+ */
+export function fetchCleanLatexCompileCache(projectId: string) {
+  return request.del<Api.LatexManage.LatexCleanCompileCacheResponse>({
+    url: `/api/latex/compile/cache/${projectId}`
   })
 }

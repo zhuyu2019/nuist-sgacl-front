@@ -48,16 +48,6 @@ export const studySpaceRoutes: AppRouteRecord = {
         icon: 'ri:file-edit-line',
         keepAlive: true
       }
-    },
-    {
-      path: 'project-rep',
-      name: 'ProjectRep',
-      component: '/study-space/projectRep',
-      meta: {
-        title: 'menus.studyspace.projectRep',
-        icon: 'ri:folder-3-line',
-        keepAlive: true
-      }
     }
   ]
 }

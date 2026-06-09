@@ -107,8 +107,20 @@
             "
           >
             <NuistSvgIcon :icon="contextIcon(item.contextType)" class="shrink-0" :size="16" />
-            <span class="truncate">{{ item.title || '新对话' }}</span>
-            <span class="text-g-400 text-xs ml-2">{{ contextLabel(item.contextType) }}</span>
+            <div class="result-main">
+              <div class="result-title-row">
+                <span class="truncate">{{ item.title || '新对话' }}</span>
+                <span class="conversation-context-tag">
+                  {{ contextLabel(item.contextType) }}
+                </span>
+              </div>
+              <span class="conversation-source" :title="item.sourceLabel">
+                {{ item.sourceLabel || contextLabel(item.contextType) }}
+              </span>
+              <span v-if="item.matchSnippet" class="result-snippet">
+                {{ item.matchRole === 'assistant' ? 'AI' : '我' }}：{{ item.matchSnippet }}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -481,6 +493,51 @@ const openSearchDialog = () => {
     &:hover .history-del:hover {
       opacity: 1;
       color: var(--el-color-danger) !important;
+    }
+
+    .result-main {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      flex-direction: column;
+      gap: 3px;
+
+      .result-title-row {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+
+        .conversation-context-tag {
+          flex-shrink: 0;
+          margin-left: 8px;
+          padding: 1px 6px;
+          border-radius: 4px;
+          background: var(--el-fill-color);
+          color: var(--el-text-color-secondary);
+          font-size: 11px;
+          line-height: 18px;
+        }
+      }
+
+      .conversation-source {
+        overflow: hidden;
+        max-width: 100%;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--el-text-color-placeholder);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .result-snippet {
+        overflow: hidden;
+        max-width: 100%;
+        font-size: 12px;
+        line-height: 1.45;
+        color: var(--el-text-color-secondary);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
   }
 }

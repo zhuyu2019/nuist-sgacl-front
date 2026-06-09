@@ -28,7 +28,8 @@ const {
   fetchGetLatexSnapshotDetail,
   fetchCreateLatexSnapshot,
   fetchRestoreLatexSnapshot,
-  fetchDeleteLatexSnapshot
+  fetchDeleteLatexSnapshot,
+  fetchCleanLatexCompileCache
 } = await import('@/api/latex-manage')
 
 describe('LaTeX 编辑器 API 函数', () => {
@@ -71,7 +72,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.post).toHaveBeenCalledTimes(1)
       expect(mockHttp.post).toHaveBeenCalledWith({
         url: '/api/latex/project',
-        params
+        data: params
       })
     })
 
@@ -85,7 +86,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.put).toHaveBeenCalledTimes(1)
       expect(mockHttp.put).toHaveBeenCalledWith({
         url: '/api/latex/project/p1',
-        params
+        data: params
       })
     })
 
@@ -125,7 +126,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.post).toHaveBeenCalledTimes(1)
       expect(mockHttp.post).toHaveBeenCalledWith({
         url: '/api/latex/file',
-        params
+        data: params
       })
     })
 
@@ -139,7 +140,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.put).toHaveBeenCalledTimes(1)
       expect(mockHttp.put).toHaveBeenCalledWith({
         url: '/api/latex/file/f1',
-        params
+        data: params
       })
     })
 
@@ -173,7 +174,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.put).toHaveBeenCalledTimes(1)
       expect(mockHttp.put).toHaveBeenCalledWith({
         url: '/api/latex/file/f1/content',
-        params: { content }
+        data: { content }
       })
     })
 
@@ -247,7 +248,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       expect(mockHttp.post).toHaveBeenCalledTimes(1)
       expect(mockHttp.post).toHaveBeenCalledWith({
         url: '/api/latex/snapshot',
-        params
+        data: params
       })
     })
 
@@ -269,6 +270,18 @@ describe('LaTeX 编辑器 API 函数', () => {
 
       expect(mockHttp.del).toHaveBeenCalledTimes(1)
       expect(mockHttp.del).toHaveBeenCalledWith({ url: '/api/latex/snapshot/s1' })
+    })
+  })
+
+  describe('编译接口', () => {
+    it('fetchCleanLatexCompileCache 调用 DELETE /api/latex/compile/cache/{projectId}', async () => {
+      const mockHttp = (await import('@/utils/http')).default
+      vi.mocked(mockHttp.del).mockResolvedValue({ deletedCount: 1 })
+
+      await fetchCleanLatexCompileCache('p1')
+
+      expect(mockHttp.del).toHaveBeenCalledTimes(1)
+      expect(mockHttp.del).toHaveBeenCalledWith({ url: '/api/latex/compile/cache/p1' })
     })
   })
 })

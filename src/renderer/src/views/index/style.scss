@@ -1,9 +1,10 @@
 ﻿.app-layout {
   display: flex;
-  width: var(--nuist-window-width, 100vw);
-  min-width: var(--nuist-window-width, 100vw);
-  height: var(--nuist-window-height, 100vh);
-  min-height: var(--nuist-window-height, 100vh);
+  width: 100%;
+  min-width: 0;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   background: var(--default-bg-color);
 
   #app-sidebar {
@@ -15,7 +16,7 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
-    height: var(--nuist-window-height, 100vh);
+    height: 100%;
     overflow: hidden;
 
     #app-header {
@@ -28,10 +29,13 @@
 
     #app-content {
       flex: 1;
+      min-width: 0;
+      min-height: 0;
       overflow: hidden;
 
       :deep(.layout-content) {
         box-sizing: border-box;
+        min-width: 0;
         width: calc(100% - 40px);
         margin: auto;
 

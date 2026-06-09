@@ -417,7 +417,7 @@ const startTaskProgress = (taskId: string) => {
         loadKnowledgeBases()
       } else if (res.state === 'FAILURE') {
         taskProgressError.value = true
-        taskProgressMessage.value = res.error || res.message || '处理失败'
+        taskProgressMessage.value = (res as any).error || res.message || '处理失败'
         stopTaskProgress()
       } else if (res.state === 'PROCESSING') {
         taskProgress.value = res.progress
