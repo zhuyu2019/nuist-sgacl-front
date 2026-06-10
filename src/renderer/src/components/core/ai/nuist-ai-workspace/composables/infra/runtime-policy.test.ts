@@ -7,6 +7,7 @@ import {
   resolveRuntimeTools,
   shouldShowWorkspaceControls
 } from './runtime-policy'
+import { LOCAL_SUBAGENT_TOOL_NAMES } from './tool-metadata'
 
 describe('AI 运行时策略', () => {
   it('全局对话默认使用全量工具策略', () => {
@@ -46,6 +47,19 @@ describe('AI 运行时策略', () => {
       'note',
       'backend',
       'agent'
+    ])
+  })
+
+  it('嵌入态默认通过 task scope 禁用所有子 Agent 工具', () => {
+    for (const contextType of ['pdf', 'markdown', 'latex'] as const) {
+      expect(resolveRuntimePolicy(contextType).deniedToolScopes).toContain('task')
+    }
+    expect(LOCAL_SUBAGENT_TOOL_NAMES).toEqual([
+      'task',
+      'explore',
+      'research',
+      'review',
+      'security_review'
     ])
   })
 

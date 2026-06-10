@@ -52,6 +52,15 @@ export function fetchDeleteLatexProject(projectId: string) {
 }
 
 /**
+ * 获取 LaTeX 模板列表
+ */
+export function fetchGetLatexTemplateList() {
+  return request.get<Api.LatexManage.LatexTemplateItem[]>({
+    url: '/api/latex/template/list'
+  })
+}
+
+/**
  * 获取 LaTeX 文件列表
  */
 export function fetchGetLatexFileList(projectId: string) {
@@ -127,7 +136,7 @@ export function fetchSaveLatexFileContent(fileId: string, content: string) {
  * 上传 LaTeX 文件（multipart/form-data）
  */
 export function fetchUploadLatexFile(formData: FormData) {
-  return request.post<{ id: string }>({
+  return request.post<Api.LatexManage.LatexFileItem>({
     url: '/api/latex/file/upload',
     data: formData
   })

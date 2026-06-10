@@ -61,6 +61,8 @@ defineEmits<{
 
 <style scoped lang="scss">
 .tool-segment-stack {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
   display: grid;
   gap: 8px;
   width: 100%;

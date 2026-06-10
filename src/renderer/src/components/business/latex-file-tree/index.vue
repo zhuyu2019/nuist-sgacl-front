@@ -149,6 +149,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'select-file', fileId: string, fileName: string, filePath: string): void
+  (e: 'insert-image-reference', imagePath: string): void
   (e: 'tree-changed', files: Array<{ id: string; name: string; path: string }>): void
   (e: 'file-deleted', fileIds: string[]): void
   (e: 'set-main-file', filePath: string): void
@@ -162,6 +163,8 @@ interface TreeNode {
   label: string
   fileType: FileType
   filePath: string
+  fileUrl?: string
+  projectPath?: string
   parentId?: string
   children: TreeNode[]
 }
@@ -205,7 +208,9 @@ function transformTree(nodes: Api.LatexManage.LatexFileTreeNode[]): TreeNode[] {
     id: n.id,
     label: n.name,
     fileType: n.fileType,
-    filePath: n.filePath,
+    filePath: n.projectPath || n.filePath,
+    fileUrl: n.fileUrl,
+    projectPath: n.projectPath || n.filePath,
     parentId: n.parentId,
     children: transformTree(n.children)
   }))
@@ -310,6 +315,22 @@ const contextMenuItems = computed<MenuItemType[]>(() => {
     { key: 'uploadImage', label: '上传图片', icon: 'ri:image-add-line', showLine: true }
   ]
 
+  if (isImageFile(contextMenu.node.fileType)) {
+    items.push(
+      {
+        key: 'insertImageReference',
+        label: '插入图片引用',
+        icon: 'ri:image-line',
+        showLine: true
+      },
+      {
+        key: 'copyImagePath',
+        label: '复制引用路径',
+        icon: 'ri:file-copy-line'
+      }
+    )
+  }
+
   if (canSetAsMainFile(contextMenu.node)) {
     items.push({
       key: 'setAsMainFile',
@@ -379,6 +400,10 @@ function handleContextMenuSelect(item: MenuItemType) {
   } else if (item.key === 'refresh') {
     closeContextMenu()
     loadFileTree()
+  } else if (item.key === 'insertImageReference') {
+    insertImageReference()
+  } else if (item.key === 'copyImagePath') {
+    copyImagePath()
   } else if (item.key === 'setAsMainFile') {
     setAsMainFile()
   } else if (item.key === 'rename') {
@@ -395,17 +420,43 @@ function setAsMainFile() {
   emit('set-main-file', normalizeTreePath(node.filePath))
 }
 
+function getImageReferencePath(node: TreeNode): string {
+  return normalizeTreePath(node.projectPath || node.filePath)
+}
+
+function insertImageReference() {
+  const node = contextMenu.node
+  closeContextMenu()
+  if (!node || !isImageFile(node.fileType)) return
+  emit('insert-image-reference', getImageReferencePath(node))
+}
+
+async function copyImagePath() {
+  const node = contextMenu.node
+  closeContextMenu()
+  if (!node || !isImageFile(node.fileType)) return
+
+  try {
+    await navigator.clipboard.writeText(getImageReferencePath(node))
+    ElMessage.success('已复制图片引用路径')
+  } catch {
+    ElMessage.error('复制失败')
+  }
+}
+
 /* ─── Tree Loading ──────────────────────────────────── */
 async function loadFileTree() {
-  if (!props.projectId) return
+  if (!props.projectId) return []
   loading.value = true
   try {
     const items = await fetchGetLatexFileTree(props.projectId)
     treeData.value = transformTree(items ?? [])
     treeRenderKey.value++
     emit('tree-changed', getLatexFileEntries())
+    return getProjectFileEntries()
   } catch {
     ElMessage.error('加载文件列表失败')
+    return []
   } finally {
     loading.value = false
   }
@@ -444,7 +495,7 @@ function handleNodeClick(data: TreeNode) {
 function handleNodeDblClick(data: TreeNode) {
   selectedNodeId.value = data.id
   if (isImageFile(data.fileType)) {
-    previewImage(data.filePath)
+    previewImage(data.fileUrl || data.filePath)
   }
 }
 
@@ -835,12 +886,13 @@ defineExpose({
   padding: 8px 0;
 }
 
-/* Custom tree node */
+/* 自定义树节点 */
 .custom-tree-node {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
+  min-width: 0;
   font-size: 13px;
 }
 
@@ -881,23 +933,26 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .main-file-badge {
   flex-shrink: 0;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--el-color-primary-light-9);
+  margin-left: 8px;
+  margin-right: 10px;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 4px;
+  background: transparent;
   color: var(--el-color-primary);
-  font-size: 11px;
-  line-height: 18px;
-  font-weight: 600;
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
 }
 
-/* Override El-Tree styles */
+/* 覆盖 ElTree 样式 */
 :deep(.el-tree-node__content) {
   height: auto;
   padding: 3px 0;

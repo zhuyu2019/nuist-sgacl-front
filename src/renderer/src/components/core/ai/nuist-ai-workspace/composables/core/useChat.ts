@@ -35,7 +35,8 @@ import {
   projectLocalAiEventsToMessages,
   type LocalAiChatEvent
 } from './chat-events'
-import { buildContextManagedHistory } from '../infra/context-history'
+import { buildContextManagedHistory, buildEstimatedContextSnapshot } from '../infra/context-history'
+import { mergeContextSnapshot } from '../infra/run-usage'
 import {
   buildPromptWithSelection,
   normalizeSendOptions,
@@ -49,6 +50,7 @@ import {
 } from '../infra/runtime-policy'
 import type { TodoPanelItem } from '../features/todo-items'
 import {
+  buildApprovalRule,
   isApprovalRemembered as isApprovalRememberedInMemory,
   rememberApproval as rememberApprovalInMemory,
   shouldRememberApproval as shouldRememberApprovalInWorkspace
@@ -65,6 +67,9 @@ type ToolAskAnswer = {
   questionId: string
   selected: string[]
 }
+
+const DEFAULT_AGENT_CONTEXT_WINDOW_TOKENS = 64000
+
 export function useChat(
   contextType: AiChatContextType = 'global',
   contextId?: string,
@@ -96,6 +101,7 @@ export function useChat(
     contextUsedTokens: 0,
     contextWindowTokens: 0,
     contextSource: '',
+    contextSnapshotStatus: '',
     estimatedContextTokens: 0,
     contextRatio: 0,
     runDurationMs: 0,
@@ -140,6 +146,7 @@ export function useChat(
       risk?: string
       previewChange?: Record<string, any>
       previewError?: string
+      readOnly?: boolean
     }
   >()
   const pendingAsks = new Map<
@@ -528,8 +535,7 @@ export function useChat(
               )
               const toolCalls = rawCalls.filter(
                 (c: any) =>
-                  !c.is_agent &&
-                  !isTerminalToolName(String(c.function?.name || c.name || ''))
+                  !c.is_agent && !isTerminalToolName(String(c.function?.name || c.name || ''))
               )
               const agentCalls = rawCalls.filter((c: any) => c.is_agent)
 
@@ -874,6 +880,11 @@ export function useChat(
             ? 'usage'
             : 'estimate')
       ) || 'estimate'
+    localAgentDebug.contextSnapshotStatus = String(
+      context.contextSnapshotStatus ||
+        context.snapshotStatus ||
+        (localAgentDebug.contextSource === 'usage' ? 'measured' : 'estimated')
+    )
     localAgentDebug.estimatedContextTokens = usedTokens
     localAgentDebug.contextRatio = ratio
   }
@@ -881,12 +892,16 @@ export function useChat(
   const applyUsageToMessage = (
     msg: any,
     usage: Record<string, any>,
-    context?: Record<string, any>
+    context?: Record<string, any>,
+    meta: Record<string, any> = {}
   ) => {
+    const parentCallId = String(meta.parentCallId || usage.parentCallId || '').trim()
+    const isChildAgentUsage = Boolean(parentCallId)
     const reasoningTokens = getUsageReasoningTokens(usage)
     const nextUsage: Record<string, any> = {
       ...usage,
-      reasoning_tokens: reasoningTokens || usage.reasoning_tokens
+      reasoning_tokens: reasoningTokens || usage.reasoning_tokens,
+      parentCallId: parentCallId || usage.parentCallId
     }
     const usageList = Array.isArray(msg.runMeta?.usageRounds) ? [...msg.runMeta.usageRounds] : []
     usageList.push(nextUsage)
@@ -904,14 +919,10 @@ export function useChat(
     msg.prompt_tokens = usage.prompt_tokens
     msg.completion_tokens = usage.completion_tokens
     msg.reasoning_tokens = nextUsage.reasoning_tokens
-    const nextContext = context
-      ? {
-          ...(msg.runMeta?.context || {}),
-          ...context,
-          measuredPromptTokens:
-            Number(context.measuredPromptTokens ?? nextUsage.prompt_tokens) || undefined
-        }
-      : msg.runMeta?.context
+    const nextContext =
+      !isChildAgentUsage && context
+        ? mergeContextSnapshot(msg.runMeta?.context || {}, context, nextUsage)
+        : msg.runMeta?.context
     if (nextContext) {
       const usedTokens = getContextUsedTokens(nextContext, nextUsage)
       const windowTokens = getContextWindowTokens(nextContext)
@@ -943,13 +954,16 @@ export function useChat(
     localAgentDebug.completionTokens = Number(usage.completion_tokens) || 0
     localAgentDebug.reasoningTokens = Number(nextUsage.reasoning_tokens) || 0
     localAgentDebug.totalTokens = Number(usage.total_tokens) || 0
-    syncLocalDebugContext(nextContext || {}, nextUsage)
+    if (!isChildAgentUsage) {
+      syncLocalDebugContext(nextContext || {}, nextUsage)
+    }
   }
 
   const updateRunMetaFromEvent = (msg: any, event: { type: string; data: any }) => {
     const data = event.data || {}
     if (event.type === 'run.metadata') {
       msg.runId = data.runId || msg.runId
+      const context = mergeContextSnapshot(msg.runMeta?.context || {}, data.context || {})
       msg.runMeta = {
         ...(msg.runMeta || {}),
         runId: data.runId,
@@ -960,14 +974,15 @@ export function useChat(
         workspace: data.workspace,
         sandboxWorkspace: data.sandboxWorkspace,
         reasoningEffort: data.reasoningEffort || aiSettings.reasoningEffort,
-        context: data.context,
+        context,
         startedAt: data.createdAt
       }
-      const context = data.context || {}
       syncLocalDebugContext(context)
       localAgentDebug.reasoningEffort = data.reasoningEffort || aiSettings.reasoningEffort
     } else if (event.type === 'model.usage') {
-      applyUsageToMessage(msg, data.usage || {}, data.context)
+      applyUsageToMessage(msg, data.usage || {}, data.context, {
+        parentCallId: data.parentCallId
+      })
     } else if (event.type === 'run.completed') {
       const startedAt = msg.runMeta?.startedAt ? Date.parse(msg.runMeta.startedAt) : 0
       const completedAt = data.completedAt || new Date().toISOString()
@@ -1336,9 +1351,9 @@ export function useChat(
     msg.segments = [...segs]
   }
 
-  const resolveToolApproval = async (approvalId: string, approved: boolean) => {
+  const resolveToolApproval = async (approvalId: string, approved: boolean, remember = false) => {
     const approval = pendingApprovals.get(approvalId)
-    if (approved && approval && shouldRememberApproval(approval)) {
+    if (approved && remember && approval && shouldRememberApproval(approval)) {
       rememberApproval(approval)
     }
     const messageId =
@@ -1349,7 +1364,8 @@ export function useChat(
       callId: approval?.callId,
       patch: {
         status: approved ? 'running' : 'rejected',
-        approved
+        approved,
+        approvalRemembered: approved && remember
       }
     } as const
     chatController.dispatch(action)
@@ -1440,14 +1456,38 @@ export function useChat(
     }
   }
 
-  const shouldRememberApproval = (approval: { name: string; args?: Record<string, any>; risk?: string }) =>
-    shouldRememberApprovalInWorkspace(approval, aiSettings.agentWorkspace)
+  const shouldRememberApproval = (approval: {
+    name: string
+    args?: Record<string, any>
+    risk?: string
+    readOnly?: boolean
+  }) => shouldRememberApprovalInWorkspace(approval)
 
-  const rememberApproval = (approval: { name: string; args?: Record<string, any> }) =>
-    rememberApprovalInMemory(approval, sessionApprovalMemory, aiSettings.agentWorkspace || '.')
+  const rememberApproval = (approval: {
+    name: string
+    args?: Record<string, any>
+    risk?: string
+    readOnly?: boolean
+  }) => {
+    const rule = buildApprovalRule(approval)
+    if (!rule) return
+    rememberApprovalInMemory(approval, sessionApprovalMemory)
+    aiSettings.addToolPermissionRule('allow', rule)
+  }
 
-  const isApprovalRemembered = (approval: { name: string; args?: Record<string, any> }) =>
-    isApprovalRememberedInMemory(approval, sessionApprovalMemory, aiSettings.agentWorkspace || '.')
+  const isApprovalRemembered = (approval: {
+    name: string
+    args?: Record<string, any>
+    risk?: string
+    readOnly?: boolean
+  }) => {
+    const rule = buildApprovalRule(approval)
+    if (!rule) return false
+    return (
+      aiSettings.toolPermissionRules.allow.includes(rule) ||
+      isApprovalRememberedInMemory(approval, sessionApprovalMemory)
+    )
+  }
 
   const upsertTerminalSegment = (call: any) => {
     const msg = getStreamingMessage()
@@ -1571,6 +1611,22 @@ export function useChat(
       convId,
       ctxSettings.maxHistoryRounds
     )
+    const previousContextSnapshot = {
+      contextUsedTokens: localAgentDebug.contextUsedTokens,
+      contextWindowTokens: localAgentDebug.contextWindowTokens,
+      estimatedTokens: localAgentDebug.estimatedContextTokens,
+      estimatedContextRatio: localAgentDebug.contextRatio,
+      tokenSource: localAgentDebug.contextSource,
+      contextSnapshotStatus: localAgentDebug.contextSnapshotStatus
+    }
+    const estimatedContext = buildEstimatedContextSnapshot({
+      history: localAgentHistory,
+      prompt,
+      systemPrompt: ctxSettings.customPrompt,
+      contextWindowTokens:
+        localAgentDebug.contextWindowTokens || DEFAULT_AGENT_CONTEXT_WINDOW_TOKENS,
+      previousContext: previousContextSnapshot
+    })
     const shouldGenerateTitle =
       getConversationMessageCount(convId) === 0 && shouldAutoRenameConversation(convId)
 
@@ -1608,7 +1664,8 @@ export function useChat(
       historyChars: historyStats.chars,
       compactedHistory: historyStats.compacted,
       compactedMessages: historyStats.compactedMessages,
-      compactedSummaryChars: historyStats.compactedSummaryChars
+      compactedSummaryChars: historyStats.compactedSummaryChars,
+      context: estimatedContext
     }
     const aiMsg: any = {
       id: msgId,
@@ -1654,11 +1711,14 @@ export function useChat(
     localAgentDebug.completionTokens = 0
     localAgentDebug.reasoningTokens = 0
     localAgentDebug.totalTokens = 0
-    localAgentDebug.contextUsedTokens = 0
-    localAgentDebug.contextWindowTokens = 0
-    localAgentDebug.contextSource = ''
-    localAgentDebug.estimatedContextTokens = 0
-    localAgentDebug.contextRatio = 0
+    localAgentDebug.contextUsedTokens = Number(estimatedContext.contextUsedTokens) || 0
+    localAgentDebug.contextWindowTokens = Number(estimatedContext.maxContextTokens) || 0
+    localAgentDebug.contextSource = String(estimatedContext.tokenSource || 'estimate')
+    localAgentDebug.contextSnapshotStatus = String(
+      estimatedContext.contextSnapshotStatus || 'pending'
+    )
+    localAgentDebug.estimatedContextTokens = Number(estimatedContext.estimatedTokens) || 0
+    localAgentDebug.contextRatio = Number(estimatedContext.estimatedContextRatio) || 0
     localAgentDebug.runDurationMs = 0
     localAgentDebug.reasoningEffort = aiSettings.reasoningEffort
 
@@ -1787,11 +1847,7 @@ export function useChat(
         },
         onEvent: (event) => {
           markStreamActivity()
-          if (
-            event.type === 'model.delta' ||
-            event.type === 'model.reasoning.delta' ||
-            event.type === 'model.usage'
-          ) {
+          if (event.type === 'model.delta' || event.type === 'model.reasoning.delta') {
             return
           }
           flushPendingAnswerChunk()
@@ -1839,7 +1895,8 @@ export function useChat(
             args: approval.args || {},
             risk: approval.risk,
             previewChange: approval.previewChange,
-            previewError: approval.previewError
+            previewError: approval.previewError,
+            readOnly: approval.readOnly
           })
           if (isApprovalRemembered(approval)) {
             const requiredAction = { type: 'tool.approval.required' as const, approval }
@@ -1860,7 +1917,7 @@ export function useChat(
             chatController.dispatch(patchAction)
             void appendAssistantAction(requiredAction, { deferPersist: true })
             void appendAssistantAction(patchAction, { deferPersist: true })
-            void resolveToolApproval(approval.approvalId, true)
+            void resolveToolApproval(approval.approvalId, true, true)
             return 'pending'
           }
           const action = { type: 'tool.approval.required' as const, approval }
@@ -1871,10 +1928,6 @@ export function useChat(
         onApprovalResolved: (approval) => {
           markStreamActivity()
           flushPendingAnswerChunk()
-          const pendingApproval = pendingApprovals.get(approval.approvalId)
-          if (approval.approved && pendingApproval && shouldRememberApproval(pendingApproval)) {
-            rememberApproval(pendingApproval)
-          }
           pendingApprovals.delete(approval.approvalId)
           const action = { type: 'tool.approval.resolved' as const, approval }
           chatController.dispatch(action)
@@ -1900,10 +1953,15 @@ export function useChat(
           chatController.dispatch(action)
           void appendAssistantAction(action, { deferPersist: true })
         },
-        onUsage: (usage, context) => {
+        onUsage: (usage, context, meta) => {
           markStreamActivity()
           flushPendingAnswerChunk()
-          const action = { type: 'usage' as const, usage: usage || {}, context: context || {} }
+          const action = {
+            type: 'usage' as const,
+            usage: usage || {},
+            context: context || {},
+            meta: meta || {}
+          }
           chatController.dispatch(action)
           void appendAssistantAction(action, { deferPersist: true })
         },

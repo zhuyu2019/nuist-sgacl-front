@@ -174,11 +174,13 @@ describe('Api.LatexManage 类型定义', () => {
     const template: Api.LatexManage.LatexTemplateItem = {
       name: 'article',
       title: 'Article',
-      description: 'Standard LaTeX article template'
+      description: 'Standard LaTeX article template',
+      fileCount: 3
     }
     expect(template.name).toBe('article')
     expect(template.title).toBe('Article')
     expect(template.description).toBe('Standard LaTeX article template')
+    expect(template.fileCount).toBe(3)
   })
 
   it('LatexSnapshotFileItem 完整字段', () => {

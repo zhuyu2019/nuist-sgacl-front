@@ -47,6 +47,8 @@ interface LocalToolCallPayload {
   icon?: string
   category?: string
   arguments: Record<string, any>
+  partial?: boolean
+  status?: string
   round?: number
   index?: number
   total?: number
@@ -74,7 +76,11 @@ interface LocalAgentCallbacks {
     readOnly?: boolean
     parentCallId?: string
   }) => void
-  onUsage?: (usage: Record<string, any>, context?: Record<string, any>) => void
+  onUsage?: (
+    usage: Record<string, any>,
+    context?: Record<string, any>,
+    meta?: Record<string, any>
+  ) => void
   onThinking?: (thinking: string) => void
   onApprovalRequired?: (approval: {
     approvalId: string
@@ -119,7 +125,7 @@ interface LocalAgentCallbacks {
   [key: string]: any
 }
 
-const defaultLocalTools = [
+export const DEFAULT_LOCAL_AGENT_TOOLS = [
   'file_stat',
   'ls',
   'file_search',
@@ -140,6 +146,10 @@ const defaultLocalTools = [
   'app_api_get',
   'app_api_post',
   'task',
+  'explore',
+  'research',
+  'review',
+  'security_review',
   'write_file',
   'edit_file',
   'multi_edit',
@@ -170,7 +180,7 @@ function resolveLocalTools(mode: ToolPermissionMode, planMode: boolean): string[
   if (mode === 'off') return []
   if (planMode) return planLocalTools
 
-  const tools = [...defaultLocalTools]
+  const tools = [...DEFAULT_LOCAL_AGENT_TOOLS]
   tools.push('bash')
   tools.push('bash_output')
   tools.push('wait')
@@ -238,7 +248,11 @@ export function createLocalAgentEventReplayGuard(runId = '') {
 
   const getStableEventKey = (type: string, data: any, fallbackIndex: number) => {
     const round = data?.round == null ? '' : `:${data.round}`
-    if (type === 'model.usage' || type === 'model.round.completed') {
+    if (type === 'model.usage') {
+      const parentCallId = data?.parentCallId ? `:${data.parentCallId}` : ''
+      return `${type}:${data?.runId || runId}${round}${parentCallId}`
+    }
+    if (type === 'model.round.completed') {
       return `${type}:${data?.runId || runId}${round}`
     }
     if (type === 'run.started' || type === 'run.completed' || type === 'run.failed' || type === 'run.cancelled') {
@@ -422,7 +436,12 @@ export function useLocalAgentStream() {
       }
 
       if (type === 'model.usage') {
-        callbacks.onUsage?.(data.usage || {}, data.context || {})
+        callbacks.onUsage?.(data.usage || {}, data.context || {}, {
+          runId: data.runId || runId,
+          round: data.round,
+          parentCallId: data.parentCallId,
+          createdAt: data.createdAt
+        })
         return false
       }
 
@@ -449,6 +468,25 @@ export function useLocalAgentStream() {
         if (calls.length) {
           callbacks.onToolCalls?.(calls)
         }
+        return false
+      }
+
+      if (type === 'tool.call.started') {
+        const call = {
+          id: data.callId,
+          name: data.name,
+          label: data.label,
+          icon: data.icon,
+          category: data.category,
+          arguments: {},
+          partial: true,
+          status: 'running',
+          round: data.round,
+          readOnly: data.readOnly,
+          parentCallId: data.parentCallId
+        }
+        callbacks.onToolCall?.(call)
+        callbacks.onToolCalls?.([call])
         return false
       }
 
@@ -661,6 +699,7 @@ export function useLocalAgentStream() {
           sandboxWorkspace: agentStatus.workspaceDir || undefined,
           planMode,
           toolPermissionMode,
+          toolPermissionRules: aiSettings.toolPermissionRules,
           terminalPermission: executionMode === 'chat' ? 'disabled' : terminalPermission,
           terminalPermissionRules: aiSettings.terminalPermissionRules,
           runtimePolicy,

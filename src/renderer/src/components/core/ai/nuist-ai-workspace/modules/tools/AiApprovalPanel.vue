@@ -26,14 +26,22 @@
           <button
             type="button"
             class="ai-approval-btn reject"
-            @click="emit('resolveApproval', approval.approvalId, false)"
+            @click="emit('resolveApproval', approval.approvalId, false, false)"
           >
             拒绝
           </button>
           <button
+            v-if="canRememberApproval(approval)"
+            type="button"
+            class="ai-approval-btn remember"
+            @click="emit('resolveApproval', approval.approvalId, true, true)"
+          >
+            允许并记住
+          </button>
+          <button
             type="button"
             class="ai-approval-btn allow"
-            @click="emit('resolveApproval', approval.approvalId, true)"
+            @click="emit('resolveApproval', approval.approvalId, true, false)"
           >
             允许
           </button>
@@ -60,7 +68,7 @@ withDefaults(
 )
 
 const emit = defineEmits<{
-  resolveApproval: [approvalId: string, approved: boolean]
+  resolveApproval: [approvalId: string, approved: boolean, remember?: boolean]
 }>()
 
 const getRiskLabel = (approval: ActiveToolApprovalItem): string => {
@@ -75,6 +83,12 @@ const getRiskLabel = (approval: ActiveToolApprovalItem): string => {
 const getApprovalHint = (approval: ActiveToolApprovalItem): string => {
   if (approval.callId) return `调用 ID：${approval.callId}`
   return '确认后模型会继续本轮执行'
+}
+
+const canRememberApproval = (approval: ActiveToolApprovalItem): boolean => {
+  if (approval.readOnly) return false
+  const risk = String(approval.risk || '').toLowerCase()
+  return !/(high|danger|危险|高风险)/.test(risk)
 }
 </script>
 
@@ -203,6 +217,12 @@ const getApprovalHint = (approval: ActiveToolApprovalItem): string => {
   &.allow {
     background: var(--el-color-primary);
     color: #fff;
+  }
+
+  &.remember {
+    border-color: color-mix(in srgb, var(--el-color-primary-light-5) 68%, transparent);
+    background: color-mix(in srgb, var(--el-color-primary-light-9) 82%, transparent);
+    color: var(--el-color-primary);
   }
 
   &.reject {

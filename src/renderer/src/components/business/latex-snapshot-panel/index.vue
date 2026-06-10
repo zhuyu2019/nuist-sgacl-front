@@ -50,60 +50,59 @@
         </div>
 
         <div class="snapshot-filter">
-          <ElRadioGroup v-model="snapshotFilter" size="small">
-            <ElRadioButton label="all">全部</ElRadioButton>
-            <ElRadioButton label="manual">手动</ElRadioButton>
-            <ElRadioButton label="auto">自动</ElRadioButton>
-            <ElRadioButton label="backup">回退备份</ElRadioButton>
-          </ElRadioGroup>
+          <button
+            v-for="option in snapshotFilterOptions"
+            :key="option.value"
+            type="button"
+            class="snapshot-filter-item"
+            :class="{ 'is-active': snapshotFilter === option.value }"
+            @click="snapshotFilter = option.value"
+          >
+            <span>{{ option.label }}</span>
+            <span class="snapshot-filter-count">{{ option.count }}</span>
+          </button>
         </div>
 
         <!-- 快照列表 -->
-        <div v-if="filteredSnapshots.length" class="snapshot-list">
-        <div
-          v-for="snap in filteredSnapshots"
-          :key="snap.id"
-          class="snapshot-item"
+        <ElScrollbar
+          v-if="filteredSnapshots.length"
+          class="snapshot-list-scrollbar"
+          view-class="snapshot-list"
         >
-          <div class="snapshot-icon-wrapper">
-            <NuistSvgIcon :icon="getSnapshotIcon(snap)" class="snapshot-type-icon" />
-          </div>
-          <div class="snapshot-main">
-            <div class="snapshot-header">
-              <span class="snapshot-name">{{ snap.snapshotName }}</span>
-              <ElTag
-                :type="getSnapshotTagType(snap)"
-                size="small"
-                effect="plain"
-                round
-              >
-                {{ getSnapshotTypeLabel(snap) }}
-              </ElTag>
+          <div v-for="snap in filteredSnapshots" :key="snap.id" class="snapshot-item">
+            <div class="snapshot-icon-wrapper">
+              <NuistSvgIcon :icon="getSnapshotIcon(snap)" class="snapshot-type-icon" />
             </div>
-            <div v-if="snap.description" class="snapshot-description">
-              {{ snap.description }}
-            </div>
-            <div class="snapshot-meta">
-              <span class="snapshot-time">{{ formatTime(snap.createdAt) }}</span>
-              <span class="meta-divider">·</span>
-              <span class="snapshot-files">{{ snap.fileCount }} 个文件</span>
-              <template v-if="snap.mainFile">
+            <div class="snapshot-main">
+              <div class="snapshot-header">
+                <span class="snapshot-name">{{ snap.snapshotName }}</span>
+                <ElTag :type="getSnapshotTagType(snap)" size="small" effect="plain" round>
+                  {{ getSnapshotTypeLabel(snap) }}
+                </ElTag>
+              </div>
+              <div v-if="snap.description" class="snapshot-description">
+                {{ snap.description }}
+              </div>
+              <div class="snapshot-meta">
+                <span class="snapshot-time">{{ formatTime(snap.createdAt) }}</span>
                 <span class="meta-divider">·</span>
-                <span class="snapshot-main-file">{{ snap.mainFile }}</span>
-              </template>
+                <span class="snapshot-files">{{ snap.fileCount }} 个文件</span>
+                <template v-if="snap.mainFile">
+                  <span class="meta-divider">·</span>
+                  <span class="snapshot-main-file">{{ snap.mainFile }}</span>
+                </template>
+              </div>
+            </div>
+            <div class="snapshot-actions">
+              <ElTooltip content="查看差异" placement="top" :show-after="500">
+                <NuistIconButton icon="ri:eye-line" @click="handleViewSnapshot(snap)" />
+              </ElTooltip>
+              <ElTooltip content="回退到此快照" placement="top" :show-after="500">
+                <NuistIconButton icon="ri:history-line" @click="handleRestoreSnapshot(snap)" />
+              </ElTooltip>
             </div>
           </div>
-          <div class="snapshot-actions">
-            <ElTooltip content="查看差异" placement="top" :show-after="500">
-              <NuistIconButton icon="ri:eye-line" @click="handleViewSnapshot(snap)" />
-            </ElTooltip>
-            <ElTooltip content="回退到此快照" placement="top" :show-after="500">
-              <NuistIconButton icon="ri:history-line" @click="handleRestoreSnapshot(snap)" />
-            </ElTooltip>
-          </div>
-        </div>
-
-        </div>
+        </ElScrollbar>
         <div v-else class="status-container snapshot-filter-empty">
           <NuistSvgIcon icon="ri:filter-3-line" class="empty-icon" />
           <span class="status-text">当前筛选下暂无快照</span>
@@ -216,7 +215,20 @@ const snapshots = ref<Api.LatexManage.LatexSnapshotItem[]>([])
 const autoSnapshotCount = computed(() =>
   snapshots.value.filter((snapshot) => isAutoSnapshot(snapshot)).length
 )
-const manualSnapshotCount = computed(() => snapshots.value.length - autoSnapshotCount.value)
+const backupSnapshotCount = computed(
+  () => snapshots.value.filter((snapshot) => isPreRestoreSnapshot(snapshot)).length
+)
+const manualSnapshotCount = computed(
+  () => snapshots.value.length - autoSnapshotCount.value - backupSnapshotCount.value
+)
+const snapshotFilterOptions = computed<Array<{ label: string; value: SnapshotFilter; count: number }>>(
+  () => [
+    { label: '全部', value: 'all', count: snapshots.value.length },
+    { label: '手动', value: 'manual', count: manualSnapshotCount.value },
+    { label: '自动', value: 'auto', count: autoSnapshotCount.value },
+    { label: '回退备份', value: 'backup', count: backupSnapshotCount.value }
+  ]
+)
 const filteredSnapshots = computed(() => {
   switch (snapshotFilter.value) {
     case 'manual':
@@ -248,6 +260,27 @@ const selectedSnapshotFile = computed(() =>
 
 let diffEditor: monaco.editor.IStandaloneDiffEditor | null = null
 const diffContainerRef = ref<HTMLDivElement | null>(null)
+
+const readableDiffEditorOptions = {
+  wordWrap: 'on',
+  wrappingStrategy: 'advanced',
+  wrappingIndent: 'same',
+  glyphMargin: false,
+  lineNumbersMinChars: 3,
+  lineDecorationsWidth: 8,
+  renderLineHighlight: 'none',
+  overviewRulerLanes: 0,
+  minimap: { enabled: false },
+  hideCursorInOverviewRuler: true,
+  overviewRulerBorder: false,
+  scrollbar: {
+    vertical: 'visible',
+    horizontal: 'hidden',
+    useShadows: false,
+    verticalScrollbarSize: 8,
+    horizontalScrollbarSize: 0
+  }
+} satisfies monaco.editor.IEditorOptions & monaco.editor.IGlobalEditorOptions
 
 // ── 加载快照列表 ─────────────────────────────────────
 async function loadSnapshots() {
@@ -419,14 +452,29 @@ function createDiffEditor() {
   diffEditor = monaco.editor.createDiffEditor(diffContainerRef.value, {
     originalEditable: false,
     readOnly: true,
-    renderSideBySide: true,
+    renderSideBySide: false,
     automaticLayout: true,
     scrollBeyondLastLine: false,
     fontSize: 13,
-    minimap: { enabled: false },
-    overviewRulerLanes: 0,
-    hideCursorInOverviewRuler: true,
-    overviewRulerBorder: false,
+    lineHeight: 20,
+    ...readableDiffEditorOptions,
+    compactMode: true,
+    diffAlgorithm: 'advanced',
+    renderIndicators: true,
+    renderGutterMenu: false,
+    renderMarginRevertIcon: false,
+    renderOverviewRuler: false,
+    diffWordWrap: 'on',
+    experimental: {
+      showEmptyDecorations: true,
+      useTrueInlineView: true
+    },
+    hideUnchangedRegions: {
+      enabled: true,
+      contextLineCount: 4,
+      minimumLineCount: 8,
+      revealLineCount: 18
+    }
   })
 
   void updateDiffEditor()
@@ -450,17 +498,9 @@ function updateDiffEditor() {
   previousModel?.original?.dispose()
   previousModel?.modified?.dispose()
 
-  // 设置子编辑器的总览区域为 0 宽度
-  diffEditor.getOriginalEditor().updateOptions({
-    overviewRulerLanes: 0,
-    minimap: { enabled: false },
-    hideCursorInOverviewRuler: true
-  })
-  diffEditor.getModifiedEditor().updateOptions({
-    overviewRulerLanes: 0,
-    minimap: { enabled: false },
-    hideCursorInOverviewRuler: true
-  })
+  // 让快照对比在抽屉内以阅读为主：自动换行、隐藏概览条和横向滚动条。
+  diffEditor.getOriginalEditor().updateOptions(readableDiffEditorOptions)
+  diffEditor.getModifiedEditor().updateOptions(readableDiffEditorOptions)
 }
 
 function disposeDiffEditor() {
@@ -615,21 +655,88 @@ onBeforeUnmount(() => {
 
 /* ── 快照列表 ── */
 
-.snapshot-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.snapshot-list-scrollbar {
+  flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 1px 2px 0 0;
+  padding-right: 2px;
+
+  :deep(.el-scrollbar__view) {
+    min-height: 100%;
+  }
+
+  :deep(.snapshot-list) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 1px 8px 0 0;
+  }
 }
 
 .snapshot-filter {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  gap: 4px;
   flex-shrink: 0;
-  min-height: 32px;
+  width: fit-content;
+  min-height: 34px;
+  padding: 3px;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.snapshot-filter-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nuist-gray-600);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s;
+
+  &:hover {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  &.is-active {
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    box-shadow: inset 0 0 0 1px var(--el-color-primary-light-5);
+  }
+}
+
+.snapshot-filter-count {
+  min-width: 16px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--el-fill-color-light);
+  color: var(--nuist-gray-500);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+
+  .snapshot-filter-item.is-active & {
+    color: var(--el-color-primary);
+    background: var(--el-bg-color);
+  }
 }
 
 .snapshot-filter-empty {
@@ -893,18 +1000,100 @@ onBeforeUnmount(() => {
 }
 
 .diff-editor-container .monaco-editor .scrollbar > .slider {
-  width: 6px !important;
-  border-radius: 3px !important;
-  background: rgba(144, 147, 153, 0.3) !important;
-  transition: opacity 0.3s !important;
+  border-radius: 4px !important;
+  background: rgba(148, 163, 184, 0.35) !important;
+  transition:
+    opacity 0.2s,
+    background-color 0.2s !important;
 }
 .diff-editor-container .monaco-editor .scrollbar.vertical {
   width: 8px !important;
 }
 .diff-editor-container .monaco-editor .scrollbar.horizontal {
-  height: 8px !important;
+  display: none !important;
+  height: 0 !important;
 }
 .diff-editor-container .monaco-editor .scrollbar > .slider:hover {
-  background: rgba(144, 147, 153, 0.5) !important;
+  background: rgba(100, 116, 139, 0.55) !important;
+}
+
+.diff-editor-container .monaco-diff-editor .diffOverview,
+.diff-editor-container .monaco-editor .decorationsOverviewRuler {
+  display: none !important;
+}
+
+.diff-editor-container .monaco-editor,
+.diff-editor-container .monaco-editor-background,
+.diff-editor-container .monaco-editor .margin {
+  background: var(--el-bg-color) !important;
+}
+
+.diff-editor-container .monaco-editor .line-insert,
+.diff-editor-container .monaco-diff-editor .line-insert {
+  background-color: rgba(22, 163, 74, 0.22) !important;
+  border-color: rgba(22, 163, 74, 0.36) !important;
+  border-left: 3px solid rgba(22, 163, 74, 0.85) !important;
+}
+
+.diff-editor-container .monaco-editor .char-insert,
+.diff-editor-container .monaco-diff-editor .char-insert {
+  background-color: rgba(22, 163, 74, 0.36) !important;
+  border-color: rgba(22, 163, 74, 0.5) !important;
+  border-radius: 2px;
+}
+
+.diff-editor-container .monaco-editor .line-delete,
+.diff-editor-container .monaco-diff-editor .line-delete {
+  background-color: rgba(220, 38, 38, 0.24) !important;
+  border-color: rgba(220, 38, 38, 0.38) !important;
+  border-left: 3px solid rgba(220, 38, 38, 0.85) !important;
+}
+
+.diff-editor-container .monaco-editor .char-delete,
+.diff-editor-container .monaco-diff-editor .char-delete,
+.diff-editor-container .monaco-editor .inline-deleted-text {
+  background-color: rgba(220, 38, 38, 0.4) !important;
+  border-color: rgba(220, 38, 38, 0.54) !important;
+  border-radius: 2px;
+}
+
+.diff-editor-container .monaco-editor .inline-deleted-text {
+  text-decoration-color: rgba(185, 28, 28, 0.75) !important;
+}
+
+.diff-editor-container .monaco-editor .inline-added-margin-view-zone,
+.diff-editor-container .monaco-editor .gutter-insert,
+.diff-editor-container .monaco-diff-editor .gutter-insert {
+  background-color: rgba(22, 163, 74, 0.22) !important;
+}
+
+.diff-editor-container .monaco-editor .inline-deleted-margin-view-zone,
+.diff-editor-container .monaco-editor .gutter-delete,
+.diff-editor-container .monaco-diff-editor .gutter-delete {
+  background-color: rgba(220, 38, 38, 0.24) !important;
+}
+
+.diff-editor-container .monaco-editor .insert-sign,
+.diff-editor-container .monaco-diff-editor .insert-sign {
+  color: #15803d !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+
+.diff-editor-container .monaco-editor .delete-sign,
+.diff-editor-container .monaco-diff-editor .delete-sign {
+  color: #b91c1c !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+
+.diff-editor-container .monaco-editor .diff-hidden-lines .center,
+.diff-editor-container .monaco-editor .diff-hidden-lines-compact {
+  background: var(--el-fill-color-light) !important;
+  color: var(--nuist-gray-500) !important;
+}
+
+.diff-editor-container .monaco-editor .diff-unchanged-lines {
+  background: rgba(148, 163, 184, 0.08) !important;
 }
 </style>

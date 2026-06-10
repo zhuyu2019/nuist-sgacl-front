@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// Mock http module before imports
+// 导入 API 前先模拟 http 模块
 vi.mock('@/utils/http', () => ({
   default: {
     get: vi.fn(),
@@ -10,13 +10,14 @@ vi.mock('@/utils/http', () => ({
   }
 }))
 
-// Import API functions after mock is set up
+// mock 建立后再导入 API 函数
 const {
   fetchGetLatexProjectList,
   fetchGetLatexProjectDetail,
   fetchCreateLatexProject,
   fetchUpdateLatexProject,
   fetchDeleteLatexProject,
+  fetchGetLatexTemplateList,
   fetchGetLatexFileList,
   fetchCreateLatexFile,
   fetchUpdateLatexFile,
@@ -101,6 +102,20 @@ describe('LaTeX 编辑器 API 函数', () => {
     })
   })
 
+  describe('模板接口', () => {
+    it('fetchGetLatexTemplateList 调用 GET /api/latex/template/list', async () => {
+      const mockHttp = (await import('@/utils/http')).default
+      vi.mocked(mockHttp.get).mockResolvedValue([])
+
+      await fetchGetLatexTemplateList()
+
+      expect(mockHttp.get).toHaveBeenCalledTimes(1)
+      expect(mockHttp.get).toHaveBeenCalledWith({
+        url: '/api/latex/template/list'
+      })
+    })
+  })
+
   describe('文件接口', () => {
     it('fetchGetLatexFileList 调用 GET /api/latex/file/list', async () => {
       const mockHttp = (await import('@/utils/http')).default
@@ -180,17 +195,30 @@ describe('LaTeX 编辑器 API 函数', () => {
 
     it('fetchUploadLatexFile 调用 POST /api/latex/file/upload 并传递 FormData', async () => {
       const mockHttp = (await import('@/utils/http')).default
-      vi.mocked(mockHttp.post).mockResolvedValue({ id: 'f1' })
+      const uploadResult: Api.LatexManage.LatexFileItem = {
+        id: 'f1',
+        projectId: 'p1',
+        name: 'logo.png',
+        fileType: 'figure',
+        filePath: 'figures/logo.png',
+        fileUrl: '/files/user/1/latex/p1/figures/stored.png',
+        projectPath: 'figures/logo.png',
+        size: 1024,
+        createdAt: '',
+        updatedAt: ''
+      }
+      vi.mocked(mockHttp.post).mockResolvedValue(uploadResult)
 
       const formData = new FormData()
       formData.append('file', new Blob(['content']), 'main.tex')
-      await fetchUploadLatexFile(formData)
+      const result = await fetchUploadLatexFile(formData)
 
       expect(mockHttp.post).toHaveBeenCalledTimes(1)
       expect(mockHttp.post).toHaveBeenCalledWith({
         url: '/api/latex/file/upload',
         data: formData
       })
+      expect(result.projectPath).toBe('figures/logo.png')
     })
   })
 

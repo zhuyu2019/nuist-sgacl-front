@@ -62,6 +62,8 @@ const title = computed(() => props.segment.label || props.segment.agentName || '
 
 <style scoped lang="scss">
 .agent-block {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
   width: 100%;
 }
 

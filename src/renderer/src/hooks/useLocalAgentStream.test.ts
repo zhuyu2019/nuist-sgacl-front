@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createLocalAgentEventReplayGuard, parseSseBlocks } from './useLocalAgentStream'
+import {
+  DEFAULT_LOCAL_AGENT_TOOLS,
+  createLocalAgentEventReplayGuard,
+  parseSseBlocks
+} from './useLocalAgentStream'
 
 describe('useLocalAgentStream 事件流处理', () => {
   it('不会按内容去重 model.delta，避免重复换行和 Markdown 符号被吞掉', () => {
@@ -28,6 +32,27 @@ describe('useLocalAgentStream 事件流处理', () => {
     ).toBe(true)
   })
 
+  it('同一轮主 Agent 与子 Agent usage 不会被 replay 去重误吞', () => {
+    const guard = createLocalAgentEventReplayGuard('run-usage')
+
+    expect(guard.shouldAccept('model.usage', { runId: 'run-usage', round: 0 })).toBe(true)
+    expect(guard.shouldAccept('model.usage', { runId: 'run-usage', round: 0 })).toBe(false)
+    expect(
+      guard.shouldAccept('model.usage', {
+        runId: 'run-usage',
+        round: 0,
+        parentCallId: 'call-task'
+      })
+    ).toBe(true)
+    expect(
+      guard.shouldAccept('model.usage', {
+        runId: 'run-usage',
+        round: 0,
+        parentCallId: 'call-task'
+      })
+    ).toBe(false)
+  })
+
   it('按 SSE 标准合并同一事件块内的多行 data', () => {
     const text = [
       'event: model.delta',
@@ -43,5 +68,11 @@ describe('useLocalAgentStream 事件流处理', () => {
         data: { type: 'model.delta', runId: 'run-3', content: 'hello' }
       }
     ])
+  })
+
+  it('全局 Agent 默认包含 Reasonix 风格专用子 Agent 工具', () => {
+    expect(DEFAULT_LOCAL_AGENT_TOOLS).toEqual(
+      expect.arrayContaining(['task', 'explore', 'research', 'review', 'security_review'])
+    )
   })
 })

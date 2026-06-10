@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildContextManagedHistory } from '../src/components/core/ai/nuist-ai-workspace/composables/infra/context-history'
+import {
+  buildContextManagedHistory,
+  buildEstimatedContextSnapshot
+} from '../src/components/core/ai/nuist-ai-workspace/composables/infra/context-history'
 
 const convId = 'conv-context-history'
 
@@ -116,5 +119,40 @@ describe('AI 上下文压缩历史重建', () => {
       '第二轮',
       '第二轮回复'
     ])
+  })
+
+  it('构建本轮上下文预估，并保留上一轮更高的快照水位', () => {
+    const snapshot = buildEstimatedContextSnapshot({
+      history: [
+        { role: 'user', content: '上一轮问题' },
+        { role: 'assistant', content: '上一轮回答' }
+      ],
+      prompt: '继续',
+      systemPrompt: '系统提示',
+      contextWindowTokens: 10000,
+      previousContext: {
+        contextUsedTokens: 1200,
+        contextWindowTokens: 10000,
+        tokenPerChar: 0.25
+      }
+    })
+
+    expect(snapshot.contextUsedTokens).toBe(1200)
+    expect(snapshot.maxContextTokens).toBe(10000)
+    expect(snapshot.contextSnapshotStatus).toBe('previous')
+    expect(snapshot.estimatedTokens).toBeGreaterThan(0)
+  })
+
+  it('没有上一轮快照时使用本轮字符估算作为上下文水位', () => {
+    const snapshot = buildEstimatedContextSnapshot({
+      history: [{ role: 'user', content: 'a'.repeat(100) }],
+      prompt: 'b'.repeat(100),
+      contextWindowTokens: 1000
+    })
+
+    expect(snapshot.contextUsedTokens).toBe(snapshot.estimatedTokens)
+    expect(snapshot.contextUsedTokens).toBeGreaterThan(0)
+    expect(snapshot.contextSnapshotStatus).toBe('pending')
+    expect(snapshot.estimatedContextRatio).toBe(snapshot.contextUsedTokens / 1000)
   })
 })

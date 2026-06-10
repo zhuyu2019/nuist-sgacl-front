@@ -74,6 +74,7 @@ export interface ActiveToolApprovalItem {
   callId?: string
   name?: string
   label?: string
+  args?: Record<string, any>
   risk?: string
   readOnly?: boolean
 }
@@ -613,6 +614,7 @@ const collectApprovalCalls = (
           callId: call.id,
           name: call.name,
           label: call.label,
+          args: call.arguments || {},
           risk: call.risk,
           readOnly: call.readOnly
         })
@@ -644,7 +646,11 @@ export const collectPendingToolApprovals = (messages: any[]): ActiveToolApproval
             approvalId,
             callId: event.toolCallId,
             name: 'bash',
-            label: event.description || event.command || '终端命令'
+            label: event.description || event.command || '终端命令',
+            args: {
+              command: event.command,
+              workdir: event.workdir
+            }
           })
         } else {
           approvals.delete(approvalId)

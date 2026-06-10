@@ -2,7 +2,7 @@
   <aside class="context-usage-panel">
     <button class="context-usage-header" type="button" @click="collapsed = !collapsed">
       <div>
-        <strong>上下文与资源</strong>
+        <strong>上下文快照与资源</strong>
         <span>{{ contextSummaryText }}</span>
       </div>
       <div class="context-header-actions">
@@ -26,7 +26,7 @@
         </div>
         <div class="context-overview-meta">
           <div>
-            <span>当前快照</span>
+            <span>快照水位</span>
             <strong>{{ formatNumber(contextUsedTokens) }}</strong>
           </div>
           <div>
@@ -114,6 +114,7 @@ type ContextUsageDebug = {
   contextUsedTokens?: number
   contextWindowTokens?: number
   contextSource?: string
+  contextSnapshotStatus?: string
   estimatedContextTokens?: number
   contextRatio?: number
   runDurationMs?: number
@@ -142,6 +143,7 @@ const safeDebug = computed<Required<ContextUsageDebug>>(() => ({
   contextUsedTokens: Number(props.debug?.contextUsedTokens) || 0,
   contextWindowTokens: Number(props.debug?.contextWindowTokens) || 0,
   contextSource: String(props.debug?.contextSource || ''),
+  contextSnapshotStatus: String(props.debug?.contextSnapshotStatus || ''),
   estimatedContextTokens: Number(props.debug?.estimatedContextTokens) || 0,
   contextRatio: Number(props.debug?.contextRatio) || 0,
   runDurationMs: Number(props.debug?.runDurationMs) || 0,
@@ -167,12 +169,15 @@ const contextPercentText = computed(() => `${contextPercent.value.toFixed(1)}%`)
 const contextSummaryText = computed(() => {
   const used = contextUsedTokens.value
   const window = safeDebug.value.contextWindowTokens
-  if (used && window) return `当前上下文 ${formatNumber(used)} / ${formatNumber(window)}`
-  if (used) return `当前上下文 ${formatNumber(used)} tokens`
+  const label = safeDebug.value.contextSnapshotStatus === 'previous' ? '上一请求上下文' : '本轮上下文'
+  if (used && window) return `${label} ${formatNumber(used)} / ${formatNumber(window)}`
+  if (used) return `${label} ${formatNumber(used)} tokens`
   return '暂无上下文快照'
 })
 const contextSourceText = computed(() => {
   if (safeDebug.value.contextSource === 'usage') return '模型实测'
+  if (safeDebug.value.contextSnapshotStatus === 'pending') return '本轮预估'
+  if (safeDebug.value.contextSnapshotStatus === 'previous') return '上一快照'
   if (safeDebug.value.contextSource === 'estimate') return '字符估算'
   return '-'
 })
@@ -202,10 +207,10 @@ const contextColor = computed(() => {
 })
 
 const tokenItems = computed(() => [
-  { label: '累计输入', value: displayUsage.value.promptTokens, tone: 'prompt' },
-  { label: '累计输出', value: displayUsage.value.completionTokens, tone: 'completion' },
-  { label: '累计思考', value: displayUsage.value.reasoningTokens, tone: 'reasoning' },
-  { label: '累计总计', value: displayUsage.value.totalTokens, tone: 'total' }
+  { label: '会话输入', value: displayUsage.value.promptTokens, tone: 'prompt' },
+  { label: '会话输出', value: displayUsage.value.completionTokens, tone: 'completion' },
+  { label: '会话思考', value: displayUsage.value.reasoningTokens, tone: 'reasoning' },
+  { label: '会话总计', value: displayUsage.value.totalTokens, tone: 'total' }
 ])
 
 const usageTotal = computed(() => {

@@ -12,6 +12,14 @@ export interface ContextHistoryStats {
   compactedSummaryChars: number
 }
 
+export interface EstimatedContextSnapshotOptions {
+  history: LocalAgentHistoryMessage[]
+  prompt: string
+  systemPrompt?: string
+  contextWindowTokens?: number
+  previousContext?: Record<string, any>
+}
+
 type CompactionScope = 'auto' | 'global' | 'from' | 'upto'
 
 interface HistoryTurn {
@@ -33,6 +41,69 @@ const getMessageEvents = (message: any): any[] => {
   if (Array.isArray(message?.agentEvents)) return message.agentEvents
   if (Array.isArray(message?.runTrace?.events)) return message.runTrace.events
   return []
+}
+
+const DEFAULT_ESTIMATE_TOKEN_PER_CHAR = 0.28
+
+const toPositiveNumber = (value: unknown): number => {
+  const num = Number(value)
+  return Number.isFinite(num) && num > 0 ? num : 0
+}
+
+const getContextWindowTokens = (context: Record<string, any> = {}) =>
+  toPositiveNumber(context.maxContextTokens ?? context.contextWindowTokens ?? context.window)
+
+const getContextUsedTokens = (context: Record<string, any> = {}) =>
+  toPositiveNumber(
+    context.measuredPromptTokens ??
+      context.contextUsedTokens ??
+      context.used ??
+      context.estimatedTokens
+  )
+
+const resolveTokenPerChar = (context: Record<string, any> = {}) => {
+  const ratio = Number(context.tokenPerChar)
+  return Number.isFinite(ratio) && ratio > 0.05 && ratio < 2
+    ? ratio
+    : DEFAULT_ESTIMATE_TOKEN_PER_CHAR
+}
+
+export function buildEstimatedContextSnapshot(options: EstimatedContextSnapshotOptions) {
+  const previousContext = options.previousContext || {}
+  const systemPrompt = String(options.systemPrompt || '')
+  const prompt = String(options.prompt || '')
+  const history = Array.isArray(options.history) ? options.history : []
+  const messages = [
+    ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+    ...history,
+    { role: 'user', content: prompt }
+  ]
+  const charCount = messages.reduce((sum, message) => sum + String(message.content || '').length, 0)
+  const tokenPerChar = resolveTokenPerChar(previousContext)
+  const estimatedTokens = Math.ceil(charCount * tokenPerChar)
+  const previousUsedTokens = getContextUsedTokens(previousContext)
+  const previousWindowTokens = getContextWindowTokens(previousContext)
+  const maxContextTokens =
+    toPositiveNumber(options.contextWindowTokens) || previousWindowTokens || undefined
+  const contextUsedTokens = previousUsedTokens
+    ? Math.max(previousUsedTokens, estimatedTokens)
+    : estimatedTokens
+  const snapshotStatus =
+    previousUsedTokens && contextUsedTokens === previousUsedTokens ? 'previous' : 'pending'
+
+  return {
+    messageCount: messages.length,
+    charCount,
+    estimatedTokens,
+    contextUsedTokens,
+    measuredPromptTokens: undefined,
+    maxContextTokens,
+    estimatedContextRatio: maxContextTokens ? contextUsedTokens / maxContextTokens : undefined,
+    tokenPerChar,
+    tokenSource: 'estimate',
+    contextSnapshotStatus: snapshotStatus,
+    snapshotStatus
+  }
 }
 
 const eventData = (event: any) => {

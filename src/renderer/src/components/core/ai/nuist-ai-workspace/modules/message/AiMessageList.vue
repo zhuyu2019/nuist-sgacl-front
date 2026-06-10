@@ -35,7 +35,12 @@
 
     <div v-else class="messages-inner">
       <div
-        v-for="msg in messages"
+        v-if="shouldVirtualizeMessages && virtualTopSpacer > 0"
+        class="message-virtual-spacer"
+        :style="{ height: `${virtualTopSpacer}px` }"
+      />
+      <div
+        v-for="msg in renderedMessages"
         :key="msg.id"
         :data-message-id="msg.id"
         :class="['message-item', msg.role, { 'search-focused': msg.id === focusedMessageId }]"
@@ -86,10 +91,12 @@
                   <MessageAgentSegment
                     v-else-if="seg.type === 'agent'"
                     :segment="seg"
-                    :status="seg.result ? getSegmentToggleStatus(seg.showAgentDetail) : '执行中'"
+                    :status="
+                      seg.result ? getSegmentToggleStatus(isAgentExpanded(msg.id, seg)) : '执行中'
+                    "
                     :duration="seg.totalTime ? formatDuration(seg.totalTime * 1000) : ''"
-                    :expanded="Boolean(seg.showAgentDetail)"
-                    @toggle="seg.showAgentDetail = !seg.showAgentDetail"
+                    :expanded="isAgentExpanded(msg.id, seg)"
+                    @toggle="toggleAgentExpanded(msg.id, seg)"
                   />
                   <MessageToolSegment
                     v-else-if="seg.type === 'tool_group' && getGroupedToolCalls(seg).length"
@@ -163,75 +170,89 @@
             </button>
             <button type="button" @click="emit('stopStream')">停止生成</button>
           </div>
-          <div class="message-actions">
-            <slot name="actions" :message="msg">
-              <ElTooltip
-                v-for="action in getMessagePrimaryActions(msg)"
-                :key="action.key"
-                :content="action.label"
-                placement="top"
-                :show-after="300"
-              >
-                <NuistActionButton
-                  :icon="action.icon"
-                  :type="action.type || 'default'"
-                  :bordered="false"
-                  shape="rounded"
-                  :radius="compact ? 4 : 6"
-                  @click="handleMessageAction(action.key, msg)"
-                />
-              </ElTooltip>
-              <ElDropdown
-                v-if="getMessageMoreActions(msg).length"
-                trigger="click"
-                placement="top-start"
-                @command="(key: string) => handleMessageAction(key, msg)"
-              >
-                <NuistActionButton
-                  icon="ri:more-2-fill"
-                  :bordered="false"
-                  shape="rounded"
-                  :radius="compact ? 4 : 6"
-                />
-                <template #dropdown>
-                  <ElDropdownMenu class="message-action-menu">
-                    <ElDropdownItem
-                      v-for="action in getMessageMoreActions(msg)"
-                      :key="action.key"
-                      :command="action.key"
-                      :class="{ 'is-danger': action.type === 'danger' }"
-                    >
-                      <span class="message-action-menu__item">
-                        <NuistSvgIcon :icon="action.icon" :size="14" />
-                        <span>{{ action.label }}</span>
-                      </span>
-                    </ElDropdownItem>
-                  </ElDropdownMenu>
-                </template>
-              </ElDropdown>
-            </slot>
-            <template v-for="usage in [getMessageFooterUsage(msg)]" :key="`${msg.id}-usage`">
-              <div v-if="usage.totalTokens || msg.duration_ms" class="message-footer">
-                <span v-if="usage.promptTokens > 0" class="token-item token-prompt"
-                  >输入：{{ usage.promptTokens }}</span
+          <template v-for="actionState in [getMessageActionState(msg)]" :key="`${msg.id}-actions`">
+            <div class="message-actions">
+              <slot name="actions" :message="msg">
+                <ElTooltip
+                  v-for="action in actionState.primary"
+                  :key="action.key"
+                  :content="action.label"
+                  placement="top"
+                  :show-after="300"
                 >
-                <span v-if="usage.reasoningTokens > 0" class="token-item token-reasoning"
-                  >思考：{{ usage.reasoningTokens }}</span
+                  <NuistActionButton
+                    :icon="action.icon"
+                    :type="action.type || 'default'"
+                    :bordered="false"
+                    shape="rounded"
+                    :radius="compact ? 4 : 6"
+                    @click="handleMessageAction(action.key, msg)"
+                  />
+                </ElTooltip>
+                <ElDropdown
+                  v-if="actionState.more.length"
+                  trigger="click"
+                  placement="top-start"
+                  @command="(key: string) => handleMessageAction(key, msg)"
                 >
-                <span v-if="usage.completionTokens > 0" class="token-item token-completion"
-                  >输出：{{ Math.max(0, usage.completionTokens - usage.reasoningTokens) }}</span
+                  <NuistActionButton
+                    icon="ri:more-2-fill"
+                    :bordered="false"
+                    shape="rounded"
+                    :radius="compact ? 4 : 6"
+                  />
+                  <template #dropdown>
+                    <ElDropdownMenu class="message-action-menu">
+                      <ElDropdownItem
+                        v-for="action in actionState.more"
+                        :key="action.key"
+                        :command="action.key"
+                        :class="{ 'is-danger': action.type === 'danger' }"
+                      >
+                        <span class="message-action-menu__item">
+                          <NuistSvgIcon :icon="action.icon" :size="14" />
+                          <span>{{ action.label }}</span>
+                        </span>
+                      </ElDropdownItem>
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
+              </slot>
+              <div v-if="actionState.usage.totalTokens || msg.duration_ms" class="message-footer">
+                <span v-if="actionState.usage.promptTokens > 0" class="token-item token-prompt"
+                  >输入：{{ actionState.usage.promptTokens }}</span
                 >
-                <span v-if="usage.totalTokens > 0" class="token-item token-total"
-                  >总消耗：{{ usage.totalTokens }}</span
+                <span
+                  v-if="actionState.usage.reasoningTokens > 0"
+                  class="token-item token-reasoning"
+                  >思考：{{ actionState.usage.reasoningTokens }}</span
+                >
+                <span
+                  v-if="actionState.usage.completionTokens > 0"
+                  class="token-item token-completion"
+                  >输出：{{
+                    Math.max(
+                      0,
+                      actionState.usage.completionTokens - actionState.usage.reasoningTokens
+                    )
+                  }}</span
+                >
+                <span v-if="actionState.usage.totalTokens > 0" class="token-item token-total"
+                  >总消耗：{{ actionState.usage.totalTokens }}</span
                 >
                 <span v-if="msg.duration_ms" class="token-item token-duration"
                   >耗时：{{ formatDuration(msg.duration_ms) }}</span
                 >
               </div>
-            </template>
-          </div>
+            </div>
+          </template>
         </div>
       </div>
+      <div
+        v-if="shouldVirtualizeMessages && virtualBottomSpacer > 0"
+        class="message-virtual-spacer"
+        :style="{ height: `${virtualBottomSpacer}px` }"
+      />
     </div>
   </ElScrollbar>
 </template>
@@ -261,6 +282,7 @@ import {
   type ToolCallEventItem
 } from '../../composables/infra/message-events'
 import { getMessageTokenUsage } from '../../composables/infra/message-usage'
+import { isTaskToolName } from '../../composables/infra/tool-metadata'
 
 defineOptions({ name: 'AiMessageList' })
 
@@ -573,16 +595,94 @@ const getDisplayMessageEvents = (message: MessageItem): MessageEventItem[] => {
   return mergeToolGroupsByThinkingInterval(displayEvents)
 }
 
-const displayEventsByMessage = computed(() => {
-  const map = new Map<string, MessageEventItem[]>()
-  for (const message of props.messages) {
-    map.set(message.id, getDisplayMessageEvents(message))
-  }
-  return map
-})
+interface DisplayEventCacheEntry {
+  signature: string
+  events: MessageEventItem[]
+}
 
-const getResolvedDisplayEvents = (message: MessageItem): MessageEventItem[] =>
-  displayEventsByMessage.value.get(message.id) || []
+const displayEventCache = new Map<string, DisplayEventCacheEntry>()
+
+const getItemSignature = (item: any): string =>
+  [
+    item?.id || '',
+    item?.type || '',
+    item?.name || '',
+    item?.status || '',
+    item?.approvalId || '',
+    item?.askId || '',
+    item?.jobId || '',
+    String(item?.content || '').length,
+    String(item?.thinkingContent || '').length,
+    String(item?.result || '').length,
+    String(item?.agentResult || '').length,
+    String(item?.output || '').length,
+    String(item?.stdout || '').length,
+    String(item?.stderr || '').length,
+    Array.isArray(item?.calls) ? item.calls.length : 0,
+    Array.isArray(item?.subCalls) ? item.subCalls.length : 0,
+    Array.isArray(item?.agentMessages) ? item.agentMessages.length : 0,
+    item?.toolDuration || '',
+    item?.call?.id || '',
+    item?.call?.status || '',
+    String(item?.call?.result || '').length
+  ].join(':')
+
+const getListSignature = (items?: any[]): string => {
+  const list = Array.isArray(items) ? items : []
+  if (!list.length) return '0'
+  return `${list.length}:${list.map(getItemSignature).join('|')}`
+}
+
+const getMessageDisplaySignature = (message: MessageItem): string =>
+  [
+    aiSettingsStore.planMode ? 'plan' : 'normal',
+    message.id,
+    message.role,
+    String(message.content || '').length,
+    String(message.thinkingContent || '').length,
+    Array.isArray(message.citations) ? message.citations.length : 0,
+    message.showThinking === false ? 'hide-thinking' : 'show-thinking',
+    message.showToolCalls === false ? 'hide-tools' : 'show-tools',
+    getListSignature(message.events as any[]),
+    getListSignature(message.segments as any[]),
+    getListSignature(message.toolCalls as any[]),
+    getListSignature(message.toolRounds as any[])
+  ].join('|')
+
+const getResolvedDisplayEvents = (message: MessageItem): MessageEventItem[] => {
+  const signature = getMessageDisplaySignature(message)
+  const cached = displayEventCache.get(message.id)
+  if (cached?.signature === signature) return cached.events
+  const events = getDisplayMessageEvents(message)
+  displayEventCache.set(message.id, { signature, events })
+  return events
+}
+
+const cleanupMessageCaches = () => {
+  const activeIds = new Set(props.messages.map((message) => message.id))
+  for (const key of displayEventCache.keys()) {
+    if (!activeIds.has(key)) displayEventCache.delete(key)
+  }
+  for (const key of syntheticToolGroupMap.keys()) {
+    const messageId = key.split(':')[0]
+    if (!activeIds.has(messageId)) syntheticToolGroupMap.delete(key)
+  }
+  for (const state of [
+    agentExpandedState,
+    thinkingExpandedState,
+    toolGroupExpandedState,
+    toolItemExpandedState
+  ]) {
+    for (const key of Object.keys(state)) {
+      const messageId = key.split(':')[0]
+      if (!activeIds.has(messageId)) delete state[key]
+    }
+  }
+  for (const key of Array.from(userTouchedTimelineState)) {
+    const messageId = key.split(':')[0]
+    if (!activeIds.has(messageId)) userTouchedTimelineState.delete(key)
+  }
+}
 
 const getMessageFooterUsage = (message: MessageItem) => getMessageTokenUsage(message)
 
@@ -594,13 +694,27 @@ const aiSettingsStore = useAiSettingsStore()
 const scrollbarRef = ref<any>(null)
 const focusedMessageId = ref('')
 const stickToBottom = ref(true)
+const virtualScrollTop = ref(0)
+const virtualClientHeight = ref(0)
+const agentExpandedState = reactive<Record<string, boolean>>({})
 const toolGroupExpandedState = reactive<Record<string, boolean>>({})
 const toolItemExpandedState = reactive<Record<string, boolean>>({})
 const thinkingExpandedState = reactive<Record<string, boolean>>({})
+const userTouchedTimelineState = new Set<string>()
 let focusTimer: ReturnType<typeof setTimeout> | null = null
 let updateRafId: number | null = null
 let scrollRafId: number | null = null
+let scrollTrackRafId: number | null = null
+let contentResizeObserver: ResizeObserver | null = null
+let observedScrollView: Element | null = null
+let observedLastMessage: Element | null = null
 const BOTTOM_STICK_THRESHOLD = 120
+const TIMELINE_AUTO_COLLAPSE_THRESHOLD = 40
+const RECENT_TIMELINE_EXPAND_COUNT = 8
+const MESSAGE_VIRTUALIZE_THRESHOLD = 160
+const MESSAGE_VIRTUAL_OVERSCAN = 8
+const MESSAGE_MIN_ESTIMATED_HEIGHT = 96
+const MESSAGE_MAX_ESTIMATED_HEIGHT = 420
 
 const userAvatar = computed(() => userStore.info?.avatar || defaultUserAvatar)
 
@@ -613,6 +727,84 @@ const contextSettings = computed(() => {
 
 const aiAvatarSrc = computed(() => contextSettings.value.avatar || aiAvatar)
 
+const shouldVirtualizeMessages = computed(
+  () => props.messages.length > MESSAGE_VIRTUALIZE_THRESHOLD && !props.loading
+)
+
+const estimateMessageHeight = (message: MessageItem): number => {
+  if (message.role === 'user') {
+    const lines = Math.ceil(String(message.content || '').length / 72)
+    return clampMessageHeight(92 + lines * 18)
+  }
+
+  const contentLength = String(message.content || '').length
+  const eventCount =
+    (Array.isArray(message.events) ? message.events.length : 0) +
+    (Array.isArray(message.segments) ? message.segments.length : 0) +
+    (Array.isArray(message.toolCalls) ? message.toolCalls.length : 0)
+  const lines = Math.ceil(contentLength / 88)
+  return clampMessageHeight(128 + lines * 18 + Math.min(eventCount, 8) * 44)
+}
+
+const estimatedMessageHeights = computed(() => props.messages.map(estimateMessageHeight))
+
+const estimatedOffsets = computed(() => {
+  const offsets: number[] = []
+  let top = 0
+  for (const height of estimatedMessageHeights.value) {
+    offsets.push(top)
+    top += height
+  }
+  return offsets
+})
+
+const estimatedTotalHeight = computed(() =>
+  estimatedMessageHeights.value.reduce((total, height) => total + height, 0)
+)
+
+const virtualWindow = computed(() => {
+  const total = props.messages.length
+  if (!shouldVirtualizeMessages.value) {
+    return { start: 0, end: total, top: 0, bottom: 0 }
+  }
+
+  const scrollTop = Math.max(0, virtualScrollTop.value)
+  const viewportHeight = virtualClientHeight.value || 720
+  const offsets = estimatedOffsets.value
+  const heights = estimatedMessageHeights.value
+  let start = offsets.findIndex((offset, index) => offset + heights[index] >= scrollTop)
+  if (start < 0) start = Math.max(0, total - MESSAGE_VIRTUAL_OVERSCAN * 2)
+  let end = start
+  const visibleBottom = scrollTop + viewportHeight
+  while (end < total && offsets[end] <= visibleBottom) end += 1
+
+  start = Math.max(0, start - MESSAGE_VIRTUAL_OVERSCAN)
+  end = Math.min(total, Math.max(end + MESSAGE_VIRTUAL_OVERSCAN, start + 1))
+
+  const top = offsets[start] || 0
+  const renderedHeight = heights.slice(start, end).reduce((sum, height) => sum + height, 0)
+  const bottom = Math.max(0, estimatedTotalHeight.value - top - renderedHeight)
+  return { start, end, top, bottom }
+})
+
+const renderedMessages = computed(() =>
+  shouldVirtualizeMessages.value
+    ? props.messages.slice(virtualWindow.value.start, virtualWindow.value.end)
+    : props.messages
+)
+
+const virtualTopSpacer = computed(() => virtualWindow.value.top)
+const virtualBottomSpacer = computed(() => virtualWindow.value.bottom)
+
+const recentTimelineExpandedMessageIds = computed(() => {
+  if (props.messages.length <= TIMELINE_AUTO_COLLAPSE_THRESHOLD) return null
+  const ids = new Set<string>()
+  props.messages.slice(-RECENT_TIMELINE_EXPAND_COUNT).forEach((message) => ids.add(message.id))
+  if (props.streamingId) ids.add(props.streamingId)
+  if (focusedMessageId.value) ids.add(focusedMessageId.value)
+  return ids
+})
+
 const MESSAGE_ACTION_META: Record<MessageActionType, MessageActionItem> = {
   copy: { key: 'copy', label: '复制', icon: 'ri:file-copy-line' },
   regenerate: { key: 'regenerate', label: '重新生成', icon: 'ri:refresh-line' },
@@ -621,13 +813,32 @@ const MESSAGE_ACTION_META: Record<MessageActionType, MessageActionItem> = {
   compactFrom: { key: 'compactFrom', label: '从此处压缩', icon: 'ri:expand-diagonal-line' },
   compactUpto: { key: 'compactUpto', label: '压缩到此处', icon: 'ri:collapse-diagonal-line' },
   continue: { key: 'continue', label: '继续', icon: 'ri:play-list-add-line', type: 'primary' },
-  retryFailed: { key: 'retryFailed', label: '重试失败步骤', icon: 'ri:restart-line', type: 'warning' },
+  retryFailed: {
+    key: 'retryFailed',
+    label: '重试失败步骤',
+    icon: 'ri:restart-line',
+    type: 'warning'
+  },
   viewTrace: { key: 'viewTrace', label: '查看轨迹', icon: 'ri:route-line' },
-  addToNote: { key: 'addToNote', label: '加入笔记', icon: 'ri:sticky-note-add-line', type: 'success' },
+  addToNote: {
+    key: 'addToNote',
+    label: '加入笔记',
+    icon: 'ri:sticky-note-add-line',
+    type: 'success'
+  },
   insertToEditor: { key: 'insertToEditor', label: '插入正文', icon: 'ri:insert-row-bottom' },
   replaceSelection: { key: 'replaceSelection', label: '替换选区', icon: 'ri:swap-line' },
-  insertAfterSelection: { key: 'insertAfterSelection', label: '插入到后面', icon: 'ri:insert-row-bottom' },
-  previewDiff: { key: 'previewDiff', label: '预览 Diff', icon: 'ri:git-compare-line', type: 'primary' },
+  insertAfterSelection: {
+    key: 'insertAfterSelection',
+    label: '插入到后面',
+    icon: 'ri:insert-row-bottom'
+  },
+  previewDiff: {
+    key: 'previewDiff',
+    label: '预览 Diff',
+    icon: 'ri:git-compare-line',
+    type: 'primary'
+  },
   compileCheck: { key: 'compileCheck', label: '编译检查', icon: 'ri:bug-line', type: 'warning' },
   quote: { key: 'quote', label: '引用追问', icon: 'ri:chat-quote-line' },
   editResend: { key: 'editResend', label: '编辑后重发', icon: 'ri:edit-line' }
@@ -676,7 +887,9 @@ const hasFailedStep = (message: MessageItem): boolean => {
 }
 
 const hasWritableContext = computed(() => ['markdown', 'latex'].includes(props.contextType || ''))
-const isAgentMode = computed(() => aiSettingsStore.executionMode === 'agent' || aiSettingsStore.planMode)
+const isAgentMode = computed(
+  () => aiSettingsStore.executionMode === 'agent' || aiSettingsStore.planMode
+)
 const shouldUseAgentActions = computed(() => isAgentMode.value && props.contextType === 'global')
 
 const getMessagePrimaryActions = (message: MessageItem): MessageActionItem[] => {
@@ -737,6 +950,12 @@ const getMessageMoreActions = (message: MessageItem): MessageActionItem[] => {
   return toActions(keys)
 }
 
+const getMessageActionState = (message: MessageItem) => ({
+  primary: getMessagePrimaryActions(message),
+  more: getMessageMoreActions(message),
+  usage: getMessageFooterUsage(message)
+})
+
 const handleMessageAction = (action: string, message: MessageItem) => {
   const key = action as MessageActionType
   switch (key) {
@@ -772,6 +991,9 @@ const formatDuration = (ms: number): string => {
   const rs = s % 60
   return `${m}分${rs}s`
 }
+
+const clampMessageHeight = (height: number): number =>
+  Math.max(MESSAGE_MIN_ESTIMATED_HEIGHT, Math.min(MESSAGE_MAX_ESTIMATED_HEIGHT, height))
 
 const formatTime = (time?: string): string => {
   if (!time) return ''
@@ -939,7 +1161,7 @@ const resolveToolIcon = (tool?: ToolCallItem | string): string => {
   const label = String(tool?.label || '').toLowerCase()
   const haystack = `${name} ${category} ${label}`
 
-  if (name === 'task' || /agent|子\s*agent/.test(haystack)) return 'ri:robot-2-line'
+  if (isTaskToolName(name) || /agent|子\s*agent/.test(haystack)) return 'ri:robot-2-line'
   if (/terminal|shell|command|exec|命令|终端/.test(haystack)) return 'ri:terminal-box-line'
   if (/search|grep|glob|match|find|查询|搜索/.test(haystack)) return 'ri:search-line'
   if (/write|edit|multi_edit|patch|replace|apply|save|create|写入|编辑|修改/.test(haystack)) {
@@ -991,6 +1213,15 @@ const getThinkingStateKey = (messageId: string, seg: Segment): string => {
   return `${messageId}:${String(seg?.id || seg?._id || 'thinking')}`
 }
 
+const getAgentStateKey = (messageId: string, seg: Segment): string => {
+  return `${messageId}:${String(seg?.id || seg?._id || seg?.agentName || 'agent')}`
+}
+
+const shouldDefaultExpandTimeline = (messageId: string): boolean => {
+  const recentIds = recentTimelineExpandedMessageIds.value
+  return !recentIds || recentIds.has(messageId)
+}
+
 const isCurrentThinkingSegment = (message: MessageItem, seg: Segment): boolean => {
   if (message.id !== props.streamingId) return false
   const events = getResolvedDisplayEvents(message)
@@ -1001,14 +1232,31 @@ const isCurrentThinkingSegment = (message: MessageItem, seg: Segment): boolean =
 const isThinkingExpanded = (messageId: string, seg: Segment): boolean => {
   const key = getThinkingStateKey(messageId, seg)
   if (!(key in thinkingExpandedState)) {
-    thinkingExpandedState[key] = seg?.showThinking !== false
+    thinkingExpandedState[key] =
+      seg?.showThinking !== false && shouldDefaultExpandTimeline(messageId)
   }
   return Boolean(thinkingExpandedState[key])
 }
 
 const toggleThinkingExpanded = (messageId: string, seg: Segment) => {
   const key = getThinkingStateKey(messageId, seg)
+  userTouchedTimelineState.add(key)
   thinkingExpandedState[key] = !isThinkingExpanded(messageId, seg)
+}
+
+const isAgentExpanded = (messageId: string, seg: Segment): boolean => {
+  const key = getAgentStateKey(messageId, seg)
+  if (!(key in agentExpandedState)) {
+    agentExpandedState[key] =
+      Boolean(seg?.showAgentDetail) && shouldDefaultExpandTimeline(messageId)
+  }
+  return Boolean(agentExpandedState[key])
+}
+
+const toggleAgentExpanded = (messageId: string, seg: Segment) => {
+  const key = getAgentStateKey(messageId, seg)
+  userTouchedTimelineState.add(key)
+  agentExpandedState[key] = !isAgentExpanded(messageId, seg)
 }
 
 const getThinkingTitle = (message: MessageItem, seg: Segment): string => {
@@ -1024,13 +1272,15 @@ const getThinkingStatus = (message: MessageItem, seg: Segment): string => {
 const isToolGroupExpanded = (messageId: string, seg: Segment): boolean => {
   const key = getToolGroupStateKey(messageId, seg)
   if (!(key in toolGroupExpandedState)) {
-    toolGroupExpandedState[key] = seg?.showToolCalls !== false
+    toolGroupExpandedState[key] =
+      seg?.showToolCalls !== false && shouldDefaultExpandTimeline(messageId)
   }
   return Boolean(toolGroupExpandedState[key])
 }
 
 const toggleToolGroupExpanded = (messageId: string, seg: Segment) => {
   const key = getToolGroupStateKey(messageId, seg)
+  userTouchedTimelineState.add(key)
   toolGroupExpandedState[key] = !isToolGroupExpanded(messageId, seg)
 }
 
@@ -1044,7 +1294,48 @@ const isToolExpanded = (messageId: string, tc: ToolCallItem): boolean => {
 
 const toggleToolExpanded = (messageId: string, tc: ToolCallItem) => {
   const key = getToolItemStateKey(messageId, tc)
+  userTouchedTimelineState.add(key)
   toolItemExpandedState[key] = !isToolExpanded(messageId, tc)
+}
+
+const collapseTimelineStateByPrefix = (messageId: string) => {
+  const prefix = `${messageId}:`
+  for (const state of [
+    agentExpandedState,
+    thinkingExpandedState,
+    toolGroupExpandedState,
+    toolItemExpandedState
+  ]) {
+    for (const key of Object.keys(state)) {
+      if (key.startsWith(prefix)) state[key] = false
+    }
+  }
+  for (const key of Array.from(userTouchedTimelineState)) {
+    if (key.startsWith(prefix)) userTouchedTimelineState.delete(key)
+  }
+}
+
+const collapseMessageTimeline = (messageId: string) => {
+  const message = props.messages.find((item) => item.id === messageId)
+  collapseTimelineStateByPrefix(messageId)
+  if (!message) return
+
+  for (const seg of getResolvedDisplayEvents(message)) {
+    if (seg.type === 'thinking') {
+      thinkingExpandedState[getThinkingStateKey(messageId, seg)] = false
+      continue
+    }
+    if (seg.type === 'tool_group') {
+      toolGroupExpandedState[getToolGroupStateKey(messageId, seg)] = false
+      for (const call of getGroupedToolCalls(seg)) {
+        toolItemExpandedState[getToolItemStateKey(messageId, call)] = false
+      }
+      continue
+    }
+    if (seg.type === 'agent') {
+      agentExpandedState[getAgentStateKey(messageId, seg)] = false
+    }
+  }
 }
 
 const getToolTimelineStatus = (messageId: string, seg: Segment): string => {
@@ -1161,7 +1452,7 @@ const getNestedToolCalls = (tc: ToolCallItem): ToolCallItem[] =>
       )
     : []
 
-const isTaskToolCall = (tc: ToolCallItem): boolean => tc?.name === 'task'
+const isTaskToolCall = (tc: ToolCallItem): boolean => isTaskToolName(normalizeToolName(tc?.name))
 
 const shouldShowNestedPanel = (tc: ToolCallItem): boolean =>
   getNestedToolCalls(tc).length > 0 || isTaskToolCall(tc)
@@ -1351,7 +1642,7 @@ const isQuietTool = (tc: ToolCallItem): boolean => {
   }
   if (hasInlineToolDiff(tc) || tc.previewError) return false
   const name = normalizeToolName(tc.name)
-  if (name === 'ask' || name === 'task') return false
+  if (name === 'ask' || isTaskToolName(name)) return false
   if (isTerminalFamilyToolCall(tc)) return false
   return [
     'read_file',
@@ -1437,7 +1728,7 @@ const getToolSummary = (tc: ToolCallItem): string => {
     const count = getAskQuestionCount(tc)
     return count ? `询问用户 · ${count} 个问题` : '询问用户'
   }
-  if (name === 'task') {
+  if (isTaskToolName(name)) {
     const description = String(tc.arguments?.description || tc.label || '').trim()
     return description ? `子 Agent：${description}` : '子 Agent'
   }
@@ -1491,10 +1782,7 @@ const getToolMeta = (tc: ToolCallItem): string => {
   const parts: string[] = []
   const previewMeta = getToolPreviewMeta(tc)
   if (previewMeta && !parts.includes(previewMeta)) parts.push(previewMeta)
-  if (
-    tc.name === 'edit_file' ||
-    tc.name === 'multi_edit'
-  ) {
+  if (tc.name === 'edit_file' || tc.name === 'multi_edit') {
     const fileEditMeta = getFileEditStatusMeta(tc)
     if (fileEditMeta) parts.push(fileEditMeta)
   }
@@ -1573,14 +1861,36 @@ const getScrollWrap = () => {
     | undefined
 }
 
+const updateVirtualViewport = () => {
+  const wrap = getScrollWrap()
+  if (!wrap) return
+  virtualScrollTop.value = wrap.scrollTop
+  virtualClientHeight.value = wrap.clientHeight
+}
+
 const isNearBottom = (wrap: HTMLElement) => {
   return wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight <= BOTTOM_STICK_THRESHOLD
 }
 
 const handleScrollbarScroll = () => {
-  const wrap = getScrollWrap()
-  if (!wrap) return
-  stickToBottom.value = isNearBottom(wrap)
+  const updateStickState = () => {
+    const wrap = getScrollWrap()
+    if (!wrap) return
+    virtualScrollTop.value = wrap.scrollTop
+    virtualClientHeight.value = wrap.clientHeight
+    const nextStickToBottom = isNearBottom(wrap)
+    if (stickToBottom.value !== nextStickToBottom) {
+      stickToBottom.value = nextStickToBottom
+    }
+  }
+
+  updateStickState()
+  if (scrollTrackRafId != null) cancelAnimationFrame(scrollTrackRafId)
+  scrollTrackRafId = requestAnimationFrame(() => {
+    scrollTrackRafId = null
+    updateVirtualViewport()
+    updateStickState()
+  })
 }
 
 const scheduleScrollbarUpdate = () => {
@@ -1588,6 +1898,20 @@ const scheduleScrollbarUpdate = () => {
   updateRafId = requestAnimationFrame(() => {
     scrollbarRef.value?.update?.()
     updateRafId = null
+  })
+}
+
+const scheduleStickToBottom = (force = false) => {
+  if (!force && !stickToBottom.value) return
+  const wrap = getScrollWrap()
+  if (!wrap) return
+  if (scrollRafId) cancelAnimationFrame(scrollRafId)
+  scrollRafId = requestAnimationFrame(() => {
+    scheduleScrollbarUpdate()
+    wrap.scrollTop = wrap.scrollHeight
+    stickToBottom.value = true
+    updateVirtualViewport()
+    scrollRafId = null
   })
 }
 
@@ -1599,16 +1923,46 @@ const scrollToBottom = (force = false) => {
     if (!wrap) return
     if (!shouldScroll) {
       stickToBottom.value = isNearBottom(wrap)
+      updateVirtualViewport()
       return
     }
-    if (scrollRafId) cancelAnimationFrame(scrollRafId)
-    scrollRafId = requestAnimationFrame(() => {
-      scheduleScrollbarUpdate()
-      wrap.scrollTop = wrap.scrollHeight
-      stickToBottom.value = true
-      scrollRafId = null
-    })
+    scheduleStickToBottom(force)
   })
+}
+
+const refreshContentResizeObserver = () => {
+  if (typeof ResizeObserver === 'undefined') return
+  const wrap = getScrollWrap()
+  if (!wrap) return
+  if (!contentResizeObserver) {
+    contentResizeObserver = new ResizeObserver(() => {
+      scheduleScrollbarUpdate()
+      scheduleStickToBottom()
+      updateVirtualViewport()
+    })
+  }
+
+  const scrollView = wrap.querySelector('.ai-message-scroll-view')
+  if (observedScrollView !== scrollView) {
+    if (observedScrollView) contentResizeObserver.unobserve(observedScrollView)
+    observedScrollView = scrollView
+    if (observedScrollView) contentResizeObserver.observe(observedScrollView)
+  }
+
+  const messageItems = wrap.querySelectorAll('.message-item')
+  const lastMessage = messageItems.length ? messageItems[messageItems.length - 1] : null
+  if (observedLastMessage !== lastMessage) {
+    if (observedLastMessage) contentResizeObserver.unobserve(observedLastMessage)
+    observedLastMessage = lastMessage
+    if (observedLastMessage) contentResizeObserver.observe(observedLastMessage)
+  }
+}
+
+const disconnectContentResizeObserver = () => {
+  contentResizeObserver?.disconnect()
+  contentResizeObserver = null
+  observedScrollView = null
+  observedLastMessage = null
 }
 
 const scrollToMessage = (messageId?: string) => {
@@ -1617,9 +1971,18 @@ const scrollToMessage = (messageId?: string) => {
     scheduleScrollbarUpdate()
     const wrap = getScrollWrap()
     if (!wrap) return
+    const targetIndex = props.messages.findIndex((message) => message.id === messageId)
+    if (shouldVirtualizeMessages.value && targetIndex >= 0) {
+      const estimatedTop = estimatedOffsets.value[targetIndex] || 0
+      const nextTop = Math.max(0, estimatedTop - wrap.clientHeight * 0.22)
+      wrap.scrollTop = nextTop
+      virtualScrollTop.value = nextTop
+      virtualClientHeight.value = wrap.clientHeight
+      focusedMessageId.value = messageId
+    }
 
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
+      nextTick(() => requestAnimationFrame(() => {
         scheduleScrollbarUpdate()
         const target = Array.from(wrap.querySelectorAll<HTMLElement>('.message-item')).find(
           (el) => el.dataset.messageId === messageId
@@ -1638,7 +2001,7 @@ const scrollToMessage = (messageId?: string) => {
           }
           focusTimer = null
         }, 1800)
-      })
+      }))
     })
   })
 }
@@ -1740,6 +2103,49 @@ const latestMessageAutoScrollSignature = computed(() => {
 watch(latestMessageAutoScrollSignature, () => scrollToBottom(), { flush: 'post' })
 
 watch(
+  () => [props.messages.length, props.messages[props.messages.length - 1]?.id || ''] as const,
+  () =>
+    nextTick(() => {
+      updateVirtualViewport()
+      refreshContentResizeObserver()
+    }),
+  { flush: 'post', immediate: true }
+)
+
+watch(() => props.messages.map((message) => message.id).join('|'), cleanupMessageCaches, {
+  flush: 'post'
+})
+
+watch(
+  () => props.messages.length,
+  () => {
+    const recentIds = recentTimelineExpandedMessageIds.value
+    if (!recentIds) return
+    for (const state of [agentExpandedState, thinkingExpandedState, toolGroupExpandedState]) {
+      for (const key of Object.keys(state)) {
+        const messageId = key.split(':')[0]
+        if (userTouchedTimelineState.has(key)) continue
+        if (!recentIds.has(messageId)) state[key] = false
+      }
+    }
+  },
+  { flush: 'post' }
+)
+
+watch(
+  () => props.streamingId,
+  (streamingId, previousStreamingId) => {
+    if (!previousStreamingId || previousStreamingId === streamingId) return
+    nextTick(() => {
+      collapseMessageTimeline(previousStreamingId)
+      scheduleScrollbarUpdate()
+      updateVirtualViewport()
+    })
+  },
+  { flush: 'post' }
+)
+
+watch(
   () => props.messages.length,
   () => scrollToBottom(true),
   { flush: 'post' }
@@ -1767,6 +2173,8 @@ onUnmounted(() => {
   if (focusTimer) clearTimeout(focusTimer)
   if (updateRafId) cancelAnimationFrame(updateRafId)
   if (scrollRafId) cancelAnimationFrame(scrollRafId)
+  if (scrollTrackRafId) cancelAnimationFrame(scrollTrackRafId)
+  disconnectContentResizeObserver()
 })
 </script>
 
@@ -1891,7 +2299,14 @@ onUnmounted(() => {
     flex-direction: column;
   }
 
+  .message-virtual-spacer {
+    flex: 0 0 auto;
+    pointer-events: none;
+  }
+
   .message-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 180px;
     display: flex;
     gap: 12px;
     margin-bottom: 24px;
@@ -1901,15 +2316,16 @@ onUnmounted(() => {
       box-shadow 0.25s ease;
 
     &.search-focused {
+      content-visibility: visible;
       background: var(--el-color-primary-light-9);
       box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset;
     }
 
-      &.user {
-        flex-direction: row-reverse;
-        .message-content {
-          align-items: flex-end;
-          flex: 0 1 auto;
+    &.user {
+      flex-direction: row-reverse;
+      .message-content {
+        align-items: flex-end;
+        flex: 0 1 auto;
         width: auto;
         max-width: min(760px, calc(100% - 48px));
         min-width: 0;
@@ -1928,12 +2344,14 @@ onUnmounted(() => {
         align-self: flex-end;
         width: auto;
         justify-content: flex-end;
-          padding-right: 8px;
-          padding-left: 0;
-        }
+        padding-right: 8px;
+        padding-left: 0;
       }
+    }
 
     &.assistant {
+      contain-intrinsic-size: auto 260px;
+
       .message-content {
         min-width: min(360px, 100%);
       }
@@ -2106,6 +2524,8 @@ onUnmounted(() => {
     }
 
     &.user {
+      contain-intrinsic-size: auto 96px;
+
       .message-content {
         width: fit-content;
       }

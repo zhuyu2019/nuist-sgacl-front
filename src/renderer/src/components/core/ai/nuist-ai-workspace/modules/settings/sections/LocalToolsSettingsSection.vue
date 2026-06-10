@@ -39,10 +39,47 @@
     <div v-else class="empty-panel">
       本地 Agent 暂未返回工具列表，启动后点击刷新模型状态会重新读取。
     </div>
+
+    <div class="rule-panel">
+      <div class="tool-group-title">通用权限规则</div>
+      <div class="rule-columns">
+        <div v-for="group in ruleGroups" :key="group.decision" class="rule-column">
+          <div class="rule-column__header">
+            <span>{{ group.label }}</span>
+            <ElTag size="small" effect="plain" :type="group.tagType">{{ group.rules.length }}</ElTag>
+          </div>
+          <div class="rule-add">
+            <ElInput
+              v-model="ruleDrafts[group.decision]"
+              size="small"
+              :placeholder="group.placeholder"
+              clearable
+              @keydown.enter.prevent="addRule(group.decision)"
+            />
+            <ElButton size="small" :icon="Plus" @click="addRule(group.decision)" />
+          </div>
+          <div v-if="group.rules.length" class="rule-tags">
+            <ElTag
+              v-for="rule in group.rules"
+              :key="rule"
+              closable
+              effect="plain"
+              :type="group.tagType"
+              @close="store.removeToolPermissionRule(group.decision, rule)"
+            >
+              {{ rule }}
+            </ElTag>
+          </div>
+          <div v-else class="rule-empty">暂无规则</div>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { Plus } from '@element-plus/icons-vue'
+import { useAiSettingsStore, type PermissionDecision } from '@/store/modules/aiSettings'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import type { ToolGroup } from '../../../types/settings'
 
@@ -54,6 +91,44 @@ defineProps<{
   workspaceLabel: string
   toolGroups: ToolGroup[]
 }>()
+
+const store = useAiSettingsStore()
+const ruleDrafts = reactive<Record<PermissionDecision, string>>({
+  allow: '',
+  ask: '',
+  deny: ''
+})
+
+const ruleGroups = computed(() => [
+  {
+    decision: 'allow' as const,
+    label: '允许',
+    tagType: 'success' as const,
+    placeholder: 'bash(git status*)',
+    rules: store.toolPermissionRules.allow
+  },
+  {
+    decision: 'ask' as const,
+    label: '询问',
+    tagType: 'warning' as const,
+    placeholder: 'write_file(src/*)',
+    rules: store.toolPermissionRules.ask
+  },
+  {
+    decision: 'deny' as const,
+    label: '拒绝',
+    tagType: 'danger' as const,
+    placeholder: 'bash(git push*)',
+    rules: store.toolPermissionRules.deny
+  }
+])
+
+function addRule(decision: PermissionDecision) {
+  const value = ruleDrafts[decision].trim()
+  if (!value) return
+  store.addToolPermissionRule(decision, value)
+  ruleDrafts[decision] = ''
+}
 </script>
 
 <style scoped lang="scss">
@@ -162,5 +237,76 @@ defineProps<{
   border: 1px dashed var(--el-border-color);
   border-radius: 8px;
   background: var(--el-fill-color-extra-light);
+}
+
+.rule-panel {
+  margin-top: 14px;
+}
+
+.rule-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rule-column {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-fill-color-extra-light);
+}
+
+.rule-column__header,
+.rule-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-column__header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--el-text-color-primary);
+}
+
+.rule-add {
+  :deep(.el-button) {
+    width: 28px;
+    padding: 0;
+  }
+}
+
+.rule-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  :deep(.el-tag) {
+    max-width: 100%;
+    border-radius: 7px;
+
+    .el-tag__content {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+.rule-empty {
+  margin-top: 8px;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .tool-state-grid,
+  .rule-columns {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

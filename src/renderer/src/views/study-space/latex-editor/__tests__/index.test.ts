@@ -10,11 +10,13 @@ import { mount } from '@vue/test-utils'
 const mockFetchList = vi.hoisted(() => vi.fn())
 const mockFetchCreate = vi.hoisted(() => vi.fn())
 const mockFetchDelete = vi.hoisted(() => vi.fn())
+const mockFetchTemplateList = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api/latex-manage', () => ({
   fetchGetLatexProjectList: mockFetchList,
   fetchCreateLatexProject: mockFetchCreate,
-  fetchDeleteLatexProject: mockFetchDelete
+  fetchDeleteLatexProject: mockFetchDelete,
+  fetchGetLatexTemplateList: mockFetchTemplateList
 }))
 
 // ── Mock useTable ──
@@ -60,7 +62,12 @@ function createWrapper() {
           template: '<div class="nuist-table-header"><slot name="left" /></div>'
         },
         NuistTable: { template: '<div class="nuist-table" />' },
+        TemplateManageDialog: {
+          props: ['visible'],
+          template: '<div v-if="visible" class="template-manage-dialog" />'
+        },
         NuistSearchBar: { template: '<div class="nuist-search-bar" />' },
+        ElButton: { template: '<button @click="$emit(\'click\')"><slot /></button>' },
         ElCard: { template: '<div class="el-card"><slot /></div>' },
         ElSpace: { template: '<div class="el-space"><slot /></div>' }
       },
@@ -85,6 +92,21 @@ describe('LatexEditorManage', () => {
   it('渲染包含创建按钮区域', () => {
     const wrapper = createWrapper()
     expect(wrapper.find('.nuist-table-header').exists()).toBe(true)
+  })
+
+  it('渲染模板管理按钮', () => {
+    const wrapper = createWrapper()
+    expect(wrapper.text()).toContain('模板管理')
+  })
+
+  it('点击模板管理按钮后显示模板管理弹窗', async () => {
+    const wrapper = createWrapper()
+    const templateButton = wrapper.findAll('button').find((button) => button.text() === '模板管理')
+    expect(templateButton).toBeTruthy()
+
+    await templateButton?.trigger('click')
+
+    expect(wrapper.find('.template-manage-dialog').exists()).toBe(true)
   })
 
   it('渲染 NuistTable 组件', () => {

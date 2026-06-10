@@ -84,6 +84,10 @@ declare namespace Api {
       fileType: 'dir' | 'file' | 'latex' | 'bib' | 'cls' | 'sty' | 'figure'
       /** 文件路径（相对项目根） */
       filePath: string
+      /** 静态文件访问 URL（图片等二进制文件使用） */
+      fileUrl?: string
+      /** 项目内相对路径，用于 LaTeX 引用 */
+      projectPath?: string
       /** 文件大小（字节） */
       size: number
       /** 创建时间 */
@@ -104,6 +108,10 @@ declare namespace Api {
       fileType: 'dir' | 'file' | 'latex' | 'bib' | 'cls' | 'sty' | 'figure'
       /** 文件路径 */
       filePath: string
+      /** 静态文件访问 URL（图片等二进制文件使用） */
+      fileUrl?: string
+      /** 项目内相对路径，用于 LaTeX 引用 */
+      projectPath?: string
       /** 子节点 */
       children: LatexFileTreeNode[]
     }
@@ -222,6 +230,8 @@ declare namespace Api {
       title: string
       /** 模板描述 */
       description: string
+      /** 模板初始化文件数量 */
+      fileCount?: number
     }
 
     /** LaTeX 编译请求参数 */

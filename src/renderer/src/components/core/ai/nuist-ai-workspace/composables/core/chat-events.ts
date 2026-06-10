@@ -62,6 +62,7 @@ export function projectLocalAiEventsToMessages(
     contextUsedTokens: 0,
     contextWindowTokens: 0,
     contextSource: '',
+    contextSnapshotStatus: '',
     estimatedContextTokens: 0,
     contextRatio: 0,
     runDurationMs: 0,

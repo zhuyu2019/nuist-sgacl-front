@@ -14,6 +14,7 @@ export interface ChatControllerDebugState {
   contextUsedTokens?: number
   contextWindowTokens?: number
   contextSource?: string
+  contextSnapshotStatus?: string
   estimatedContextTokens: number
   contextRatio: number
   runDurationMs: number
@@ -48,7 +49,12 @@ export type ChatControllerAction =
   | { type: 'tool.ask.resolved'; ask: any }
   | { type: 'approval.patch'; approvalId: string; callId?: string; patch: Record<string, any> }
   | { type: 'ask.patch'; askId: string; callId?: string; patch: Record<string, any> }
-  | { type: 'usage'; usage: Record<string, any>; context?: Record<string, any> }
+  | {
+      type: 'usage'
+      usage: Record<string, any>
+      context?: Record<string, any>
+      meta?: Record<string, any>
+    }
   | { type: 'agent.chunk'; chunk: any }
   | {
       type: 'run.completed'

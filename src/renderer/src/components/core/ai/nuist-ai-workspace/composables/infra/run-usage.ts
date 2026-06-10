@@ -1,8 +1,6 @@
 export function getUsageReasoningTokens(usage: Record<string, any>) {
   return (
-    Number(usage.reasoning_tokens) ||
-    Number(usage.completion_tokens_details?.reasoning_tokens) ||
-    0
+    Number(usage.reasoning_tokens) || Number(usage.completion_tokens_details?.reasoning_tokens) || 0
   )
 }
 
@@ -79,6 +77,60 @@ export function getContextUsedTokens(
         context.estimatedTokens
     ) || 0
   )
+}
+
+export function hasMeasuredContextTokens(context: Record<string, any> = {}) {
+  return (
+    Number(context.measuredPromptTokens) > 0 ||
+    String(context.tokenSource || '') === 'usage' ||
+    String(context.contextSnapshotStatus || context.snapshotStatus || '') === 'measured'
+  )
+}
+
+export function mergeContextSnapshot(
+  previousContext: Record<string, any> = {},
+  incomingContext: Record<string, any> = {},
+  usage: Record<string, any> = {}
+) {
+  const incoming = incomingContext || {}
+  const previous = previousContext || {}
+  const incomingUsedTokens = getContextUsedTokens(incoming, usage)
+  const previousUsedTokens = getContextUsedTokens(previous)
+  const incomingMeasured =
+    hasMeasuredContextTokens(incoming) || Number(usage.prompt_tokens ?? usage.input_tokens) > 0
+  const shouldPreservePreviousWaterline =
+    !incomingMeasured && previousUsedTokens > 0 && incomingUsedTokens < previousUsedTokens
+  const contextUsedTokens = shouldPreservePreviousWaterline
+    ? previousUsedTokens
+    : incomingUsedTokens || previousUsedTokens
+  const windowTokens =
+    getContextWindowTokens(incoming) || getContextWindowTokens(previous) || undefined
+  const nextContext: Record<string, any> = {
+    ...previous,
+    ...incoming,
+    contextUsedTokens,
+    maxContextTokens: windowTokens,
+    measuredPromptTokens: incomingMeasured
+      ? Number(incoming.measuredPromptTokens ?? usage.prompt_tokens ?? usage.input_tokens) ||
+        undefined
+      : undefined,
+    tokenSource: incomingMeasured ? 'usage' : incoming.tokenSource || 'estimate',
+    contextSnapshotStatus: incomingMeasured
+      ? 'measured'
+      : shouldPreservePreviousWaterline
+        ? 'previous'
+        : incoming.contextSnapshotStatus || incoming.snapshotStatus || 'estimated',
+    snapshotStatus: incomingMeasured
+      ? 'measured'
+      : shouldPreservePreviousWaterline
+        ? 'previous'
+        : incoming.snapshotStatus || incoming.contextSnapshotStatus || 'estimated'
+  }
+  nextContext.estimatedContextRatio =
+    windowTokens && contextUsedTokens
+      ? contextUsedTokens / windowTokens
+      : Number(nextContext.estimatedContextRatio) || undefined
+  return nextContext
 }
 
 export function aggregateUsageRounds(usageList: Record<string, any>[]) {

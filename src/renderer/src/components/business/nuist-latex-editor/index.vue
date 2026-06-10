@@ -8,6 +8,7 @@
         :main-file="projectMainFile"
         :ref="(el: any) => { if (el) fileTreeComponent = el }"
         @select-file="onSelectFile"
+        @insert-image-reference="insertImageReference"
         @tree-changed="onLatexTreeChanged"
         @file-deleted="handleLatexFilesDeleted"
         @set-main-file="handleSetMainFileFromTree"
@@ -42,10 +43,15 @@
       </ElTooltip>
       <ElDivider direction="vertical" />
       <ElTooltip :content="compileTargetTooltip" placement="bottom" :show-after="500">
-        <span class="compile-target-pill" :class="{ 'is-current-file': compileTargetIsCurrentFile }">
+        <button
+          type="button"
+          class="compile-target-pill"
+          :class="{ 'is-current-file': compileTargetIsCurrentFile }"
+          @click.stop="openMainFileDialog"
+        >
           <NuistSvgIcon icon="ri:file-paper-2-line" />
           <span>{{ compileTargetLabel }}</span>
-        </span>
+        </button>
       </ElTooltip>
       <ElTooltip content="编译主文件 (Ctrl+B)" placement="bottom" :show-after="500">
         <span @click.stop="handleCompile()">
@@ -55,18 +61,17 @@
           />
         </span>
       </ElTooltip>
-      <ElTooltip content="编译选项" placement="bottom" :show-after="500">
+      <ElTooltip content="更多编译操作" placement="bottom" :show-after="500">
         <ElDropdown trigger="click" @command="handleCompileCommand">
           <span>
             <NuistIconButton icon="ri:arrow-down-s-line" />
           </span>
           <template #dropdown>
             <ElDropdownMenu>
-              <ElDropdownItem command="main">编译主文件</ElDropdownItem>
+              <ElDropdownItem command="selectAndCompile">选择主文件并编译</ElDropdownItem>
               <ElDropdownItem command="current" :disabled="!currentFileIsTex">
                 将当前文件设为主文件并编译
               </ElDropdownItem>
-              <ElDropdownItem command="settings">主文件设置</ElDropdownItem>
             </ElDropdownMenu>
           </template>
         </ElDropdown>
@@ -98,12 +103,6 @@
           <NuistIconButton icon="ri:add-circle-line" />
         </span>
       </ElTooltip>
-      <ElDivider direction="vertical" />
-      <ElTooltip content="主文件设置" placement="bottom" :show-after="500">
-        <span @click="openMainFileDialog">
-          <NuistIconButton icon="ri:file-settings-line" />
-        </span>
-      </ElTooltip>
       <ElTooltip content="插入常用结构" placement="bottom" :show-after="500">
         <ElDropdown trigger="click" @command="insertLatexStructure">
           <span>
@@ -125,16 +124,6 @@
       <ElTooltip content="插入图片" placement="bottom" :show-after="500">
         <span @click="triggerImageUpload">
           <NuistIconButton icon="ri:image-add-line" />
-        </span>
-      </ElTooltip>
-      <ElTooltip content="刷新 PDF 预览" placement="bottom" :show-after="500">
-        <span @click.stop="refreshPdfPreview">
-          <NuistIconButton icon="ri:refresh-line" />
-        </span>
-      </ElTooltip>
-      <ElTooltip content="打开 PDF" placement="bottom" :show-after="500">
-        <span @click.stop="openPdfPreview">
-          <NuistIconButton icon="ri:file-pdf-2-line" />
         </span>
       </ElTooltip>
       <ElTooltip content="AI 助手" placement="bottom" :show-after="500">
@@ -227,23 +216,58 @@
   :close-on-click-modal="false"
   class="compile-error-dialog"
 >
-  <div class="compile-error-body">
-    <div v-if="compileErrorLocations.length" class="compile-error-summary">
-      <button
-        v-for="(item, index) in compileErrorLocations"
-        :key="`${item.filePath || 'current'}-${item.line}-${index}`"
-        type="button"
-        class="compile-error-item"
-        @click="jumpToCompileError(item)"
-      >
-        <span class="compile-error-location">
-          {{ item.filePath || currentFilePath || currentFileName }}:{{ item.line }}
-        </span>
-        <span class="compile-error-message">{{ item.message }}</span>
-      </button>
+  <ElScrollbar class="compile-error-scrollbar" max-height="400px">
+    <div v-if="showCompileErrorOverview" class="compile-error-overview">
+      <section class="compile-diagnosis-card">
+        <div class="compile-diagnosis-heading">
+          <span class="compile-section-title">主要问题</span>
+          <strong>{{ compileDiagnosis.title }}</strong>
+          <p>{{ compileDiagnosis.description }}</p>
+        </div>
+        <div v-if="compileDiagnosis.suggestions.length" class="compile-fix-block">
+          <span class="compile-section-title">建议修复</span>
+          <ul>
+            <li v-for="suggestion in compileDiagnosis.suggestions" :key="suggestion">
+              {{ suggestion }}
+            </li>
+          </ul>
+          <code v-if="compileDiagnosis.code" class="compile-fix-code">{{ compileDiagnosis.code }}</code>
+        </div>
+      </section>
+
+      <div class="compile-error-detail">
+        <section v-if="compileErrorLocations.length" class="compile-error-section">
+          <span class="compile-section-title">错误位置</span>
+          <button
+            v-for="(item, index) in compileErrorLocations"
+            :key="`${item.filePath || 'current'}-${item.line}-${index}`"
+            type="button"
+            class="compile-error-item"
+            @click="jumpToCompileError(item)"
+          >
+            <span class="compile-error-location">
+              {{ item.filePath || currentFilePath || currentFileName }}:{{ item.line }}
+            </span>
+            <span class="compile-error-message">{{ item.message }}</span>
+            <span class="compile-error-action">跳转</span>
+          </button>
+        </section>
+
+        <section class="compile-raw-section">
+          <button
+            type="button"
+            class="compile-raw-toggle"
+            @click="compileRawLogVisible = !compileRawLogVisible"
+          >
+            <span>{{ compileRawLogVisible ? '收起完整日志' : '查看完整日志' }}</span>
+            <NuistSvgIcon :icon="compileRawLogVisible ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'" />
+          </button>
+          <pre v-if="compileRawLogVisible" class="compile-error-log">{{ compileErrorLog }}</pre>
+        </section>
+      </div>
     </div>
-    <pre class="compile-error-log">{{ compileErrorLog }}</pre>
-  </div>
+    <pre v-else class="compile-error-log is-standalone">{{ compileErrorLog }}</pre>
+  </ElScrollbar>
   <template #footer>
     <ElButton @click="handleCopyError">复制错误信息</ElButton>
     <ElButton type="primary" @click="compileErrorVisible = false">确定</ElButton>
@@ -425,6 +449,7 @@ const compileLog = ref<string | null>(null)
 /** 编译错误弹框 */
 const compileErrorVisible = ref(false)
 const compileErrorLog = ref('')
+const compileRawLogVisible = ref(false)
 const autoCompileEnabled = ref(false)
 
 interface CompileErrorLocation {
@@ -433,6 +458,13 @@ interface CompileErrorLocation {
   column?: number
   message: string
   raw: string
+}
+
+interface CompileDiagnosis {
+  title: string
+  description: string
+  suggestions: string[]
+  code?: string
 }
 
 interface LatexFileEntry {
@@ -664,7 +696,9 @@ const handleImageUpload = async (payload: Event | File) => {
       formData.append('parent_id', parentId)
     }
     const result = await fetchUploadLatexFile(formData)
-    const fileName = (result as any).name || file.name
+    const imagePath = normalizeProjectPath(result.projectPath || result.filePath || result.name || file.name)
+    await fileTreeComponent.value?.loadFileTree?.()
+    syncLatexFileEntriesFromTree()
 
     // 在 Monaco 编辑器光标位置插入 \includegraphics
     const editor = editorRef.value?.getEditor?.()
@@ -678,7 +712,7 @@ const handleImageUpload = async (payload: Event | File) => {
           selection.positionColumn
         )
         editor.executeEdits('image-upload', [
-          { range, text: `\\includegraphics{${fileName}}\n`, forceMoveMarkers: true }
+          { range, text: `\\includegraphics{${imagePath}}\n`, forceMoveMarkers: true }
         ])
         editor.focus()
       }
@@ -719,6 +753,12 @@ onMounted(async () => {
 })
 
 const compileDialogTitle = computed(() => (compileStatus.value === 'error' ? '编译失败' : '编译日志'))
+
+const showCompileErrorOverview = computed(() => compileStatus.value === 'error' && Boolean(compileErrorLog.value.trim()))
+
+const compileDiagnosis = computed<CompileDiagnosis>(() =>
+  buildCompileDiagnosis(compileErrorLog.value, compileErrorLocations.value)
+)
 
 const currentNormalizedFilePath = computed(() =>
   normalizeProjectPath(currentFilePath.value || currentFileName.value)
@@ -774,9 +814,9 @@ const compileTargetLabel = computed(() => {
 
 const compileTargetTooltip = computed(() => {
   const target = compileTargetPath.value
-  if (!target) return '未设置主文件，编译时会引导选择'
-  if (compileTargetIsCurrentFile.value) return `当前会编译「${target}」`
-  return `当前会编译主文件「${target}」，不是正在编辑的「${currentNormalizedFilePath.value}」`
+  if (!target) return '点击选择主文件，编译时也会自动引导选择'
+  if (compileTargetIsCurrentFile.value) return `当前会编译「${target}」，点击可切换主文件`
+  return `当前会编译主文件「${target}」，点击可切换主文件`
 })
 
 onBeforeUnmount(() => {
@@ -1263,8 +1303,44 @@ function compactCompileMessage(message: string): string {
   return text
 }
 
+function normalizeCompileLog(log: string): string {
+  return log.replace(/([/\\][^\r\n]*?\.t)\s*\r?\n\s*(ex(?::\d+)?)/g, '$1$2')
+}
+
+function mapCompileLogFilePath(rawFile?: string): string | undefined {
+  const normalized = normalizeProjectPath(rawFile)
+  if (!normalized) return resolveCompileErrorFilePath(rawFile)
+
+  const tempProjectMatch = normalized.match(/\/latex_[^/]+\/(.+\.tex)$/i)
+  if (tempProjectMatch?.[1]) {
+    return resolveCompileErrorFilePath(tempProjectMatch[1])
+  }
+
+  const entries = projectTextFileEntries.value.length ? projectTextFileEntries.value : getTextFileEntries()
+  const looksLikeTruncatedTempPath = /\.tex$/i.test(normalized) && entries.some((item) => {
+    const itemPath = normalizeProjectPath(item.path)
+    return itemPath.endsWith(normalized) && itemPath !== normalized
+  })
+  if (looksLikeTruncatedTempPath) return undefined
+
+  const matched = entries.find((item) => {
+    const itemPath = normalizeProjectPath(item.path)
+    return normalized === itemPath || normalized.endsWith(`/${itemPath}`)
+  })
+  if (matched) return matched.path
+
+  const basename = normalized.split('/').pop()
+  if (basename) {
+    const sameName = entries.filter((item) => normalizeProjectPath(item.path).split('/').pop() === basename)
+    if (sameName.length === 1) return sameName[0].path
+  }
+
+  if (/[A-Za-z]:\//.test(normalized) || normalized.includes('/AppData/Local/Temp/')) return undefined
+  return resolveCompileErrorFilePath(rawFile)
+}
+
 function parseCompileErrorLog(log: string): CompileErrorLocation[] {
-  const lines = log.split(/\r?\n/)
+  const lines = normalizeCompileLog(log).split(/\r?\n/)
   const errors: CompileErrorLocation[] = []
   let pendingMessage = ''
 
@@ -1278,8 +1354,10 @@ function parseCompileErrorLog(log: string): CompileErrorLocation[] {
     const fileLineMatch = line.match(/(?:^|\s)([^\s()]+\.tex):(\d+)(?::(\d+))?:?\s*(.*)$/)
     if (fileLineMatch) {
       const message = compactCompileMessage(fileLineMatch[4] || pendingMessage)
+      const filePath = mapCompileLogFilePath(fileLineMatch[1])
+      if (!filePath) continue
       errors.push({
-        filePath: resolveCompileErrorFilePath(fileLineMatch[1]),
+        filePath,
         line: Number(fileLineMatch[2]),
         column: fileLineMatch[3] ? Number(fileLineMatch[3]) : undefined,
         message,
@@ -1327,6 +1405,115 @@ function parseCompileErrorLog(log: string): CompileErrorLocation[] {
     seen.add(key)
     return true
   })
+}
+
+function extractPrimaryCompileMessage(log: string, locations: CompileErrorLocation[]): string {
+  const firstLocationMessage = locations.find((item) => item.message)?.message
+  if (firstLocationMessage) return firstLocationMessage
+
+  const bangMessage = normalizeCompileLog(log)
+    .split(/\r?\n/)
+    .map((line) => line.match(/^!\s*(.+)$/)?.[1])
+    .find(Boolean)
+  return compactCompileMessage(bangMessage || log.split(/\r?\n/).find(Boolean) || 'LaTeX 编译失败')
+}
+
+function buildEnvironmentSuggestion(envName: string): CompileDiagnosis {
+  const packageMap: Record<string, { pkg: string; note: string }> = {
+    landscape: {
+      pkg: 'pdflscape',
+      note: '如果只是普通横向页面，也可以改用 lscape 宏包。'
+    },
+    longtable: {
+      pkg: 'longtable',
+      note: '用于跨页表格环境。'
+    },
+    algorithm: {
+      pkg: 'algorithm',
+      note: '如果还使用 algorithmic 命令，可能还需要 algorithmicx 或 algpseudocode。'
+    },
+    subfigure: {
+      pkg: 'subcaption',
+      note: '新的模板建议使用 subcaption 替代旧的 subfigure。'
+    },
+    align: {
+      pkg: 'amsmath',
+      note: '数学多行对齐环境通常由 amsmath 提供。'
+    },
+    cases: {
+      pkg: 'amsmath',
+      note: '分段公式环境通常由 amsmath 提供。'
+    }
+  }
+  const info = packageMap[envName]
+
+  return {
+    title: `环境 ${envName} 未定义`,
+    description: `LaTeX 找不到 \\begin{${envName}} 对应的环境定义。`,
+    suggestions: info
+      ? [`在主文件导言区添加宏包：\\usepackage{${info.pkg}}`, info.note]
+      : ['检查环境名称是否拼写正确。', '如果该环境来自宏包，请在主文件导言区添加对应 \\usepackage。'],
+    code: info ? `\\usepackage{${info.pkg}}` : undefined
+  }
+}
+
+function buildCompileDiagnosis(log: string, locations: CompileErrorLocation[]): CompileDiagnosis {
+  const rawLog = normalizeCompileLog(log)
+  const primaryMessage = extractPrimaryCompileMessage(rawLog, locations)
+
+  const undefinedEnvironment =
+    rawLog.match(/LaTeX Error:\s*Environment\s+([^\s]+)\s+undefined/i) ||
+    primaryMessage.match(/环境「?([^」\s]+)」?未定义/)
+  if (undefinedEnvironment?.[1]) {
+    return buildEnvironmentSuggestion(undefinedEnvironment[1])
+  }
+
+  const missingFile = rawLog.match(/LaTeX Error:\s*File [`']([^`']+)[`'] not found/i)
+  if (missingFile?.[1]) {
+    return {
+      title: `找不到文件 ${missingFile[1]}`,
+      description: '编译器没有在项目目录中找到这个文件。',
+      suggestions: ['检查图片、样式文件或 include/input 路径是否与文件树一致。', '如果是图片，请优先使用文件树里的“复制引用路径”。']
+    }
+  }
+
+  if (/Undefined control sequence/i.test(rawLog)) {
+    return {
+      title: '存在未定义命令',
+      description: '当前文档使用了 LaTeX 不认识的命令。',
+      suggestions: ['检查命令拼写是否正确。', '如果命令来自宏包，请在主文件导言区添加对应 \\usepackage。']
+    }
+  }
+
+  if (/Missing \$ inserted/i.test(rawLog)) {
+    return {
+      title: '数学符号未放入数学模式',
+      description: '正文里可能直接写了需要数学模式的符号或命令。',
+      suggestions: ['把相关内容放入 $...$、\\(...\\) 或 equation 等公式环境。']
+    }
+  }
+
+  if (/Runaway argument/i.test(rawLog)) {
+    return {
+      title: '参数没有正确结束',
+      description: '通常是花括号、方括号或命令参数没有闭合。',
+      suggestions: ['检查错误位置前后的括号是否成对。', '优先检查最近编辑过的标题、图片说明、表格或公式。']
+    }
+  }
+
+  if (/Emergency stop|No pages of output/i.test(rawLog)) {
+    return {
+      title: '编译被迫停止',
+      description: primaryMessage,
+      suggestions: ['检查文档结构是否完整。', '确认 \\begin 和 \\end 是否成对，主文件是否包含 \\end{document}。']
+    }
+  }
+
+  return {
+    title: 'LaTeX 编译失败',
+    description: primaryMessage,
+    suggestions: ['先点击错误位置跳转到源码附近。', '如果定位不准确，请展开完整日志查看第一条以 ! 开头的错误。']
+  }
 }
 
 function findUnclosedLatexEnvironments(content: string): string[] {
@@ -1509,6 +1696,7 @@ function applyCompileMarkers() {
 function setCompileErrorLog(log: string) {
   compileErrorLog.value = log
   compileErrorLocations.value = parseCompileErrorLog(log)
+  compileRawLogVisible.value = compileStatus.value !== 'error'
   nextTick(() => applyCompileMarkers())
 }
 
@@ -1529,6 +1717,12 @@ function insertTextAtCursor(text: string) {
   editor.focus()
 }
 
+function insertImageReference(imagePath: string) {
+  const normalizedPath = normalizeProjectPath(imagePath)
+  if (!normalizedPath) return
+  insertTextAtCursor(`\\includegraphics{${normalizedPath}}\n`)
+}
+
 async function handleToolbarSave() {
   const saved = await onSave()
   if (saved) {
@@ -1537,18 +1731,10 @@ async function handleToolbarSave() {
 }
 
 async function handleCompileCommand(command: string) {
-  if (command === 'main') {
-    await handleCompile()
-    return
-  }
-
-  if (command === 'current') {
+  if (command === 'selectAndCompile') {
+    openMainFileCompileDialog()
+  } else if (command === 'current') {
     await compileCurrentFile()
-    return
-  }
-
-  if (command === 'settings') {
-    openMainFileDialog()
   }
 }
 
@@ -1638,26 +1824,6 @@ async function handleCleanCompileCache() {
   } catch {
     ElMessage.error('清理编译缓存失败')
   }
-}
-
-function refreshPdfPreview() {
-  if (!pdfUrl.value) {
-    void handleCompile()
-    return
-  }
-
-  const [base, query = ''] = pdfUrl.value.split('?')
-  const params = new URLSearchParams(query)
-  params.set('t', String(Date.now()))
-  pdfUrl.value = `${base}?${params.toString()}`
-}
-
-function openPdfPreview() {
-  if (!pdfUrl.value) {
-    ElMessage.warning('请先编译生成 PDF')
-    return
-  }
-  window.api?.openPdfReader?.(pdfUrl.value, currentFileName.value || 'LaTeX PDF')
 }
 
 function handlePdfPageChange(page: number) {
@@ -1959,18 +2125,31 @@ defineExpose({
   max-width: 220px;
   height: 34px;
   padding: 0 10px;
+  margin: 0;
   border: 1px solid var(--nuist-gray-200);
   border-radius: 8px;
   color: var(--nuist-gray-600);
   background: var(--el-fill-color-extra-light);
+  font-family: inherit;
   font-size: 12px;
   line-height: 1;
-  cursor: default;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
 
   span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &:hover {
+    color: var(--el-color-primary);
+    border-color: var(--el-color-primary-light-5);
+    background: var(--el-color-primary-light-9);
   }
 
   &.is-current-file {
@@ -2141,31 +2320,105 @@ defineExpose({
   padding: 16px 20px;
 }
 
-.compile-error-body {
-  max-height: 400px;
-  overflow-y: auto;
-  border: 1px solid var(--nuist-gray-200);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
+:deep(.compile-error-scrollbar .el-scrollbar__view) {
+  padding-right: 16px;
 }
 
-.compile-error-summary {
+.compile-error-scrollbar {
+  border-radius: 8px;
+  background: var(--el-bg-color);
+}
+
+.compile-error-overview {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.compile-diagnosis-card {
+  position: sticky;
+  top: 0;
+  padding: 14px;
+  border: 1px solid var(--el-color-danger-light-5);
+  border-radius: 8px;
+  background: var(--el-color-danger-light-9);
+}
+
+.compile-diagnosis-heading {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  border-bottom: 1px solid var(--nuist-gray-200);
-  background: var(--el-color-danger-light-9);
+
+  strong {
+    color: var(--el-text-color-primary);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
+
+.compile-fix-block {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-color-danger-light-7);
+
+  ul {
+    margin: 8px 0 0;
+    padding-left: 16px;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+}
+
+.compile-section-title {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.compile-fix-code {
+  display: block;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  color: var(--el-color-primary);
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.compile-error-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.compile-error-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .compile-error-item {
   display: grid;
-  grid-template-columns: minmax(120px, 220px) 1fr;
-  gap: 12px;
-  align-items: start;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
   width: 100%;
   padding: 8px 10px;
-  border: 1px solid var(--el-color-danger-light-5);
+  border: 1px solid var(--nuist-gray-200);
   border-radius: 6px;
   background: var(--el-bg-color);
   color: var(--el-text-color-primary);
@@ -2173,15 +2426,15 @@ defineExpose({
   cursor: pointer;
 
   &:hover {
-    border-color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
+    border-color: var(--el-color-primary-light-5);
+    background: var(--el-color-primary-light-9);
   }
 }
 
 .compile-error-location {
   font-family: 'JetBrains Mono', 'Consolas', monospace;
   font-size: 12px;
-  color: var(--el-color-danger);
+  color: var(--el-color-primary);
   word-break: break-all;
 }
 
@@ -2192,14 +2445,55 @@ defineExpose({
   word-break: break-word;
 }
 
+.compile-error-action {
+  color: var(--el-color-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.compile-raw-section {
+  border-top: 1px solid var(--nuist-gray-200);
+  padding-top: 8px;
+}
+
+.compile-raw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .compile-error-log {
   margin: 0;
+  margin-top: 8px;
   padding: 12px 16px;
+  border: 1px solid var(--nuist-gray-200);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
   font-size: 12px;
   line-height: 1.6;
   font-family: 'JetBrains Mono', 'Consolas', monospace;
   white-space: pre-wrap;
   word-break: break-all;
   color: var(--el-text-color-primary);
+
+  &.is-standalone {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .compile-error-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .compile-diagnosis-card {
+    position: static;
+  }
 }
 </style>

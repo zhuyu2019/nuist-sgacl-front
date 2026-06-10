@@ -11,6 +11,7 @@
         <template #left>
           <ElSpace wrap>
             <ElButton @click="showDialog('add')" v-ripple>创建文稿</ElButton>
+            <ElButton @click="templateManageVisible = true" v-ripple>模板管理</ElButton>
           </ElSpace>
         </template>
       </NuistTableHeader>
@@ -32,6 +33,8 @@
         :project-data="currentProjectData"
         @submit="handleDialogSubmit"
       />
+
+      <TemplateManageDialog v-model:visible="templateManageVisible" />
     </ElCard>
   </div>
 </template>
@@ -42,6 +45,7 @@ import { useTable } from '@/hooks/core/useTable'
 import { fetchGetLatexProjectList, fetchDeleteLatexProject } from '@/api/latex-manage'
 import LatexSearch from './modules/latex-search.vue'
 import LatexDialog from './modules/latex-dialog.vue'
+import TemplateManageDialog from './modules/template-manage-dialog.vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { DialogType } from '@/types'
 
@@ -52,6 +56,7 @@ type LatexProjectItem = Api.LatexManage.LatexProjectItem
 const dialogType = ref<DialogType>('add')
 const dialogVisible = ref(false)
 const currentProjectData = ref<Partial<LatexProjectItem>>({})
+const templateManageVisible = ref(false)
 
 const selectedRows = ref<LatexProjectItem[]>([])
 

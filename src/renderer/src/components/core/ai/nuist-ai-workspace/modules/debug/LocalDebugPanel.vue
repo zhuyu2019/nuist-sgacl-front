@@ -11,12 +11,14 @@
       </div>
     </div>
 
-    <div class="run-overview">
-      <div v-for="item in overviewItems" :key="item.label" class="overview-item">
-        <span class="overview-value" :class="item.type">{{ item.value }}</span>
-        <span class="overview-label">{{ item.label }}</span>
+    <ElScrollbar class="run-overview-scroll">
+      <div class="run-overview">
+        <div v-for="item in overviewItems" :key="item.label" class="overview-item">
+          <span class="overview-value" :class="item.type">{{ item.value }}</span>
+          <span class="overview-label">{{ item.label }}</span>
+        </div>
       </div>
-    </div>
+    </ElScrollbar>
 
     <div class="run-history">
       <div class="run-history-title">
@@ -231,9 +233,15 @@
                     </template>
                     <template v-else>
                       <div class="result-summary">{{ structuredToolResult(item)?.summary }}</div>
-                      <pre v-if="structuredToolResult(item)?.content" class="result-preview">{{
-                        structuredToolResult(item)?.content
-                      }}</pre>
+                      <ElScrollbar
+                        v-if="structuredToolResult(item)?.content"
+                        class="result-preview-scroll"
+                        max-height="120px"
+                      >
+                        <pre class="result-preview">{{
+                          structuredToolResult(item)?.content
+                        }}</pre>
+                      </ElScrollbar>
                     </template>
                   </div>
                   <div class="debug-card-actions">
@@ -2185,5 +2193,101 @@ const preview = (value: unknown, max = 120) => {
 
 .debug-section-body > .empty-tip {
   margin: 0;
+}
+
+.run-overview-scroll {
+  grid-row: 1;
+  grid-column: 2 / -1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.run-overview-scroll :deep(.el-scrollbar__wrap) {
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.run-overview-scroll :deep(.el-scrollbar__view) {
+  min-width: max-content;
+  height: 100%;
+}
+
+.run-overview {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: max-content;
+  height: 100%;
+  padding: 7px 10px;
+  overflow: visible;
+  border-bottom: 0;
+}
+
+.debug-card,
+.structured-result,
+.result-summary,
+.result-row,
+.result-preview-scroll,
+.result-preview {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.debug-card {
+  overflow: hidden;
+}
+
+.debug-card p,
+.result-summary,
+.result-row small,
+.result-preview {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.debug-card-title {
+  min-width: 0;
+
+  span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.debug-section-scroll :deep(.el-scrollbar__wrap) {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.debug-section-scroll :deep(.el-scrollbar__view) {
+  width: 100%;
+}
+
+.result-row small {
+  white-space: normal;
+}
+
+.result-preview-scroll {
+  margin-top: 6px;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank);
+}
+
+.result-preview-scroll :deep(.el-scrollbar__wrap) {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.result-preview {
+  max-height: none;
+  padding: 6px 8px;
+  overflow: visible;
+  white-space: pre-wrap;
 }
 </style>

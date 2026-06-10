@@ -23,6 +23,10 @@ export const LOCAL_TOOL_ICON_MAP: Record<string, string> = {
   complete_step: 'verified-badge',
   remember: 'brain',
   task: 'robot',
+  explore: 'search-eye',
+  research: 'global-line',
+  review: 'git-pull-request',
+  security_review: 'shield-check',
   bash: 'terminal-box',
   bash_output: 'terminal-window',
   wait: 'time-line',
@@ -54,18 +58,32 @@ export const LOCAL_TOOL_CATEGORY_MAP: Record<string, string> = {
   complete_step: 'planning',
   remember: 'memory',
   task: 'agent',
+  explore: 'agent',
+  research: 'agent',
+  review: 'agent',
+  security_review: 'agent',
   bash: 'terminal',
   bash_output: 'terminal',
   wait: 'terminal',
   kill_shell: 'terminal'
 }
 
+export const LOCAL_SUBAGENT_TOOL_NAMES = [
+  'task',
+  'explore',
+  'research',
+  'review',
+  'security_review'
+] as const
+
+const LOCAL_SUBAGENT_TOOL_NAME_SET = new Set<string>(LOCAL_SUBAGENT_TOOL_NAMES)
+
 export function isTerminalToolName(name: string) {
   return name === 'bash'
 }
 
 export function isTaskToolName(name: string) {
-  return name === 'task'
+  return LOCAL_SUBAGENT_TOOL_NAME_SET.has(String(name || '').trim())
 }
 
 export function isAskToolName(name: string) {

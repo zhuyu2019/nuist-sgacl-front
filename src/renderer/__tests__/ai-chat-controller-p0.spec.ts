@@ -2,10 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { createChatController, isPlaceholderAssistantContent } from '../src/components/core/ai/nuist-ai-workspace/composables/infra/create-chat-controller'
+import {
+  createChatController,
+  isPlaceholderAssistantContent
+} from '../src/components/core/ai/nuist-ai-workspace/composables/infra/create-chat-controller'
 import AiMessageList from '../src/components/core/ai/nuist-ai-workspace/modules/message/AiMessageList.vue'
 import AiApprovalPanel from '../src/components/core/ai/nuist-ai-workspace/modules/tools/AiApprovalPanel.vue'
 import AiAskPanel from '../src/components/core/ai/nuist-ai-workspace/modules/tools/AiAskPanel.vue'
+import ContextUsagePanel from '../src/components/core/ai/nuist-ai-workspace/modules/debug/ContextUsagePanel.vue'
 import { useAiSettingsStore } from '../src/store/modules/aiSettings'
 import {
   collectPendingToolApprovals,
@@ -72,7 +76,7 @@ const ScrollbarStub = defineComponent({
         {
           ref: wrapRef,
           class: 'el-scrollbar-stub',
-          onScroll: () => emit('scroll')
+          onScroll: () => emit('scroll', { scrollTop: wrapRef.value?.scrollTop || 0 })
         },
         slots.default?.()
       )
@@ -87,7 +91,10 @@ const commonStubs = {
   NuistActionButton: { template: '<button class="nuist-action-button-stub"><slot /></button>' },
   NuistAgentChain: { template: '<div class="nuist-agent-chain-stub" />' },
   ChainSegment: { template: '<div class="chain-segment-stub"><slot /></div>' },
-  MarkdownRender: { template: '<div class="markdown-render-stub">{{ content }}</div>', props: ['content'] }
+  MarkdownRender: {
+    template: '<div class="markdown-render-stub">{{ content }}</div>',
+    props: ['content']
+  }
 }
 
 const createTestPinia = (options: { planMode?: boolean } = {}) => {
@@ -111,6 +118,75 @@ const setScrollMetrics = (
   Object.defineProperty(el, 'scrollHeight', { value: metrics.scrollHeight, configurable: true })
   Object.defineProperty(el, 'clientHeight', { value: metrics.clientHeight, configurable: true })
   el.scrollTop = metrics.scrollTop
+}
+
+const createTimelineMessage = (id: string) => ({
+  id,
+  role: 'assistant',
+  content: '',
+  createdAt: '2026-06-04T00:00:00.000Z',
+  events: [
+    {
+      id: `${id}-thinking`,
+      type: 'thinking',
+      thinkingContent: '正在分析调用链'
+    },
+    {
+      id: `${id}-tools`,
+      type: 'tool_group',
+      label: 'Tool calls',
+      calls: [
+        {
+          id: `${id}-tool-call`,
+          name: 'read_file',
+          label: 'Read file',
+          arguments: { path: 'src/demo.ts' },
+          status: 'done',
+          result: '文件内容',
+          _expanded: true
+        }
+      ]
+    },
+    {
+      id: `${id}-agent`,
+      type: 'agent',
+      agentName: 'review',
+      label: '代码审查',
+      result: '未发现问题',
+      showAgentDetail: true,
+      agentMessages: [{ role: 'assistant', content: '子 Agent 结论' }]
+    }
+  ]
+})
+
+const installResizeObserverMock = () => {
+  const instances: Array<{ trigger: () => void }> = []
+  const OriginalResizeObserver = globalThis.ResizeObserver
+  const hadResizeObserver = 'ResizeObserver' in globalThis
+  class ResizeObserverMock {
+    private readonly callback: ResizeObserverCallback
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback
+      instances.push({ trigger: () => this.callback([], this as unknown as ResizeObserver) })
+    }
+
+    observe = vi.fn()
+    unobserve = vi.fn()
+    disconnect = vi.fn()
+  }
+  vi.stubGlobal('ResizeObserver', ResizeObserverMock)
+  return {
+    trigger: () => instances.forEach((item) => item.trigger()),
+    restore: () => {
+      if (OriginalResizeObserver) {
+        vi.stubGlobal('ResizeObserver', OriginalResizeObserver)
+      } else {
+        delete (globalThis as any).ResizeObserver
+        if (hadResizeObserver) vi.stubGlobal('ResizeObserver', undefined)
+      }
+    }
+  }
 }
 
 describe('AI Chat Controller P0 事件投影', () => {
@@ -164,7 +240,9 @@ describe('AI Chat Controller P0 事件投影', () => {
     askCall = toolCalls(bindings.messages.value[0]).find((call: any) => call.id === 'call-ask')
     expect(askCall.status).toBe('done')
     expect(askCall.answers).toEqual([{ questionId: 'mode', selected: ['最小改动'] }])
-    expect(bindings.messages.value[0].events.some((event: any) => event.type === 'tool_group')).toBe(true)
+    expect(
+      bindings.messages.value[0].events.some((event: any) => event.type === 'tool_group')
+    ).toBe(true)
   })
 
   it('从 trace 事件把子工具嵌套到父 task 卡片', () => {
@@ -210,7 +288,9 @@ describe('AI Chat Controller P0 事件投影', () => {
       }
     })
 
-    const taskCall = toolCalls(bindings.messages.value[0]).find((call: any) => call.id === 'call-task')
+    const taskCall = toolCalls(bindings.messages.value[0]).find(
+      (call: any) => call.id === 'call-task'
+    )
     expect(taskCall).toBeTruthy()
     expect(taskCall.name).toBe('task')
     expect(taskCall.subCalls).toHaveLength(1)
@@ -371,9 +451,9 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(taskCall.jobId).toBe('task-1')
     expect(taskCall.background).toBe(true)
     expect(taskCall.status).toBe('running')
-    expect(bindings.messages.value[0].segments.some((segment: any) => segment.type === 'agent')).toBe(
-      false
-    )
+    expect(
+      bindings.messages.value[0].segments.some((segment: any) => segment.type === 'agent')
+    ).toBe(false)
   })
 
   it('识别并过滤无正文占位回复', () => {
@@ -819,6 +899,324 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(message.events.some((event: any) => event.type === 'reply')).toBe(true)
   })
 
+  it('多轮 usage 累计资源消耗，但上下文水位使用最近请求快照', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+    const message = bindings.messages.value[0]
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-usage',
+          round: 0,
+          usage: {
+            prompt_tokens: 1000,
+            completion_tokens: 100,
+            total_tokens: 1100,
+            reasoning_tokens: 20,
+            prompt_cache_hit_tokens: 700,
+            prompt_cache_miss_tokens: 300
+          },
+          context: {
+            measuredPromptTokens: 1000,
+            maxContextTokens: 10000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-usage',
+          round: 1,
+          usage: {
+            prompt_tokens: 1800,
+            completion_tokens: 200,
+            total_tokens: 2000,
+            reasoning_tokens: 30,
+            prompt_cache_hit_tokens: 1400,
+            prompt_cache_miss_tokens: 400
+          },
+          context: {
+            measuredPromptTokens: 1800,
+            maxContextTokens: 10000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    expect(message.runMeta.usageRounds).toHaveLength(2)
+    expect(message.runMeta.usageTotal).toMatchObject({
+      prompt_tokens: 2800,
+      completion_tokens: 300,
+      total_tokens: 3100,
+      reasoning_tokens: 50,
+      prompt_cache_hit_tokens: 2100,
+      prompt_cache_miss_tokens: 700
+    })
+    expect(bindings.localAgentDebug.promptTokens).toBe(2800)
+    expect(bindings.localAgentDebug.completionTokens).toBe(300)
+    expect(bindings.localAgentDebug.reasoningTokens).toBe(50)
+    expect(bindings.localAgentDebug.totalTokens).toBe(3100)
+    expect(bindings.localAgentDebug.cacheHitTokens).toBe(2100)
+    expect(bindings.localAgentDebug.cacheMissTokens).toBe(700)
+    expect(bindings.localAgentDebug.contextUsedTokens).toBe(1800)
+    expect(bindings.localAgentDebug.contextWindowTokens).toBe(10000)
+    expect(bindings.localAgentDebug.contextRatio).toBe(0.18)
+  })
+
+  it('新一轮 run.metadata 的低可信估算不会覆盖上一轮实测上下文水位', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+    const message = bindings.messages.value[0]
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-prev',
+          round: 0,
+          usage: {
+            prompt_tokens: 11775,
+            completion_tokens: 700,
+            total_tokens: 12475
+          },
+          context: {
+            measuredPromptTokens: 11775,
+            maxContextTokens: 1000000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'run.metadata',
+        data: {
+          runId: 'run-next',
+          context: {
+            messageCount: 5,
+            charCount: 1622,
+            estimatedTokens: 4200,
+            maxContextTokens: 1000000,
+            tokenPerChar: 0.25,
+            tokenSource: 'estimate'
+          }
+        }
+      }
+    })
+
+    expect(message.runMeta.context).toMatchObject({
+      messageCount: 5,
+      charCount: 1622,
+      estimatedTokens: 4200,
+      contextUsedTokens: 11775,
+      maxContextTokens: 1000000,
+      tokenSource: 'estimate',
+      contextSnapshotStatus: 'previous'
+    })
+    expect(bindings.localAgentDebug.contextUsedTokens).toBe(11775)
+    expect(bindings.localAgentDebug.contextSnapshotStatus).toBe('previous')
+    expect(bindings.localAgentDebug.contextSource).toBe('estimate')
+    expect(bindings.localAgentDebug.contextRatio).toBe(11775 / 1000000)
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-next',
+          round: 0,
+          usage: {
+            prompt_tokens: 12437,
+            completion_tokens: 95,
+            total_tokens: 12532
+          },
+          context: {
+            measuredPromptTokens: 12437,
+            maxContextTokens: 1000000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    expect(message.runMeta.context).toMatchObject({
+      measuredPromptTokens: 12437,
+      contextUsedTokens: 12437,
+      maxContextTokens: 1000000,
+      tokenSource: 'usage',
+      contextSnapshotStatus: 'measured'
+    })
+    expect(bindings.localAgentDebug.contextUsedTokens).toBe(12437)
+    expect(bindings.localAgentDebug.contextSnapshotStatus).toBe('measured')
+    expect(bindings.localAgentDebug.contextSource).toBe('usage')
+  })
+
+  it('同一轮 model.usage 事件与 usage action 共存时不会重复累计', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+    const message = bindings.messages.value[0]
+
+    const usage = {
+      prompt_tokens: 1200,
+      completion_tokens: 80,
+      total_tokens: 1280,
+      reasoning_tokens: 10,
+      prompt_cache_hit_tokens: 900,
+      prompt_cache_miss_tokens: 300
+    }
+    const context = {
+      measuredPromptTokens: 1200,
+      maxContextTokens: 8000,
+      tokenSource: 'usage'
+    }
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-dedupe',
+          round: 0,
+          usage,
+          context
+        }
+      }
+    })
+    controller.dispatch({
+      type: 'usage',
+      usage,
+      context,
+      meta: {
+        runId: 'run-dedupe',
+        round: 0
+      }
+    })
+
+    expect(message.runMeta.usageRounds).toHaveLength(1)
+    expect(message.runMeta.usageTotal).toMatchObject({
+      prompt_tokens: 1200,
+      completion_tokens: 80,
+      total_tokens: 1280,
+      reasoning_tokens: 10,
+      prompt_cache_hit_tokens: 900,
+      prompt_cache_miss_tokens: 300
+    })
+    expect(bindings.localAgentDebug.promptTokens).toBe(1200)
+    expect(bindings.localAgentDebug.contextUsedTokens).toBe(1200)
+  })
+
+  it('子 Agent usage 计入资源累计，但不覆盖主 Agent 上下文快照', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+    const message = bindings.messages.value[0]
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-main',
+          round: 0,
+          usage: {
+            prompt_tokens: 24000,
+            completion_tokens: 600,
+            total_tokens: 24600,
+            prompt_cache_hit_tokens: 18000,
+            prompt_cache_miss_tokens: 6000
+          },
+          context: {
+            measuredPromptTokens: 24000,
+            maxContextTokens: 1000000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'model.usage',
+        data: {
+          runId: 'run-main',
+          round: 0,
+          parentCallId: 'call-task',
+          usage: {
+            prompt_tokens: 3000,
+            completion_tokens: 120,
+            total_tokens: 3120,
+            prompt_cache_hit_tokens: 1000,
+            prompt_cache_miss_tokens: 2000
+          },
+          context: {
+            measuredPromptTokens: 3000,
+            maxContextTokens: 1000000,
+            tokenSource: 'usage'
+          }
+        }
+      }
+    })
+
+    expect(message.runMeta.usageRounds).toHaveLength(2)
+    expect(message.runMeta.usageTotal).toMatchObject({
+      prompt_tokens: 27000,
+      completion_tokens: 720,
+      total_tokens: 27720,
+      prompt_cache_hit_tokens: 19000,
+      prompt_cache_miss_tokens: 8000
+    })
+    expect(message.runMeta.context).toMatchObject({
+      measuredPromptTokens: 24000,
+      maxContextTokens: 1000000
+    })
+    expect(bindings.localAgentDebug.promptTokens).toBe(27000)
+    expect(bindings.localAgentDebug.totalTokens).toBe(27720)
+    expect(bindings.localAgentDebug.contextUsedTokens).toBe(24000)
+    expect(bindings.localAgentDebug.contextWindowTokens).toBe(1000000)
+    expect(bindings.localAgentDebug.contextRatio).toBe(0.024)
+  })
+
+  it('上下文面板展示本轮预估，避免新一轮发送时显示为空快照', () => {
+    const wrapper = mount(ContextUsagePanel, {
+      props: {
+        debug: {
+          contextUsedTokens: 1200,
+          contextWindowTokens: 10000,
+          contextSource: 'estimate',
+          contextSnapshotStatus: 'pending',
+          estimatedContextTokens: 1200,
+          contextRatio: 0.12,
+          historyMessages: 2,
+          historyChars: 120,
+          historyRounds: 0,
+          reasoningEffort: 'high'
+        },
+        messages: []
+      },
+      global: {
+        stubs: {
+          ElTag: { template: '<span class="el-tag-stub"><slot /></span>' },
+          NuistSvgIcon: commonStubs.NuistSvgIcon
+        }
+      }
+    })
+
+    expect(wrapper.text()).toContain('本轮上下文 1,200 / 10,000')
+    expect(wrapper.text()).toContain('本轮预估')
+  })
+
   it('消息持续加载时底部自动贴底，用户上翻后不抢滚动', async () => {
     const messages = [
       {
@@ -873,6 +1271,144 @@ describe('AI Chat Controller P0 事件投影', () => {
     })
     await flushAutoScrollFrames()
     expect(outerScrollbar.scrollTop).toBe(200)
+
+    setScrollMetrics(outerScrollbar, { scrollHeight: 1600, clientHeight: 300, scrollTop: 200 })
+    await wrapper.setProps({
+      messages: [
+        {
+          ...messages[0],
+          content: '第一段\n第二段\n第三段',
+          events: [{ id: 'reply-1', type: 'reply', content: '第一段\n第二段\n第三段' }]
+        },
+        {
+          id: 'assistant-scroll-next',
+          role: 'assistant',
+          content: '新回复',
+          createdAt: '2026-06-04T00:00:02.000Z',
+          events: [{ id: 'reply-next', type: 'reply', content: '新回复' }]
+        }
+      ]
+    })
+    await flushAutoScrollFrames()
+    expect(outerScrollbar.scrollTop).toBe(1600)
+  })
+
+  it('长 Markdown 渲染后续增高时保持底部贴合，用户上翻后不抢滚动', async () => {
+    const resizeObserver = installResizeObserverMock()
+    const messages = [
+      {
+        id: 'assistant-markdown-scroll',
+        role: 'assistant',
+        content: '# 长回复\n\n' + '正文\n'.repeat(80),
+        createdAt: '2026-06-04T00:00:00.000Z',
+        events: [
+          {
+            id: 'reply-markdown',
+            type: 'reply',
+            content: '# 长回复\n\n' + '正文\n'.repeat(80)
+          }
+        ]
+      }
+    ]
+
+    try {
+      const wrapper = mount(AiMessageList, {
+        props: {
+          messages,
+          customId: 'p0-markdown-scroll-test',
+          streamingId: 'assistant-markdown-scroll',
+          streamingChunkCount: 1
+        },
+        global: {
+          plugins: [createPinia()],
+          stubs: commonStubs
+        }
+      })
+
+      const outerScrollbar = wrapper.find('.el-scrollbar-stub').element as HTMLElement
+      setScrollMetrics(outerScrollbar, { scrollHeight: 1000, clientHeight: 300, scrollTop: 700 })
+      await flushAutoScrollFrames()
+
+      setScrollMetrics(outerScrollbar, { scrollHeight: 1320, clientHeight: 300, scrollTop: 700 })
+      resizeObserver.trigger()
+      await flushAutoScrollFrames()
+      expect(outerScrollbar.scrollTop).toBe(1320)
+
+      setScrollMetrics(outerScrollbar, { scrollHeight: 1400, clientHeight: 300, scrollTop: 260 })
+      await wrapper.find('.el-scrollbar-stub').trigger('scroll')
+      resizeObserver.trigger()
+      await flushAutoScrollFrames()
+      expect(outerScrollbar.scrollTop).toBe(260)
+    } finally {
+      resizeObserver.restore()
+    }
+  })
+
+  it('巨量消息只渲染可见窗口，减少滚动 DOM 压力', async () => {
+    const messages = Array.from({ length: 220 }, (_, index) => ({
+      id: `message-${index}`,
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: `第 ${index} 条消息`,
+      createdAt: '2026-06-04T00:00:00.000Z'
+    }))
+
+    const wrapper = mount(AiMessageList, {
+      props: {
+        messages,
+        customId: 'p0-virtual-message-test'
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: commonStubs
+      }
+    })
+
+    const outerScrollbar = wrapper.find('.el-scrollbar-stub').element as HTMLElement
+    setScrollMetrics(outerScrollbar, { scrollHeight: 38000, clientHeight: 360, scrollTop: 0 })
+    await wrapper.find('.el-scrollbar-stub').trigger('scroll')
+    await flushAutoScrollFrames()
+
+    const firstWindowItems = wrapper.findAll('.message-item')
+    expect(firstWindowItems.length).toBeLessThan(60)
+    expect(firstWindowItems.length).toBeGreaterThan(1)
+    expect(wrapper.find('[data-message-id="message-0"]').exists()).toBe(true)
+    expect(wrapper.find('[data-message-id="message-219"]').exists()).toBe(false)
+
+    setScrollMetrics(outerScrollbar, { scrollHeight: 38000, clientHeight: 360, scrollTop: 37000 })
+    await wrapper.find('.el-scrollbar-stub').trigger('scroll')
+    await flushAutoScrollFrames()
+
+    expect(wrapper.findAll('.message-item').length).toBeLessThan(60)
+    expect(wrapper.find('[data-message-id="message-219"]').exists()).toBe(true)
+  })
+
+  it('回复过程中展开 timeline，回复完成后折叠该回复链全部块', async () => {
+    const message = createTimelineMessage('assistant-timeline')
+    const wrapper = mount(AiMessageList, {
+      props: {
+        messages: [message],
+        customId: 'p0-collapse-timeline-test',
+        streamingId: 'assistant-timeline'
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: commonStubs
+      }
+    })
+
+    await nextTick()
+    expect(wrapper.find('.thinking-body').exists()).toBe(true)
+    expect(wrapper.find('.tool-card-list').exists()).toBe(true)
+    expect(wrapper.find('.tool-call-detail-card').exists()).toBe(true)
+    expect(wrapper.find('.agent-block-body').exists()).toBe(true)
+
+    await wrapper.setProps({ streamingId: undefined })
+    await flushAutoScrollFrames()
+
+    expect(wrapper.find('.thinking-body').exists()).toBe(false)
+    expect(wrapper.find('.tool-card-list').exists()).toBe(false)
+    expect(wrapper.find('.tool-call-detail-card').exists()).toBe(false)
+    expect(wrapper.find('.agent-block-body').exists()).toBe(false)
   })
 
   it('普通模式不会把独立 file_preview 当作主链工具展示', async () => {

@@ -24,14 +24,20 @@
 
       <!-- 模板选择 -->
       <ElFormItem v-if="dialogType === 'add'" label="模板" prop="templateName">
-        <ElSelect v-model="formData.templateName" placeholder="请选择模板" clearable>
+        <ElSelect
+          v-model="formData.templateName"
+          placeholder="请选择模板"
+          clearable
+          :loading="templateLoading"
+          @visible-change="handleTemplateSelectVisibleChange"
+        >
           <ElOption
             v-for="tpl in templateOptions"
-            :key="tpl.value"
-            :label="tpl.label"
-            :value="tpl.value"
+            :key="tpl.name"
+            :label="tpl.title"
+            :value="tpl.name"
           >
-            <span>{{ tpl.label }}</span>
+            <span>{{ tpl.title }}</span>
             <span class="text-gray-400 text-xs ml-2">{{ tpl.description }}</span>
           </ElOption>
         </ElSelect>
@@ -47,7 +53,11 @@
 </template>
 
 <script setup lang="ts">
-import { fetchCreateLatexProject, fetchUpdateLatexProject } from '@/api/latex-manage'
+import {
+  fetchCreateLatexProject,
+  fetchGetLatexTemplateList,
+  fetchUpdateLatexProject
+} from '@/api/latex-manage'
 import type { FormInstance, FormRules } from 'element-plus'
 
 interface Props {
@@ -71,17 +81,10 @@ const dialogVisible = computed({
 
 const dialogType = computed(() => props.type)
 
-const TEMPLATE_OPTIONS = [
-  { label: '空白文稿', value: 'blank', description: '从零开始' },
-  { label: '学术论文', value: 'academic-paper', description: '学术论文模板' },
-  { label: '简历', value: 'resume', description: '个人简历模板' },
-  { label: '报告', value: 'report', description: '通用报告模板' }
-]
-
-const templateOptions = TEMPLATE_OPTIONS
-
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
+const templateLoading = ref(false)
+const templateOptions = ref<Api.LatexManage.LatexTemplateItem[]>([])
 
 const formData = reactive({
   name: '',
@@ -107,11 +110,33 @@ const initFormData = () => {
   })
 }
 
+const loadTemplateOptions = async () => {
+  if (templateLoading.value || templateOptions.value.length > 0) return
+  templateLoading.value = true
+  try {
+    templateOptions.value = await fetchGetLatexTemplateList()
+  } catch (error) {
+    console.error('获取模板列表失败:', error)
+    templateOptions.value = []
+  } finally {
+    templateLoading.value = false
+  }
+}
+
+const handleTemplateSelectVisibleChange = (visible: boolean) => {
+  if (visible) {
+    loadTemplateOptions()
+  }
+}
+
 watch(
   () => [props.visible, props.type, props.projectData],
   async ([visible]) => {
     if (visible) {
       initFormData()
+      if (dialogType.value === 'add') {
+        loadTemplateOptions()
+      }
       await nextTick()
       formRef.value?.clearValidate()
     }

@@ -27,6 +27,15 @@ export interface TerminalPermissionRules {
   deny: string[]
 }
 
+export type PermissionDecision = 'allow' | 'ask' | 'deny'
+
+export interface ToolPermissionRules {
+  mode?: PermissionDecision
+  allow: string[]
+  ask: string[]
+  deny: string[]
+}
+
 export type SortOrder = 'time-desc' | 'time-asc' | 'title'
 export type ToolPermissionMode = 'off' | 'plan' | 'ask' | 'autonomous'
 export type ToolPermissionSelection = 'plan' | ToolPermissionMode
@@ -97,6 +106,11 @@ export const useAiSettingsStore = defineStore(
       allow: ['bash(git status*)', 'bash(git diff*)', 'bash(rg *)', 'bash(ls *)'],
       ask: [],
       deny: ['bash(rm -rf*)', 'bash(git push*)', 'bash(git reset --hard*)', 'bash(git clean -f*)']
+    })
+    const toolPermissionRules = ref<ToolPermissionRules>({
+      allow: [],
+      ask: [],
+      deny: []
     })
     const reasoningEffort = ref<ActiveReasoningEffort>('high')
     const agentWorkspace = ref('')
@@ -172,6 +186,39 @@ export const useAiSettingsStore = defineStore(
       }
     }
 
+    function normalizeToolPermissionRules(rules: Partial<ToolPermissionRules>): ToolPermissionRules {
+      const current = toolPermissionRules.value
+      const mode = rules.mode === 'allow' || rules.mode === 'ask' || rules.mode === 'deny'
+        ? rules.mode
+        : current.mode
+      return {
+        ...(mode ? { mode } : {}),
+        allow: Array.isArray(rules.allow) ? uniqueRules(rules.allow) : current.allow,
+        ask: Array.isArray(rules.ask) ? uniqueRules(rules.ask) : current.ask,
+        deny: Array.isArray(rules.deny) ? uniqueRules(rules.deny) : current.deny
+      }
+    }
+
+    function setToolPermissionRules(rules: Partial<ToolPermissionRules>) {
+      toolPermissionRules.value = normalizeToolPermissionRules(rules)
+    }
+
+    function addToolPermissionRule(decision: PermissionDecision, rule: string) {
+      const value = normalizeRule(rule)
+      if (!value) return
+      const next = normalizeToolPermissionRules(toolPermissionRules.value)
+      next[decision] = uniqueRules([...next[decision], value])
+      toolPermissionRules.value = next
+    }
+
+    function removeToolPermissionRule(decision: PermissionDecision, rule: string) {
+      const value = normalizeRule(rule)
+      if (!value) return
+      const next = normalizeToolPermissionRules(toolPermissionRules.value)
+      next[decision] = next[decision].filter((item) => item !== value)
+      toolPermissionRules.value = next
+    }
+
     function normalizeReasoningEffort(level: ReasoningEffort): ActiveReasoningEffort {
       if (level === 'max' || level === 'xhigh') return 'max'
       return 'high'
@@ -223,6 +270,7 @@ export const useAiSettingsStore = defineStore(
       planMode,
       toolPermissionMode,
       terminalPermissionRules,
+      toolPermissionRules,
       reasoningEffort,
       agentWorkspace,
       agentWorkspaceHistory,
@@ -236,6 +284,9 @@ export const useAiSettingsStore = defineStore(
       setExecutionMode,
       setToolPermissionMode,
       setTerminalPermissionRules,
+      setToolPermissionRules,
+      addToolPermissionRule,
+      removeToolPermissionRule,
       setReasoningEffort,
       setAgentWorkspace
     }
@@ -247,3 +298,11 @@ export const useAiSettingsStore = defineStore(
     }
   }
 )
+
+function normalizeRule(rule: string): string {
+  return String(rule || '').trim()
+}
+
+function uniqueRules(rules: string[]): string[] {
+  return Array.from(new Set(rules.map(normalizeRule).filter(Boolean)))
+}

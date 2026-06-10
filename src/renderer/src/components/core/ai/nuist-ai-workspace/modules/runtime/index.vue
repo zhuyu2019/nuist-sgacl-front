@@ -645,8 +645,8 @@ const handleCompactUpto = async (msg: any) => {
   await sendCompactCommand(msg, 'upto')
 }
 
-const handleResolveApproval = async (approvalId: string, approved: boolean) => {
-  await resolveToolApproval(approvalId, approved)
+const handleResolveApproval = async (approvalId: string, approved: boolean, remember = false) => {
+  await resolveToolApproval(approvalId, approved, remember)
 }
 
 const handleResolveAsk = async (

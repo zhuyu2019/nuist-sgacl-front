@@ -17,6 +17,7 @@ import {
   aggregateUsageRounds,
   getContextUsedTokens,
   getContextWindowTokens,
+  mergeContextSnapshot,
   normalizeUsagePayload
 } from './run-usage'
 
@@ -97,34 +98,82 @@ export function createChatController(bindings: ChatControllerBindings) {
             ? 'usage'
             : 'estimate')
       ) || 'estimate'
+    bindings.localAgentDebug.contextSnapshotStatus = String(
+      context.contextSnapshotStatus ||
+        context.snapshotStatus ||
+        (bindings.localAgentDebug.contextSource === 'usage' ? 'measured' : 'estimated')
+    )
     bindings.localAgentDebug.estimatedContextTokens = usedTokens
     bindings.localAgentDebug.contextRatio = ratio
+  }
+
+  const getUsageRecordKey = (
+    usage: Record<string, any>,
+    context: Record<string, any> | undefined,
+    meta: Record<string, any> = {}
+  ) => {
+    const runId = String(meta.runId || usage.runId || '').trim()
+    const round = meta.round ?? usage.round
+    const parentCallId = String(meta.parentCallId || usage.parentCallId || '').trim()
+    if (runId && round !== undefined && round !== null) {
+      return [runId, round, parentCallId].filter((item) => item !== '').join(':')
+    }
+    return JSON.stringify({
+      usage,
+      context,
+      parentCallId
+    })
+  }
+
+  const refreshDebugUsage = (usageTotal: Record<string, any>) => {
+    bindings.localAgentDebug.promptTokens = Number(usageTotal.prompt_tokens) || 0
+    bindings.localAgentDebug.completionTokens = Number(usageTotal.completion_tokens) || 0
+    bindings.localAgentDebug.reasoningTokens = Number(usageTotal.reasoning_tokens) || 0
+    bindings.localAgentDebug.totalTokens = Number(usageTotal.total_tokens) || 0
+    bindings.localAgentDebug.cacheHitTokens = Number(usageTotal.prompt_cache_hit_tokens) || 0
+    bindings.localAgentDebug.cacheMissTokens = Number(usageTotal.prompt_cache_miss_tokens) || 0
+    bindings.localAgentDebug.cacheWriteTokens = Number(usageTotal.prompt_cache_write_tokens) || 0
   }
 
   const applyUsageToMessage = (
     message: any,
     usage: Record<string, any>,
-    context?: Record<string, any>
+    context?: Record<string, any>,
+    meta: Record<string, any> = {}
   ) => {
-    const nextUsage = normalizeUsagePayload(usage)
+    message.runMeta = message.runMeta || {}
+    const parentCallId = String(meta.parentCallId || usage.parentCallId || '').trim()
+    const isChildAgentUsage = Boolean(parentCallId)
+    const usageKey = getUsageRecordKey(usage, context, meta)
     const usageList = Array.isArray(message.runMeta?.usageRounds)
       ? [...message.runMeta.usageRounds]
       : []
-    usageList.push(nextUsage)
+    const existingIndex = usageList.findIndex((item: any) => item?._usageKey === usageKey)
+    const nextUsage = {
+      ...normalizeUsagePayload(usage),
+      _usageKey: usageKey,
+      runId: meta.runId ?? usage.runId,
+      round: meta.round ?? usage.round,
+      parentCallId: parentCallId || undefined
+    }
+    if (existingIndex >= 0) {
+      usageList[existingIndex] = {
+        ...usageList[existingIndex],
+        ...nextUsage
+      }
+    } else {
+      usageList.push(nextUsage)
+    }
     const usageTotal = aggregateUsageRounds(usageList)
     message.usage = nextUsage
     message.total_tokens = usageTotal.total_tokens
     message.prompt_tokens = usageTotal.prompt_tokens
     message.completion_tokens = usageTotal.completion_tokens
     message.reasoning_tokens = usageTotal.reasoning_tokens
-    const nextContext = context
-      ? {
-          ...(message.runMeta?.context || {}),
-          ...context,
-          measuredPromptTokens:
-            Number(context.measuredPromptTokens ?? nextUsage.prompt_tokens) || undefined
-        }
-      : message.runMeta?.context
+    const nextContext =
+      !isChildAgentUsage && context
+        ? mergeContextSnapshot(message.runMeta?.context || {}, context, nextUsage)
+        : message.runMeta?.context
     if (nextContext) {
       const usedTokens = getContextUsedTokens(nextContext, nextUsage)
       const windowTokens = getContextWindowTokens(nextContext)
@@ -134,39 +183,40 @@ export function createChatController(bindings: ChatControllerBindings) {
           : Number(nextContext.estimatedContextRatio) || undefined
       nextContext.tokenSource =
         nextContext.tokenSource || (Number(nextContext.measuredPromptTokens) ? 'usage' : 'estimate')
+      nextContext.contextSnapshotStatus = Number(nextContext.measuredPromptTokens)
+        ? 'measured'
+        : nextContext.contextSnapshotStatus || nextContext.snapshotStatus || 'estimated'
     }
-    if (message.runMeta) {
-      message.runMeta = {
-        ...message.runMeta,
-        usage: nextUsage,
-        usageRounds: usageList,
-        usageTotal,
-        context: nextContext,
-        promptTokens: usageTotal.prompt_tokens,
-        completionTokens: usageTotal.completion_tokens,
-        reasoningTokens: usageTotal.reasoning_tokens,
-        totalTokens: usageTotal.total_tokens,
-        totalPromptTokens: usageTotal.prompt_tokens,
-        totalCompletionTokens: usageTotal.completion_tokens,
-        totalReasoningTokens: usageTotal.reasoning_tokens,
-        totalRunTokens: usageTotal.total_tokens,
-        totalCacheHitTokens: usageTotal.prompt_cache_hit_tokens,
-        totalCacheMissTokens: usageTotal.prompt_cache_miss_tokens,
-        totalCacheWriteTokens: usageTotal.prompt_cache_write_tokens,
-        cacheHitRatio: usageTotal.prompt_cache_hit_ratio
-      }
+    message.runMeta = {
+      ...message.runMeta,
+      usage: nextUsage,
+      usageRounds: usageList,
+      usageTotal,
+      context: nextContext || message.runMeta.context,
+      promptTokens: usageTotal.prompt_tokens,
+      completionTokens: usageTotal.completion_tokens,
+      reasoningTokens: usageTotal.reasoning_tokens,
+      totalTokens: usageTotal.total_tokens,
+      totalPromptTokens: usageTotal.prompt_tokens,
+      totalCompletionTokens: usageTotal.completion_tokens,
+      totalReasoningTokens: usageTotal.reasoning_tokens,
+      totalRunTokens: usageTotal.total_tokens,
+      totalCacheHitTokens: usageTotal.prompt_cache_hit_tokens,
+      totalCacheMissTokens: usageTotal.prompt_cache_miss_tokens,
+      totalCacheWriteTokens: usageTotal.prompt_cache_write_tokens,
+      cacheHitRatio: usageTotal.prompt_cache_hit_ratio
     }
-    bindings.localAgentDebug.promptTokens = Number(usageTotal.prompt_tokens) || 0
-    bindings.localAgentDebug.completionTokens = Number(usageTotal.completion_tokens) || 0
-    bindings.localAgentDebug.reasoningTokens = Number(usageTotal.reasoning_tokens) || 0
-    bindings.localAgentDebug.totalTokens = Number(usageTotal.total_tokens) || 0
-    syncDebugContext(nextContext || {}, nextUsage)
+    refreshDebugUsage(usageTotal)
+    if (!isChildAgentUsage) {
+      syncDebugContext(nextContext || {}, nextUsage)
+    }
   }
 
   const updateRunMetaFromEvent = (message: any, event: { type: string; data: any }) => {
     const data = event.data || {}
     if (event.type === 'run.metadata') {
       message.runId = data.runId || message.runId
+      const context = mergeContextSnapshot(message.runMeta?.context || {}, data.context || {})
       message.runMeta = {
         ...(message.runMeta || {}),
         runId: data.runId,
@@ -178,17 +228,20 @@ export function createChatController(bindings: ChatControllerBindings) {
         workspace: data.workspace,
         sandboxWorkspace: data.sandboxWorkspace,
         reasoningEffort: data.reasoningEffort || bindings.aiSettings.reasoningEffort,
-        context: data.context,
+        context,
         startedAt: data.createdAt
       }
-      const context = data.context || {}
       syncDebugContext(context)
       bindings.localAgentDebug.reasoningEffort =
         data.reasoningEffort || bindings.aiSettings.reasoningEffort
       return
     }
     if (event.type === 'model.usage') {
-      applyUsageToMessage(message, data.usage || {}, data.context)
+      applyUsageToMessage(message, data.usage || {}, data.context, {
+        runId: data.runId || message.runMeta?.runId,
+        round: data.round,
+        parentCallId: data.parentCallId
+      })
       return
     }
     if (event.type === 'context.compaction.done') {
@@ -940,6 +993,28 @@ export function createChatController(bindings: ChatControllerBindings) {
       return
     }
 
+    if (event.type === 'tool.call.started') {
+      dispatch({
+        type: 'tool.calls',
+        calls: [
+          {
+            id: data.callId,
+            name: data.name,
+            label: data.label,
+            icon: data.icon,
+            category: data.category,
+            arguments: {},
+            partial: true,
+            status: 'running',
+            round: data.round,
+            readOnly: data.readOnly,
+            parentCallId: data.parentCallId
+          }
+        ]
+      })
+      return
+    }
+
     if (event.type === 'tool.call') {
       dispatch({
         type: 'tool.calls',
@@ -1095,9 +1170,7 @@ export function createChatController(bindings: ChatControllerBindings) {
           events: [...bindings.localAgentEvents.value],
           updatedAt: item.createdAt
         }
-        if (action.event.type !== 'model.usage') {
-          updateRunMetaFromEvent(message, action.event)
-        }
+        updateRunMetaFromEvent(message, action.event)
         projectTraceEventToTimeline(action.event)
         syncLatestTodosFromMessage(message)
       }
@@ -1312,7 +1385,7 @@ export function createChatController(bindings: ChatControllerBindings) {
     if (action.type === 'usage') {
       const message = getStreamingMessage()
       if (!message) return
-      applyUsageToMessage(message, action.usage || {}, action.context)
+      applyUsageToMessage(message, action.usage || {}, action.context, action.meta || {})
       return
     }
 

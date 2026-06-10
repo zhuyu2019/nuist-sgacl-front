@@ -5,6 +5,28 @@
     </div>
 
     <div class="ai-input-container">
+      <div v-if="completionVisible" class="completion-panel">
+        <button
+          v-for="(item, index) in visibleCompletionItems"
+          :key="item.key"
+          type="button"
+          class="completion-item"
+          :class="{ active: index === completionActiveIndex }"
+          @mousedown.prevent="applyCompletionItem(item)"
+        >
+          <span class="completion-icon">
+            <NuistSvgIcon :icon="item.icon || completionKindIcon(item.kind)" :size="15" />
+          </span>
+          <span class="completion-main">
+            <span class="completion-title">{{ item.title }}</span>
+            <span v-if="item.description" class="completion-desc">{{ item.description }}</span>
+          </span>
+          <span v-if="item.meta" class="completion-meta">{{ item.meta }}</span>
+        </button>
+        <div v-if="completionLoading" class="completion-hint">正在加载...</div>
+        <div v-else-if="!visibleCompletionItems.length" class="completion-hint">没有匹配项</div>
+      </div>
+
       <div class="input-main">
         <ElInput
           ref="inputRef"
@@ -16,8 +38,15 @@
           resize="none"
           @keydown.enter.exact.prevent="handleSend"
           @keydown.enter.shift.exact="handleNewLine"
+          @keydown.up="handleCompletionMove($event, -1)"
+          @keydown.down="handleCompletionMove($event, 1)"
+          @keydown.tab="handleCompletionTab"
+          @keydown.esc="closeCompletion"
+          @input="handleInputChange"
+          @click="refreshCompletion"
+          @keyup="handleKeyup"
           @compositionstart="isComposing = true"
-          @compositionend="isComposing = false"
+          @compositionend="handleCompositionEnd"
           spellcheck="false"
         />
       </div>
@@ -239,6 +268,16 @@ import NuistActionButton from '@/components/core/widget/nuist-action-button/inde
 import { useApiKeys } from '../../composables/core/useApiKeys'
 import { shouldShowWorkspaceControls } from '../../composables/infra/runtime-policy'
 import {
+  applyCompletion,
+  filterCompletionItems,
+  getCompletionTrigger,
+  loadAtCompletionItems,
+  loadSlashCompletionItems,
+  type CompletionTrigger,
+  type InputCompletionItem,
+  type InputCompletionKind
+} from '../../composables/features/input-completions'
+import {
   resolveToolPermissionSelection,
   useAiSettingsStore,
   type ReasoningEffort,
@@ -267,6 +306,11 @@ const inputRef = ref<InputInstance>()
 const inputText = ref('')
 const isComposing = ref(false)
 const aiSettings = useAiSettingsStore()
+const completionTrigger = ref<CompletionTrigger | null>(null)
+const completionItems = ref<InputCompletionItem[]>([])
+const completionActiveIndex = ref(0)
+const completionLoading = ref(false)
+let completionLoadSeq = 0
 
 const { keys, selectedKeyId } = useApiKeys()
 
@@ -318,6 +362,12 @@ const workspaceLabel = computed(() => {
   return getWorkspaceName(aiSettings.agentWorkspace)
 })
 
+const visibleCompletionItems = computed(() =>
+  filterCompletionItems(completionItems.value, completionTrigger.value?.query || '')
+)
+
+const completionVisible = computed(() => Boolean(completionTrigger.value))
+
 const getWorkspaceName = (path: string) => {
   const normalized = path.replace(/\\/g, '/').replace(/\/$/, '')
   return normalized.split('/').pop() || normalized || '工作区'
@@ -346,9 +396,15 @@ const handleWorkspaceCommand = async (command: string) => {
 
 const handleSend = () => {
   if (isComposing.value) return
+  if (completionVisible.value) {
+    const item = visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
+    if (item) applyCompletionItem(item)
+    return
+  }
   const text = inputText.value.trim()
   if (!text || props.disabled) return
   inputText.value = ''
+  closeCompletion()
   emit('send', text)
 }
 
@@ -356,8 +412,110 @@ const handleNewLine = () => {
   inputText.value += '\n'
 }
 
+const handleInputChange = () => {
+  refreshCompletion()
+}
+
+const handleKeyup = (event: KeyboardEvent) => {
+  if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key)) return
+  refreshCompletion()
+}
+
+const handleCompositionEnd = () => {
+  isComposing.value = false
+  refreshCompletion()
+}
+
+const handleCompletionMove = (event: Event | KeyboardEvent, delta: number) => {
+  if (!completionVisible.value) return
+  event.preventDefault()
+  const total = visibleCompletionItems.value.length
+  if (!total) return
+  completionActiveIndex.value = (completionActiveIndex.value + delta + total) % total
+}
+
+const handleCompletionTab = (event: Event | KeyboardEvent) => {
+  if (!completionVisible.value) return
+  event.preventDefault()
+  const item = visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
+  if (item) applyCompletionItem(item)
+}
+
+const closeCompletion = () => {
+  completionTrigger.value = null
+  completionItems.value = []
+  completionActiveIndex.value = 0
+  completionLoading.value = false
+}
+
+const refreshCompletion = () => {
+  if (isComposing.value) return
+  const textarea = getTextareaElement()
+  const caret = textarea?.selectionStart ?? inputText.value.length
+  const trigger = getCompletionTrigger(inputText.value, caret)
+  completionTrigger.value = trigger
+  completionActiveIndex.value = 0
+  if (!trigger) {
+    completionItems.value = []
+    completionLoading.value = false
+    return
+  }
+  void loadCompletionItems(trigger)
+}
+
+const loadCompletionItems = async (trigger: CompletionTrigger) => {
+  const seq = ++completionLoadSeq
+  completionLoading.value = true
+  try {
+    const items =
+      trigger.type === '/'
+        ? await loadSlashCompletionItems(aiSettings.agentWorkspace || undefined)
+        : await loadAtCompletionItems(
+            {
+              workspace: aiSettings.agentWorkspace || undefined
+            },
+            trigger.query
+          )
+    if (seq !== completionLoadSeq) return
+    completionItems.value = items
+    completionActiveIndex.value = 0
+  } finally {
+    if (seq === completionLoadSeq) completionLoading.value = false
+  }
+}
+
+const applyCompletionItem = (item: InputCompletionItem | undefined) => {
+  const trigger = completionTrigger.value
+  if (!trigger || !item) return
+  const textarea = getTextareaElement()
+  const caret = textarea?.selectionStart ?? trigger.end
+  const applied = applyCompletion(inputText.value, caret, trigger, item)
+  inputText.value = applied.text
+  closeCompletion()
+  nextTick(() => {
+    const target = getTextareaElement()
+    target?.focus()
+    target?.setSelectionRange(applied.caret, applied.caret)
+  })
+}
+
+const getTextareaElement = (): HTMLTextAreaElement | null => {
+  const raw = inputRef.value as any
+  return raw?.textarea || raw?.$el?.querySelector?.('textarea') || null
+}
+
+const completionKindIcon = (kind: InputCompletionKind): string => {
+  if (kind === 'dir') return 'ri:folder-3-line'
+  if (kind === 'file') return 'ri:file-text-line'
+  if (kind === 'mcp-resource') return 'ri:database-2-line'
+  if (kind === 'mcp-prompt') return 'ri:plug-2-line'
+  if (kind === 'skill') return 'ri:booklet-line'
+  return 'ri:terminal-box-line'
+}
+
 const setText = (text: string) => {
   inputText.value = text
+  closeCompletion()
 }
 
 defineExpose({ setText, inputRef })
@@ -390,6 +548,86 @@ defineExpose({ setText, inputRef })
       0 2px 12px rgba(15, 23, 42, 0.05);
     overflow: hidden;
     backdrop-filter: blur(16px);
+
+    .completion-panel {
+      max-height: 238px;
+      margin: 8px 10px 4px;
+      padding: 6px;
+      overflow-y: auto;
+      border: 1px solid color-mix(in srgb, var(--el-border-color) 82%, transparent);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--el-bg-color) 92%, var(--el-fill-color-light) 8%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+    }
+
+    .completion-item {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      width: 100%;
+      min-height: 42px;
+      padding: 6px 8px;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--el-text-color-primary);
+      text-align: left;
+      cursor: pointer;
+
+      &:hover,
+      &.active {
+        background: color-mix(in srgb, var(--el-color-primary-light-9) 86%, var(--el-bg-color) 14%);
+      }
+    }
+
+    .completion-icon {
+      display: inline-flex;
+      width: 24px;
+      height: 24px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--el-fill-color-light) 80%, transparent);
+      color: var(--el-text-color-secondary);
+    }
+
+    .completion-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .completion-title,
+    .completion-desc,
+    .completion-meta {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .completion-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .completion-desc {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+
+    .completion-meta {
+      max-width: 160px;
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+    }
+
+    .completion-hint {
+      padding: 10px 12px;
+      color: var(--el-text-color-secondary);
+      font-size: 12px;
+    }
 
     .input-main {
       padding: 4px 12px 0;

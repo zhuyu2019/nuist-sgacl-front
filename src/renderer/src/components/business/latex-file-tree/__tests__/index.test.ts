@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
-// Mock ElMessage globally (auto-imported in dev but not in vitest)
+// 全局模拟 ElMessage，测试环境不会自动导入
 const mockElMessage = {
   success: vi.fn(),
   error: vi.fn(),
@@ -22,7 +22,7 @@ const mockElMessage = {
 const mockMenuShow = vi.fn()
 const mockMenuHide = vi.fn()
 
-// Mock API functions
+// 模拟 API 函数
 vi.mock('@/api/latex-manage', () => ({
   fetchGetLatexFileTree: vi.fn(),
   fetchCreateLatexFile: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('@/api/latex-manage', () => ({
   fetchUploadLatexFile: vi.fn()
 }))
 
-// Mock element-plus ElMessageBox
+// 模拟 element-plus 的 ElMessageBox
 vi.mock('element-plus', () => ({
   ElMessageBox: {
     confirm: vi.fn().mockResolvedValue(undefined),
@@ -67,7 +67,9 @@ const mockFiles: Api.LatexManage.LatexFileTreeNode[] = [
     id: '4',
     name: 'logo.png',
     fileType: 'figure',
-    filePath: 'logo.png',
+    filePath: 'figures/logo.png',
+    fileUrl: '/files/user/1/latex/proj-1/figures/logo.png',
+    projectPath: 'figures/logo.png',
     children: []
   }
 ]
@@ -222,6 +224,24 @@ describe('LatexFileTree 组件', () => {
     wrapper.unmount()
   })
 
+  it('暴露的项目文件条目包含图片相对路径', async () => {
+    const wrapper = mountFileTree()
+    await flushPromises()
+
+    expect(wrapper.vm.getProjectFileEntries()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: '4',
+          name: 'logo.png',
+          path: 'figures/logo.png',
+          fileType: 'figure'
+        })
+      ])
+    )
+
+    wrapper.unmount()
+  })
+
   it('主文件路径匹配时显示“主文件”标记', async () => {
     const wrapper = mountFileTree('proj-1', { mainFile: 'src/main.tex' })
     await flushPromises()
@@ -273,6 +293,23 @@ describe('LatexFileTree 组件', () => {
     await imageNode!.trigger('dblclick')
     await flushPromises()
     expect(wrapper.find('.el-image-viewer-stub').exists()).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('右键图片节点可插入图片引用路径', async () => {
+    const wrapper = mountFileTree()
+    await flushPromises()
+
+    const imageNode = wrapper.findAll('.el-tree-node-stub').find((node) => node.text().includes('logo.png'))
+    expect(imageNode).toBeTruthy()
+    await imageNode!.trigger('contextmenu')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('插入图片引用')
+    await wrapper.findAll('.menu-item').find((item) => item.text().includes('插入图片引用'))!.trigger('click')
+
+    expect(wrapper.emitted('insert-image-reference')?.[0]).toEqual(['figures/logo.png'])
 
     wrapper.unmount()
   })
