@@ -3,6 +3,7 @@ import type { SkillItem } from '../../types/settings'
 export type InputCompletionKind =
   | 'builtin'
   | 'slash'
+  | 'agent'
   | 'mcp-prompt'
   | 'skill'
   | 'mcp-resource'
@@ -17,6 +18,7 @@ export interface InputCompletionItem {
   description?: string
   meta?: string
   icon?: string
+  caretOffset?: number
 }
 
 export interface CompletionTrigger {
@@ -36,6 +38,27 @@ export interface CompletionAgentContext {
   workspace?: string
   sandboxWorkspace?: string
 }
+
+export interface CompletionAgentDefinition {
+  name: string
+  title?: string
+  description?: string
+  mode?: 'primary' | 'subagent'
+  enabled?: boolean
+  hidden?: boolean
+  scope?: string
+  tags?: string[]
+}
+
+const AGENT_COMPLETION_CACHE_TTL_MS = 30_000
+const AGENT_COMPLETION_STALE_TTL_MS = 5 * 60_000
+
+interface AgentCompletionCacheEntry {
+  items: InputCompletionItem[]
+  loadedAt: number
+}
+
+const agentCompletionCache = new Map<string, AgentCompletionCacheEntry>()
 
 const BUILTIN_SLASH_COMMANDS: InputCompletionItem[] = [
   {
@@ -145,7 +168,7 @@ export function applyCompletion(
   const nextText = `${text.slice(0, trigger.start)}${insertText}${text.slice(caret)}`
   return {
     text: nextText,
-    caret: trigger.start + insertText.length
+    caret: trigger.start + (item.caretOffset ?? insertText.length)
   }
 }
 
@@ -167,11 +190,12 @@ export async function loadAtCompletionItems(
   context: CompletionAgentContext,
   query: string
 ): Promise<InputCompletionItem[]> {
-  const [mcpItems, pathItems] = await Promise.all([
+  const [agentItems, mcpItems, pathItems] = await Promise.all([
+    loadAgentItems(context.workspace),
     loadMcpResourceItems(),
     loadPathItems(context, query)
   ])
-  return uniqueCompletionItems([...mcpItems, ...pathItems])
+  return uniqueCompletionItems([...agentItems, ...mcpItems, ...pathItems])
 }
 
 async function loadCustomSlashCommands(workspace?: string): Promise<InputCompletionItem[]> {
@@ -247,6 +271,159 @@ async function loadSkillItems(workspace?: string): Promise<InputCompletionItem[]
     }))
   } catch {
     return []
+  }
+}
+
+async function loadAgentItems(workspace?: string): Promise<InputCompletionItem[]> {
+  const cacheKey = getAgentCompletionCacheKey(workspace)
+  const cached = agentCompletionCache.get(cacheKey)
+  const now = Date.now()
+  if (cached && now - cached.loadedAt <= AGENT_COMPLETION_CACHE_TTL_MS) {
+    return cloneCompletionItems(cached.items)
+  }
+
+  try {
+    const result = await window.api?.agentAgents?.(workspace)
+    const items = toAgentCompletionItems(result?.agents || [])
+    agentCompletionCache.set(cacheKey, {
+      items: cloneCompletionItems(items),
+      loadedAt: now
+    })
+    return items
+  } catch {
+    if (cached && Date.now() - cached.loadedAt <= AGENT_COMPLETION_STALE_TTL_MS) {
+      return markAgentCompletionItemsAsStale(cached.items)
+    }
+    return []
+  }
+}
+
+export function clearAgentCompletionCache(workspace?: string): void {
+  if (typeof workspace === 'string') {
+    agentCompletionCache.delete(getAgentCompletionCacheKey(workspace))
+    return
+  }
+  agentCompletionCache.clear()
+}
+
+export async function loadAgentCompletionItemsForTest(
+  workspace: string | undefined,
+  loader: () => Promise<CompletionAgentDefinition[]>,
+  now = Date.now()
+): Promise<InputCompletionItem[]> {
+  const cacheKey = getAgentCompletionCacheKey(workspace)
+  const cached = agentCompletionCache.get(cacheKey)
+  if (cached && now - cached.loadedAt <= AGENT_COMPLETION_CACHE_TTL_MS) {
+    return cloneCompletionItems(cached.items)
+  }
+
+  try {
+    const items = toAgentCompletionItems(await loader())
+    agentCompletionCache.set(cacheKey, {
+      items: cloneCompletionItems(items),
+      loadedAt: now
+    })
+    return items
+  } catch (error) {
+    if (cached && now - cached.loadedAt <= AGENT_COMPLETION_STALE_TTL_MS) {
+      return markAgentCompletionItemsAsStale(cached.items)
+    }
+    throw error
+  }
+}
+
+function getAgentCompletionCacheKey(workspace?: string): string {
+  const normalized = String(workspace || '').trim().replace(/\\/g, '/').replace(/\/+$/, '')
+  return normalized || '__default__'
+}
+
+function cloneCompletionItems(items: InputCompletionItem[]): InputCompletionItem[] {
+  return items.map((item) => ({ ...item }))
+}
+
+function markAgentCompletionItemsAsStale(items: InputCompletionItem[]): InputCompletionItem[] {
+  return items.map((item) => ({
+    ...item,
+    meta: appendMetaLabel(item.meta, '离线缓存')
+  }))
+}
+
+export function toAgentCompletionItems(
+  agents: CompletionAgentDefinition[]
+): InputCompletionItem[] {
+  return (agents || [])
+    .filter((agent) => agent?.name)
+    .filter((agent) => (agent.mode || 'subagent') === 'subagent')
+    .filter((agent) => agent.enabled !== false && agent.hidden !== true)
+    .map((agent) => {
+      const { insertText, caretOffset } = buildAgentTaskInsert(agent.name)
+      return {
+        key: `agent:${agent.name}`,
+        kind: 'agent' as const,
+        title: `@${agent.name}`,
+        insertText,
+        caretOffset,
+        description: agent.description || agent.title || '显式委派给子 Agent',
+        meta: buildAgentCompletionMeta(agent),
+        icon: 'ri:robot-2-line'
+      }
+    })
+}
+
+export function buildAgentCompletionMeta(agent: CompletionAgentDefinition): string {
+  const parts = [
+    formatAgentScopeLabel(agent.scope),
+    ...normalizeAgentTags(agent.tags)
+  ].filter(Boolean)
+  return parts.join(' · ') || '子 Agent'
+}
+
+function formatAgentScopeLabel(scope?: string): string {
+  const normalized = String(scope || '').trim().toLowerCase()
+  if (normalized === 'builtin') return '内置'
+  if (normalized === 'user') return '用户'
+  if (normalized === 'workspace' || normalized === 'project') return '项目'
+  if (normalized) return normalized
+  return '子 Agent'
+}
+
+function normalizeAgentTags(tags?: string[]): string[] {
+  return Array.from(
+    new Set((tags || []).map((tag) => String(tag || '').trim()).filter(Boolean))
+  ).sort((left, right) => left.localeCompare(right))
+}
+
+function appendMetaLabel(meta: string | undefined, label: string): string {
+  const parts = String(meta || '')
+    .split(' · ')
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (!parts.includes(label)) parts.push(label)
+  return parts.join(' · ') || label
+}
+
+export function buildAgentTaskInsert(agentName: string): { insertText: string; caretOffset: number } {
+  const rawAgentName = String(agentName || '')
+  const displayAgentName = rawAgentName.replace(/[\r\n]+/g, ' ')
+  const promptPlaceholder = '请在这里填写要委派给子 Agent 的任务说明'
+  const insertText = [
+    `请调用 task 工具委派给 @${displayAgentName} 子 Agent：`,
+    '',
+    '```json',
+    JSON.stringify(
+      {
+        subagent_type: rawAgentName,
+        prompt: promptPlaceholder
+      },
+      null,
+      2
+    ),
+    '```'
+  ].join('\n')
+  const placeholderIndex = insertText.indexOf(promptPlaceholder)
+  return {
+    insertText,
+    caretOffset: placeholderIndex >= 0 ? placeholderIndex : insertText.length
   }
 }
 

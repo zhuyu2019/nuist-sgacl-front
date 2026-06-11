@@ -140,6 +140,67 @@
         :helpers="helpers"
       />
 
+      <div v-if="taskAutoSelectionPanel" class="task-auto-selection-card">
+        <div class="task-auto-selection-header">
+          <span class="task-auto-selection-icon">
+            <NuistSvgIcon icon="ri:route-line" :size="14" />
+          </span>
+          <div class="task-auto-selection-title">
+            <strong>需要选择子 Agent</strong>
+            <em>{{ taskAutoSelectionPanel.failureLabel }}</em>
+          </div>
+        </div>
+        <p v-if="taskAutoSelectionPanel.message" class="task-auto-selection-message">
+          {{ taskAutoSelectionPanel.message }}
+        </p>
+        <p v-if="taskAutoSelectionPanel.guidance" class="task-auto-selection-guidance">
+          {{ taskAutoSelectionPanel.guidance }}
+        </p>
+        <div v-if="taskAutoSelectionPanel.conflictIntents.length" class="task-auto-selection-intents">
+          <span>冲突意图</span>
+          <em v-for="intent in taskAutoSelectionPanel.conflictIntents" :key="intent">
+            {{ intent }}
+          </em>
+        </div>
+        <div v-if="taskAutoSelectionPanel.candidates.length" class="task-auto-selection-candidates">
+          <div
+            v-for="candidate in taskAutoSelectionPanel.candidates"
+            :key="candidate.name"
+            class="task-auto-selection-candidate"
+          >
+            <div class="candidate-main">
+              <div class="candidate-title">
+                <strong>{{ candidate.title || candidate.name }}</strong>
+                <em>{{ candidate.name }}</em>
+              </div>
+              <div class="candidate-meta">
+                <span v-if="candidate.score !== null">score={{ candidate.score }}</span>
+                <span v-if="candidate.confidence">{{ candidate.confidence }}</span>
+                <span v-for="tag in candidate.tags" :key="tag">{{ tag }}</span>
+              </div>
+            </div>
+            <p v-if="candidate.description" class="candidate-description">
+              {{ candidate.description }}
+            </p>
+            <p v-if="candidate.reason" class="candidate-reason">
+              {{ candidate.reason }}
+            </p>
+            <button
+              v-if="candidate.suggestedTask"
+              type="button"
+              class="candidate-copy"
+              @click.stop="$emit('copy', candidate.suggestedTask)"
+            >
+              <NuistSvgIcon icon="ri:file-copy-2-line" :size="13" />
+              <span>复制调用建议</span>
+            </button>
+          </div>
+        </div>
+        <div v-else class="task-auto-selection-empty">
+          当前没有可展示候选，请补充更具体的任务说明后重试。
+        </div>
+      </div>
+
       <div
         v-if="helpers.getTaskAgentResult(tool)"
         class="task-agent-result message-markdown"
@@ -236,12 +297,14 @@ import type { ToolCallItem, ToolRenderHelpers } from '../../../types/tools'
 
 defineOptions({ name: 'MessageToolCallItem' })
 
-defineProps<{
+const props = defineProps<{
   tool: ToolCallItem
   expanded: boolean
   helpers: ToolRenderHelpers
   customId?: string
 }>()
+
+const taskAutoSelectionPanel = computed(() => props.helpers.getTaskAutoSelectionPanel(props.tool))
 
 defineEmits<{
   toggle: [tool: ToolCallItem]
@@ -464,6 +527,184 @@ defineEmits<{
   color: var(--el-color-success);
   font-size: 12px;
   font-weight: 600;
+}
+
+.task-auto-selection-card {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--el-color-warning-light-7) 70%, var(--el-border-color));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--el-color-warning-light-9) 56%, var(--el-bg-color));
+}
+
+.task-auto-selection-header,
+.candidate-main,
+.candidate-meta,
+.task-auto-selection-intents,
+.candidate-copy {
+  display: flex;
+  align-items: center;
+}
+
+.task-auto-selection-header {
+  gap: 8px;
+}
+
+.task-auto-selection-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--el-color-warning-light-8) 78%, var(--el-bg-color));
+  color: var(--el-color-warning);
+}
+
+.task-auto-selection-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  strong {
+    color: var(--el-text-color-primary);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  em {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--el-color-warning-light-8) 80%, transparent);
+    color: var(--el-color-warning);
+    font-size: 11px;
+    font-style: normal;
+    white-space: nowrap;
+  }
+}
+
+.task-auto-selection-message,
+.task-auto-selection-guidance,
+.candidate-description,
+.candidate-reason,
+.task-auto-selection-empty {
+  margin: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.task-auto-selection-guidance {
+  color: color-mix(in srgb, var(--el-text-color-regular) 88%, var(--el-color-warning));
+}
+
+.task-auto-selection-intents {
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--el-text-color-placeholder);
+  font-size: 11px;
+
+  em {
+    padding: 1px 6px;
+    border: 1px solid color-mix(in srgb, var(--el-border-color) 72%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
+    color: var(--el-text-color-secondary);
+    font-style: normal;
+  }
+}
+
+.task-auto-selection-candidates {
+  display: grid;
+  gap: 7px;
+}
+
+.task-auto-selection-candidate {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--el-border-color) 62%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--el-bg-color) 84%, transparent);
+}
+
+.candidate-main {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.candidate-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+
+  strong,
+  em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--el-text-color-primary);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  em {
+    color: var(--el-text-color-placeholder);
+    font-size: 11px;
+    font-style: normal;
+  }
+}
+
+.candidate-meta {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 46%;
+
+  span {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--el-fill-color-light) 70%, transparent);
+    color: var(--el-text-color-secondary);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+}
+
+.candidate-reason {
+  color: var(--el-text-color-placeholder);
+}
+
+.candidate-copy {
+  justify-self: start;
+  gap: 5px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary-light-6) 58%, var(--el-border-color));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--el-bg-color) 88%, transparent);
+  color: var(--el-color-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+
+  &:hover {
+    border-color: var(--el-color-primary-light-5);
+    background: color-mix(in srgb, var(--el-color-primary-light-9) 68%, var(--el-bg-color));
+  }
 }
 
 .tool-detail-meta {

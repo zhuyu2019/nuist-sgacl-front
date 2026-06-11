@@ -30,6 +30,26 @@ export const aiRoutes: AppRouteRecord = {
       }
     },
     {
+      path: 'agent-manager',
+      name: 'AiAgentManager',
+      component: '/ai/agent-manager',
+      meta: {
+        title: 'menus.ai.agentManager',
+        icon: 'ri:node-tree',
+        keepAlive: true
+      }
+    },
+    {
+      path: 'task-jobs',
+      name: 'AiTaskJobs',
+      component: '/ai/task-jobs',
+      meta: {
+        title: '后台任务',
+        icon: 'ri:list-check-3',
+        keepAlive: true
+      }
+    },
+    {
       path: 'local-agent-test',
       name: 'AiLocalAgentTest',
       component: '/ai/local-agent-test',

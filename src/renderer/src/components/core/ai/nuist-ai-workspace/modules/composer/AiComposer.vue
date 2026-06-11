@@ -5,7 +5,14 @@
     </div>
 
     <div class="ai-input-container">
-      <div v-if="completionVisible" class="completion-panel">
+      <ElScrollbar
+        v-if="completionVisible"
+        ref="completionScrollbarRef"
+        class="completion-panel"
+        max-height="238px"
+        view-class="completion-list"
+        always
+      >
         <button
           v-for="(item, index) in visibleCompletionItems"
           :key="item.key"
@@ -25,7 +32,7 @@
         </button>
         <div v-if="completionLoading" class="completion-hint">正在加载...</div>
         <div v-else-if="!visibleCompletionItems.length" class="completion-hint">没有匹配项</div>
-      </div>
+      </ElScrollbar>
 
       <div class="input-main">
         <ElInput
@@ -269,6 +276,7 @@ import { useApiKeys } from '../../composables/core/useApiKeys'
 import { shouldShowWorkspaceControls } from '../../composables/infra/runtime-policy'
 import {
   applyCompletion,
+  clearAgentCompletionCache,
   filterCompletionItems,
   getCompletionTrigger,
   loadAtCompletionItems,
@@ -312,6 +320,15 @@ const completionActiveIndex = ref(0)
 const completionLoading = ref(false)
 let completionLoadSeq = 0
 
+interface CompletionScrollbarRef {
+  wrapRef?: HTMLElement
+  setScrollTop?: (top: number) => void
+  update?: () => void
+}
+
+const completionScrollbarRef = ref<CompletionScrollbarRef>()
+const completionScrollPadding = 6
+
 const { keys, selectedKeyId } = useApiKeys()
 
 const currentKey = computed(() => keys.value.find((k) => k.id === selectedKeyId.value))
@@ -354,7 +371,10 @@ const reasoningOptions: Array<{
 ]
 
 const reasoningMeta = computed(() => {
-  return reasoningOptions.find((item) => item.value === aiSettings.reasoningEffort) || reasoningOptions[0]
+  return (
+    reasoningOptions.find((item) => item.value === aiSettings.reasoningEffort) ||
+    reasoningOptions[0]
+  )
 })
 
 const workspaceLabel = computed(() => {
@@ -384,20 +404,26 @@ const handleReasoningCommand = (level: ReasoningEffort) => {
 const handleWorkspaceCommand = async (command: string) => {
   if (command === '__choose__') {
     const dir = await window.api?.selectDirectory?.()
-    if (dir) aiSettings.setAgentWorkspace(dir)
+    if (dir) {
+      clearAgentCompletionCache()
+      aiSettings.setAgentWorkspace(dir)
+    }
     return
   }
   if (command === '__clear__') {
+    clearAgentCompletionCache()
     aiSettings.setAgentWorkspace('')
     return
   }
+  clearAgentCompletionCache()
   aiSettings.setAgentWorkspace(command)
 }
 
 const handleSend = () => {
   if (isComposing.value) return
   if (completionVisible.value) {
-    const item = visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
+    const item =
+      visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
     if (item) applyCompletionItem(item)
     return
   }
@@ -432,12 +458,14 @@ const handleCompletionMove = (event: Event | KeyboardEvent, delta: number) => {
   const total = visibleCompletionItems.value.length
   if (!total) return
   completionActiveIndex.value = (completionActiveIndex.value + delta + total) % total
+  keepActiveCompletionVisible()
 }
 
 const handleCompletionTab = (event: Event | KeyboardEvent) => {
   if (!completionVisible.value) return
   event.preventDefault()
-  const item = visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
+  const item =
+    visibleCompletionItems.value[completionActiveIndex.value] || visibleCompletionItems.value[0]
   if (item) applyCompletionItem(item)
 }
 
@@ -460,6 +488,7 @@ const refreshCompletion = () => {
     completionLoading.value = false
     return
   }
+  resetCompletionScroll()
   void loadCompletionItems(trigger)
 }
 
@@ -479,6 +508,7 @@ const loadCompletionItems = async (trigger: CompletionTrigger) => {
     if (seq !== completionLoadSeq) return
     completionItems.value = items
     completionActiveIndex.value = 0
+    resetCompletionScroll()
   } finally {
     if (seq === completionLoadSeq) completionLoading.value = false
   }
@@ -504,12 +534,50 @@ const getTextareaElement = (): HTMLTextAreaElement | null => {
   return raw?.textarea || raw?.$el?.querySelector?.('textarea') || null
 }
 
+const setCompletionScrollTop = (top: number): void => {
+  const nextTop = Math.max(0, top)
+  if (typeof completionScrollbarRef.value?.setScrollTop === 'function') {
+    completionScrollbarRef.value.setScrollTop(nextTop)
+    return
+  }
+  const wrap = completionScrollbarRef.value?.wrapRef
+  if (wrap) wrap.scrollTop = nextTop
+}
+
+const resetCompletionScroll = (): void => {
+  nextTick(() => {
+    completionScrollbarRef.value?.update?.()
+    setCompletionScrollTop(0)
+  })
+}
+
+const keepActiveCompletionVisible = (): void => {
+  nextTick(() => {
+    const wrap = completionScrollbarRef.value?.wrapRef
+    if (!wrap) return
+    const active = wrap.querySelector<HTMLElement>('.completion-item.active')
+    if (!active) return
+
+    const itemTop = active.offsetTop
+    const itemBottom = itemTop + active.offsetHeight
+    const viewTop = wrap.scrollTop
+    const viewBottom = viewTop + wrap.clientHeight
+
+    if (itemTop < viewTop + completionScrollPadding) {
+      setCompletionScrollTop(itemTop - completionScrollPadding)
+    } else if (itemBottom > viewBottom - completionScrollPadding) {
+      setCompletionScrollTop(itemBottom - wrap.clientHeight + completionScrollPadding)
+    }
+  })
+}
+
 const completionKindIcon = (kind: InputCompletionKind): string => {
   if (kind === 'dir') return 'ri:folder-3-line'
   if (kind === 'file') return 'ri:file-text-line'
   if (kind === 'mcp-resource') return 'ri:database-2-line'
   if (kind === 'mcp-prompt') return 'ri:plug-2-line'
   if (kind === 'skill') return 'ri:booklet-line'
+  if (kind === 'agent') return 'ri:robot-2-line'
   return 'ri:terminal-box-line'
 }
 
@@ -550,21 +618,23 @@ defineExpose({ setText, inputRef })
     backdrop-filter: blur(16px);
 
     .completion-panel {
-      max-height: 238px;
       margin: 8px 10px 4px;
-      padding: 6px;
-      overflow-y: auto;
+      overflow: hidden;
       border: 1px solid color-mix(in srgb, var(--el-border-color) 82%, transparent);
       border-radius: 12px;
       background: color-mix(in srgb, var(--el-bg-color) 92%, var(--el-fill-color-light) 8%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+
+      :deep(.completion-list) {
+        padding: 6px;
+      }
     }
 
     .completion-item {
       display: grid;
       grid-template-columns: 24px minmax(0, 1fr) auto;
       width: 100%;
-      min-height: 42px;
+      min-height: 36px;
       padding: 6px 8px;
       align-items: center;
       gap: 8px;
@@ -595,8 +665,8 @@ defineExpose({ setText, inputRef })
     .completion-main {
       min-width: 0;
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      gap: 6px;
     }
 
     .completion-title,
@@ -608,11 +678,15 @@ defineExpose({ setText, inputRef })
     }
 
     .completion-title {
+      min-width: 0;
+      flex: 0 1 auto;
       font-size: 13px;
       font-weight: 600;
     }
 
     .completion-desc {
+      min-width: 0;
+      flex: 1 1 auto;
       font-size: 12px;
       color: var(--el-text-color-secondary);
     }

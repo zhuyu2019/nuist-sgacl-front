@@ -1,4 +1,5 @@
 import type { ToolCallEventItem } from '../composables/infra/message-events'
+import type { TaskAutoSelectionPanel } from '../composables/infra/task-auto-selection'
 
 export type ToolCallItem = ToolCallEventItem
 
@@ -21,6 +22,7 @@ export interface ToolRenderHelpers {
   getNestedPanelTitle: (tool: ToolCallItem) => string
   getTaskAgentMeta: (tool: ToolCallItem) => string
   getTaskAgentResult: (tool: ToolCallItem) => string
+  getTaskAutoSelectionPanel: (tool: ToolCallItem) => TaskAutoSelectionPanel | null
   getToolAbsolutePath: (tool: ToolCallItem) => string
   getToolTargetPath: (tool: ToolCallItem) => string
   getReadableContent: (tool: ToolCallItem) => string

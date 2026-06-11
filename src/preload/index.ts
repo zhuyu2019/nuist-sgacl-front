@@ -168,6 +168,22 @@ const api = {
   agentTools: () => ipcRenderer.invoke('agent:tools'),
   agentSkills: (workspace?: string) => ipcRenderer.invoke('agent:skills', workspace),
   agentSkill: (name: string, workspace?: string) => ipcRenderer.invoke('agent:skill', name, workspace),
+  agentAgents: (workspace?: string) => ipcRenderer.invoke('agent:agents', workspace),
+  agentAgent: (name: string, workspace?: string) => ipcRenderer.invoke('agent:agent', name, workspace),
+  agentSaveAgent: (payload: unknown) => ipcRenderer.invoke('agent:save-agent', payload),
+  agentDeleteAgent: (name: string) => ipcRenderer.invoke('agent:delete-agent', name),
+  agentExportAgent: (name: string, format: 'json' | 'md') =>
+    ipcRenderer.invoke('agent:export-agent', name, format),
+  agentDoctor: () => ipcRenderer.invoke('agent:doctor'),
+  agentTaskJobs: (status?: string) => ipcRenderer.invoke('agent:task-jobs', status),
+  agentTaskJob: (jobId: string) => ipcRenderer.invoke('agent:task-job', jobId),
+  agentCancelTaskJob: (jobId: string, reason?: string) =>
+    ipcRenderer.invoke('agent:task-job-cancel', jobId, reason),
+  agentWaitTaskJob: (jobId: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('agent:task-job-wait', jobId, timeoutMs),
+  agentConversations: () => ipcRenderer.invoke('agent:conversations'),
+  agentConversationHistory: (conversationId: string) =>
+    ipcRenderer.invoke('agent:conversation-history', conversationId),
   agentMemoryList: (workspace?: string) => ipcRenderer.invoke('agent:memory-list', workspace),
   agentMemoryRead: (docId: string, workspace?: string) =>
     ipcRenderer.invoke('agent:memory-read', docId, workspace),

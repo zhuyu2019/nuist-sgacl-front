@@ -114,6 +114,158 @@ interface AgentSkillDocument extends AgentSkillItem {
   frontmatter: Record<string, string>
 }
 
+interface AgentDefinitionIssue {
+  code: string
+  severity: 'warning' | 'error'
+  message: string
+  path?: string
+}
+
+interface AgentDefinitionItem {
+  name: string
+  title: string
+  description: string
+  mode: 'primary' | 'subagent'
+  systemPrompt?: string
+  model?: string
+  tags?: string[]
+  tools?: string[]
+  disallowedTools?: string[]
+  permission?: Record<string, string>
+  memory?: {
+    read?: boolean
+    write?: boolean
+    scopes?: Array<'user' | 'project' | 'local' | 'saved'>
+  }
+  budget?: {
+    mode?: 'warn' | 'stop'
+    maxTokens?: number
+    maxCost?: number
+    currency?: string
+  }
+  timeoutMs?: number
+  maxSteps?: number
+  runInBackgroundDefault?: boolean
+  resultPolicy?: 'summary_only' | 'full_transcript' | 'artifacts_only'
+  enabled: boolean
+  hidden: boolean
+  scope?: 'builtin' | 'workspace' | 'project' | 'user'
+  path?: string
+  issues?: AgentDefinitionIssue[]
+}
+
+interface AgentDefinitionListResult {
+  agents: AgentDefinitionItem[]
+  workspace?: string
+  dataDir?: string
+}
+
+interface AgentDefinitionExportResult {
+  name: string
+  format: 'json' | 'md'
+  filename: string
+  contentType: string
+  content: string
+}
+
+type AgentTaskJobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+interface AgentTaskJobItem {
+  type: 'task'
+  jobId: string
+  id: string
+  taskId: string
+  sessionId: string
+  parentSessionId?: string
+  agentType?: string
+  description?: string
+  promptPreview: string
+  promptTruncated: boolean
+  tools?: string[]
+  model?: string
+  contextMode?: 'isolated' | 'summary'
+  effectiveModel?: string
+  effectiveTools?: string[]
+  usageTotals?: Record<string, number>
+  status: AgentTaskJobStatus
+  ok: boolean
+  answer?: string
+  result?: string
+  error?: string
+  cancelReason?: string
+  durationMs: number
+  startedAt: string
+  updatedAt: string
+  endedAt?: string
+  summary: string
+}
+
+interface AgentTaskJobListResult {
+  jobs: AgentTaskJobItem[]
+  count: number
+  status?: AgentTaskJobStatus
+}
+
+interface AgentTaskJobActionResult {
+  cancelled?: boolean
+  done?: boolean
+  timeoutMs?: number
+  sessionSynced?: boolean
+  job: AgentTaskJobItem
+}
+
+type AgentConversationStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+interface AgentConversationInfo {
+  id: string
+  name?: string
+  kind?: 'conversation' | 'subagent'
+  parentId?: string
+  taskId?: string
+  agentType?: string
+  model?: string
+  tools?: string[]
+  status?: AgentConversationStatus
+  result?: string
+  error?: string
+  createdAt: string
+  updatedAt: string
+  turns: number
+  preview: string
+}
+
+interface AgentConversationMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string
+  name?: string
+  toolCallId?: string
+  tool_call_id?: string
+  metadata?: Record<string, unknown>
+}
+
+interface AgentDoctorReport {
+  summary?: { status: 'ok' | 'warning' | 'error'; ok: number; warning: number; error: number }
+  checks?: Array<{
+    id: string
+    status: 'ok' | 'warning' | 'error'
+    title: string
+    message: string
+    action?: string
+  }>
+  agents?: {
+    total: number
+    builtin: number
+    user: number
+    workspace: number
+    hidden: number
+    disabled: number
+    warnings: number
+    errors: number
+    diagnostics: number
+    invalidTools: number
+  }
+}
+
 interface AgentMemoryDoc {
   id: string
   path: string
@@ -311,6 +463,21 @@ interface Api {
   agentTools: () => Promise<AgentToolItem[]>
   agentSkills: (workspace?: string) => Promise<AgentSkillItem[]>
   agentSkill: (name: string, workspace?: string) => Promise<AgentSkillDocument | null>
+  agentAgents: (workspace?: string) => Promise<AgentDefinitionListResult>
+  agentAgent: (name: string, workspace?: string) => Promise<AgentDefinitionItem | null>
+  agentSaveAgent: (payload: Partial<AgentDefinitionItem>) => Promise<AgentDefinitionItem | null>
+  agentDeleteAgent: (name: string) => Promise<boolean>
+  agentExportAgent: (
+    name: string,
+    format: 'json' | 'md'
+  ) => Promise<AgentDefinitionExportResult | null>
+  agentDoctor: () => Promise<AgentDoctorReport | null>
+  agentTaskJobs: (status?: AgentTaskJobStatus) => Promise<AgentTaskJobListResult>
+  agentTaskJob: (jobId: string) => Promise<AgentTaskJobItem | null>
+  agentCancelTaskJob: (jobId: string, reason?: string) => Promise<AgentTaskJobActionResult | null>
+  agentWaitTaskJob: (jobId: string, timeoutMs?: number) => Promise<AgentTaskJobActionResult | null>
+  agentConversations: () => Promise<AgentConversationInfo[]>
+  agentConversationHistory: (conversationId: string) => Promise<AgentConversationMessage[]>
   agentMemoryList: (workspace?: string) => Promise<AgentMemoryOverview | null>
   agentMemoryRead: (docId: string, workspace?: string) => Promise<AgentMemoryDoc | null>
   agentMemoryWrite: (

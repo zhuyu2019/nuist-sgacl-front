@@ -331,6 +331,7 @@
     "ai": {
       "title": "AI 管理",
       "apiKey": "API Key 管理",
+      "agentManager": "Agent 管理",
       "aiknowledge": "知识库管理",
       "aiKnowledge": "知识库管理"
     },

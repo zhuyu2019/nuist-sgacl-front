@@ -1016,6 +1016,54 @@ function registerAgentIpc(): void {
     return await agentServiceManager.skill(name, workspace)
   })
 
+  ipcMain.handle('agent:agents', async (_event, workspace?: string) => {
+    return await agentServiceManager.agents(workspace)
+  })
+
+  ipcMain.handle('agent:agent', async (_event, name: string, workspace?: string) => {
+    return await agentServiceManager.agent(name, workspace)
+  })
+
+  ipcMain.handle('agent:save-agent', async (_event, payload) => {
+    return await agentServiceManager.saveAgent(payload)
+  })
+
+  ipcMain.handle('agent:delete-agent', async (_event, name: string) => {
+    return await agentServiceManager.deleteAgent(name)
+  })
+
+  ipcMain.handle('agent:export-agent', async (_event, name: string, format: 'json' | 'md') => {
+    return await agentServiceManager.exportAgent(name, format)
+  })
+
+  ipcMain.handle('agent:doctor', async () => {
+    return await agentServiceManager.doctor()
+  })
+
+  ipcMain.handle('agent:task-jobs', async (_event, status?: string) => {
+    return await agentServiceManager.taskJobs(status)
+  })
+
+  ipcMain.handle('agent:task-job', async (_event, jobId: string) => {
+    return await agentServiceManager.taskJob(jobId)
+  })
+
+  ipcMain.handle('agent:task-job-cancel', async (_event, jobId: string, reason?: string) => {
+    return await agentServiceManager.cancelTaskJob(jobId, reason)
+  })
+
+  ipcMain.handle('agent:task-job-wait', async (_event, jobId: string, timeoutMs?: number) => {
+    return await agentServiceManager.waitTaskJob(jobId, timeoutMs)
+  })
+
+  ipcMain.handle('agent:conversations', async () => {
+    return await agentServiceManager.conversations()
+  })
+
+  ipcMain.handle('agent:conversation-history', async (_event, conversationId: string) => {
+    return await agentServiceManager.conversationHistory(conversationId)
+  })
+
   ipcMain.handle('agent:memory-list', async (_event, workspace?: string) => {
     return await agentServiceManager.memoryList(workspace)
   })

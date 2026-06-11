@@ -195,6 +195,152 @@ type AgentSkillDocument = AgentSkillItem & {
   frontmatter: Record<string, string>
 }
 
+type AgentDefinitionIssue = {
+  code: string
+  severity: 'warning' | 'error'
+  message: string
+  path?: string
+}
+
+type AgentDefinitionItem = {
+  name: string
+  title: string
+  description: string
+  mode: 'primary' | 'subagent'
+  systemPrompt?: string
+  model?: string
+  tags?: string[]
+  tools?: string[]
+  disallowedTools?: string[]
+  permission?: Record<string, string>
+  memory?: {
+    read?: boolean
+    write?: boolean
+    scopes?: Array<'user' | 'project' | 'local' | 'saved'>
+  }
+  budget?: {
+    mode?: 'warn' | 'stop'
+    maxTokens?: number
+    maxCost?: number
+    currency?: string
+  }
+  timeoutMs?: number
+  maxSteps?: number
+  runInBackgroundDefault?: boolean
+  resultPolicy?: 'summary_only' | 'full_transcript' | 'artifacts_only'
+  enabled: boolean
+  hidden: boolean
+  scope?: 'builtin' | 'workspace' | 'project' | 'user'
+  path?: string
+  issues?: AgentDefinitionIssue[]
+}
+
+type AgentDefinitionListResult = {
+  agents: AgentDefinitionItem[]
+  workspace?: string
+  dataDir?: string
+}
+
+type AgentDefinitionExportResult = {
+  name: string
+  format: 'json' | 'md'
+  filename: string
+  contentType: string
+  content: string
+}
+
+type AgentTaskJobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+type AgentTaskJobItem = {
+  type: 'task'
+  jobId: string
+  id: string
+  taskId: string
+  sessionId: string
+  parentSessionId?: string
+  agentType?: string
+  description?: string
+  promptPreview: string
+  promptTruncated: boolean
+  tools?: string[]
+  model?: string
+  contextMode?: 'isolated' | 'summary'
+  effectiveModel?: string
+  effectiveTools?: string[]
+  usageTotals?: Record<string, number>
+  status: AgentTaskJobStatus
+  ok: boolean
+  answer?: string
+  result?: string
+  error?: string
+  cancelReason?: string
+  durationMs: number
+  startedAt: string
+  updatedAt: string
+  endedAt?: string
+  summary: string
+}
+
+type AgentTaskJobListResult = {
+  jobs: AgentTaskJobItem[]
+  count: number
+  status?: AgentTaskJobStatus
+}
+
+type AgentTaskJobActionResult = {
+  cancelled?: boolean
+  done?: boolean
+  timeoutMs?: number
+  sessionSynced?: boolean
+  job: AgentTaskJobItem
+}
+
+type AgentConversationStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+type AgentConversationInfo = {
+  id: string
+  name?: string
+  kind?: 'conversation' | 'subagent'
+  parentId?: string
+  taskId?: string
+  agentType?: string
+  model?: string
+  tools?: string[]
+  status?: AgentConversationStatus
+  result?: string
+  error?: string
+  createdAt: string
+  updatedAt: string
+  turns: number
+  preview: string
+}
+
+type AgentConversationMessage = {
+  role: 'system' | 'user' | 'assistant' | 'tool'
+  content: string
+  name?: string
+  toolCallId?: string
+  tool_call_id?: string
+  metadata?: Record<string, unknown>
+}
+
+type AgentDoctorReport = {
+  summary?: { status: 'ok' | 'warning' | 'error'; ok: number; warning: number; error: number }
+  checks?: Array<{ id: string; status: 'ok' | 'warning' | 'error'; title: string; message: string; action?: string }>
+  agents?: {
+    total: number
+    builtin: number
+    user: number
+    workspace: number
+    hidden: number
+    disabled: number
+    warnings: number
+    errors: number
+    diagnostics: number
+    invalidTools: number
+  }
+}
+
 interface AgentMemoryDoc {
   id: string
   path: string
@@ -702,6 +848,115 @@ export class AgentServiceManager {
     )
   }
 
+  async agents(workspace?: string): Promise<AgentDefinitionListResult> {
+    return (
+      (await this.fetchAgentJson<AgentDefinitionListResult>(
+        `/agents${this.toWorkspaceQuery(workspace, { includeHidden: '1' })}`
+      )) || { agents: [] }
+    )
+  }
+
+  async agent(name: string, workspace?: string): Promise<AgentDefinitionItem | null> {
+    const agentName = String(name || '').trim()
+    if (!agentName) return null
+    return await this.fetchAgentJson<AgentDefinitionItem>(
+      `/agents/${encodeURIComponent(agentName)}${this.toWorkspaceQuery(workspace, { includeHidden: '1' })}`
+    )
+  }
+
+  async saveAgent(payload: Partial<AgentDefinitionItem>): Promise<AgentDefinitionItem | null> {
+    return await this.fetchAgentJson<AgentDefinitionItem>('/agents', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+  }
+
+  async deleteAgent(name: string): Promise<boolean> {
+    const result = await this.fetchAgentJson<{ removed?: boolean }>(
+      `/agents/${encodeURIComponent(String(name || '').trim())}`,
+      { method: 'DELETE' }
+    )
+    return result?.removed === true
+  }
+
+  async exportAgent(
+    name: string,
+    format: 'json' | 'md'
+  ): Promise<AgentDefinitionExportResult | null> {
+    return await this.fetchAgentJson<AgentDefinitionExportResult>(
+      `/agents/${encodeURIComponent(String(name || '').trim())}/export?format=${format}`
+    )
+  }
+
+  async doctor(): Promise<AgentDoctorReport | null> {
+    return await this.fetchAgentJson<AgentDoctorReport>('/doctor')
+  }
+
+  async taskJobs(status?: string): Promise<AgentTaskJobListResult> {
+    const normalizedStatus = this.normalizeTaskJobStatus(status)
+    const query = normalizedStatus ? `?status=${encodeURIComponent(normalizedStatus)}` : ''
+    return (await this.fetchAgentJson<AgentTaskJobListResult>(`/task-jobs${query}`)) || { jobs: [], count: 0 }
+  }
+
+  async taskJob(jobId: string): Promise<AgentTaskJobItem | null> {
+    const id = String(jobId || '').trim()
+    if (!id) return null
+    return await this.fetchAgentJson<AgentTaskJobItem>(`/task-jobs/${encodeURIComponent(id)}`)
+  }
+
+  async cancelTaskJob(jobId: string, reason?: string): Promise<AgentTaskJobActionResult | null> {
+    const id = String(jobId || '').trim()
+    if (!id) return null
+    return await this.fetchAgentJson<AgentTaskJobActionResult>(
+      `/task-jobs/${encodeURIComponent(id)}/cancel`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: reason || '用户通过桌面端任务面板取消' })
+      }
+    )
+  }
+
+  async waitTaskJob(jobId: string, timeoutMs = 1000): Promise<AgentTaskJobActionResult | null> {
+    const id = String(jobId || '').trim()
+    if (!id) return null
+    return await this.fetchAgentJson<AgentTaskJobActionResult>(
+      `/task-jobs/${encodeURIComponent(id)}/wait`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ timeout_ms: timeoutMs })
+      }
+    )
+  }
+
+  async conversations(): Promise<AgentConversationInfo[]> {
+    return (await this.fetchAgentJson<AgentConversationInfo[]>('/conversations')) || []
+  }
+
+  async conversationHistory(conversationId: string): Promise<AgentConversationMessage[]> {
+    const id = String(conversationId || '').trim()
+    if (!id) return []
+    return await this.fetchAgentJsonStrict<AgentConversationMessage[]>(
+      `/conversations/${encodeURIComponent(id)}/history`
+    )
+  }
+
+  private normalizeTaskJobStatus(status?: string): AgentTaskJobStatus | undefined {
+    const value = String(status || '').trim()
+    if (
+      value === 'pending' ||
+      value === 'running' ||
+      value === 'completed' ||
+      value === 'failed' ||
+      value === 'cancelled'
+    ) {
+      return value
+    }
+    return undefined
+  }
+
   async memoryList(workspace?: string): Promise<AgentMemoryOverview | null> {
     return await this.fetchAgentJson<AgentMemoryOverview>(
       `/memory${this.toWorkspaceQuery(workspace)}`
@@ -762,9 +1017,34 @@ export class AgentServiceManager {
     }
   }
 
-  private toWorkspaceQuery(workspace?: string): string {
+  private async fetchAgentJsonStrict<T>(path: string, init?: RequestInit): Promise<T> {
+    const started = await this.start()
+    if (!started.success) {
+      throw new Error(this.lastError || 'Agent 服务未启动')
+    }
+    try {
+      const response = await fetch(`${this.url}${path}`, init)
+      const payload = (await response.json().catch(() => null)) as {
+        code?: number
+        msg?: string
+        data?: T
+      } | null
+      if (!response.ok || payload?.code !== 200) {
+        throw new Error(payload?.msg || `Agent 请求失败：${response.status}`)
+      }
+      return payload.data as T
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error)
+      throw error
+    }
+  }
+
+  private toWorkspaceQuery(workspace?: string, extra?: Record<string, string>): string {
+    const params = new URLSearchParams(extra || {})
     const value = String(workspace || '').trim()
-    return value ? `?workspace=${encodeURIComponent(value)}` : ''
+    if (value) params.set('workspace', value)
+    const text = params.toString()
+    return text ? `?${text}` : ''
   }
 
   private resolveAgentEntry(): string | null {

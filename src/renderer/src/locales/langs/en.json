@@ -332,6 +332,7 @@
     "ai": {
       "title": "AI Management",
       "apiKey": "API Key Management",
+      "agentManager": "Agent Management",
       "aiknowledge": "Knowledge Base",
       "aiKnowledge": "Knowledge Base"
     },

@@ -282,6 +282,7 @@ import {
   type ToolCallEventItem
 } from '../../composables/infra/message-events'
 import { getMessageTokenUsage } from '../../composables/infra/message-usage'
+import { getTaskAutoSelectionPanel } from '../../composables/infra/task-auto-selection'
 import { isTaskToolName } from '../../composables/infra/tool-metadata'
 
 defineOptions({ name: 'AiMessageList' })
@@ -1455,7 +1456,7 @@ const getNestedToolCalls = (tc: ToolCallItem): ToolCallItem[] =>
 const isTaskToolCall = (tc: ToolCallItem): boolean => isTaskToolName(normalizeToolName(tc?.name))
 
 const shouldShowNestedPanel = (tc: ToolCallItem): boolean =>
-  getNestedToolCalls(tc).length > 0 || isTaskToolCall(tc)
+  getNestedToolCalls(tc).length > 0 || (isTaskToolCall(tc) && !getTaskAutoSelectionPanel(tc))
 
 const getTaskAgentResult = (tc: ToolCallItem): string => {
   const result = parseToolResult(tc)
@@ -1793,6 +1794,8 @@ const getToolMeta = (tc: ToolCallItem): string => {
   if (Array.isArray(result?.entries)) parts.push(`${result.entries.length} 项`)
   if (Array.isArray(result?.matches)) parts.push(`${result.matches.length} 条匹配`)
   if (getNestedToolCalls(tc).length) parts.push(`${getNestedToolCalls(tc).length} 个子调用`)
+  const autoSelectionPanel = getTaskAutoSelectionPanel(tc)
+  if (autoSelectionPanel) parts.push(autoSelectionPanel.failureLabel)
   if (tc.readOnly === true) parts.push('只读')
   if (tc.readOnly === false) parts.push('写入')
   if (result?.mode) parts.push(String(result.mode))
@@ -1832,6 +1835,7 @@ const toolRenderHelpers = computed<ToolRenderHelpers>(() => ({
   getNestedPanelTitle,
   getTaskAgentMeta,
   getTaskAgentResult,
+  getTaskAutoSelectionPanel,
   getToolAbsolutePath,
   getToolTargetPath,
   getReadableContent,
