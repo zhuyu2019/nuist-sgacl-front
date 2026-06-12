@@ -603,6 +603,30 @@ interface DisplayEventCacheEntry {
 
 const displayEventCache = new Map<string, DisplayEventCacheEntry>()
 
+const getToolCallSignature = (call: any): string =>
+  [
+    call?.id || '',
+    call?.name || '',
+    call?.status || '',
+    call?.approvalId || '',
+    call?.askId || '',
+    call?.jobId || '',
+    String(call?.result || '').length,
+    String(call?.agentResult || '').length,
+    String(call?.output || '').length,
+    String(call?.stdout || '').length,
+    String(call?.stderr || '').length,
+    Array.isArray(call?.questions) ? call.questions.length : 0,
+    Array.isArray(call?.answers) ? call.answers.length : 0,
+    Array.isArray(call?.agentMessages) ? call.agentMessages.length : 0,
+    Number(call?.tokenUsage?.total_tokens || call?.tokenUsage?.totalTokens || 0),
+    JSON.stringify(call?.arguments || {}),
+    JSON.stringify(call?.raw || {}),
+    Array.isArray(call?.subCalls)
+      ? call.subCalls.map((subCall: any) => getToolCallSignature(subCall)).join(',')
+      : ''
+  ].join(':')
+
 const getItemSignature = (item: any): string =>
   [
     item?.id || '',
@@ -620,12 +644,19 @@ const getItemSignature = (item: any): string =>
     String(item?.stdout || '').length,
     String(item?.stderr || '').length,
     Array.isArray(item?.calls) ? item.calls.length : 0,
+    Array.isArray(item?.calls)
+      ? item.calls.map((call: any) => getToolCallSignature(call)).join('|')
+      : '',
     Array.isArray(item?.subCalls) ? item.subCalls.length : 0,
+    Array.isArray(item?.subCalls)
+      ? item.subCalls.map((subCall: any) => getToolCallSignature(subCall)).join('|')
+      : '',
     Array.isArray(item?.agentMessages) ? item.agentMessages.length : 0,
     item?.toolDuration || '',
     item?.call?.id || '',
     item?.call?.status || '',
-    String(item?.call?.result || '').length
+    String(item?.call?.result || '').length,
+    item?.call ? getToolCallSignature(item.call) : ''
   ].join(':')
 
 const getListSignature = (items?: any[]): string => {

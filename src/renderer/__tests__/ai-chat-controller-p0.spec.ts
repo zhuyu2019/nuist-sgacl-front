@@ -299,7 +299,7 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(taskCall.subCalls[0].result).toContain('"content": "demo"')
   })
 
-  it('子工具事件早于父 task 到达时会暂存并在父卡片出现后挂回', () => {
+  it('子工具事件早于父 task 到达时也会即时创建父卡片并显示轨迹', () => {
     const bindings = createBindings()
     const controller = createChatController(bindings)
 
@@ -316,6 +316,16 @@ describe('AI Chat Controller P0 事件投影', () => {
         }
       }
     })
+
+    let taskCall = toolCalls(bindings.messages.value[0]).find(
+      (call: any) => call.id === 'call-task'
+    )
+    expect(taskCall).toBeTruthy()
+    expect(taskCall.status).toBe('running')
+    expect(taskCall.subCalls).toHaveLength(1)
+    expect(taskCall.subCalls[0].id).toBe('call-task/read-early')
+    expect(taskCall.subCalls[0].status).toBe('running')
+
     controller.dispatch({
       type: 'trace.event',
       event: {
@@ -330,7 +340,10 @@ describe('AI Chat Controller P0 事件投影', () => {
       }
     })
 
-    expect(toolCalls(bindings.messages.value[0])).toHaveLength(0)
+    taskCall = toolCalls(bindings.messages.value[0]).find((call: any) => call.id === 'call-task')
+    expect(taskCall.subCalls).toHaveLength(1)
+    expect(taskCall.subCalls[0].status).toBe('done')
+    expect(taskCall.subCalls[0].result).toContain('"content": "early"')
 
     controller.dispatch({
       type: 'trace.event',
@@ -345,10 +358,9 @@ describe('AI Chat Controller P0 事件投影', () => {
       }
     })
 
-    const taskCall = toolCalls(bindings.messages.value[0]).find(
-      (call: any) => call.id === 'call-task'
-    )
+    taskCall = toolCalls(bindings.messages.value[0]).find((call: any) => call.id === 'call-task')
     expect(taskCall).toBeTruthy()
+    expect(taskCall.arguments).toEqual({ description: '调查 demo', prompt: '检查 sandbox' })
     expect(taskCall.subCalls).toHaveLength(1)
     expect(taskCall.subCalls[0].id).toBe('call-task/read-early')
     expect(taskCall.subCalls[0].status).toBe('done')
@@ -525,6 +537,82 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(wrapper.text()).not.toContain('最终结论')
     expect(wrapper.text()).not.toContain('子 Agent 已完成检查。')
     expect(wrapper.text()).not.toContain('0 个子调用')
+    expect(wrapper.text()).not.toContain('子 Agent 暂无工具调用轨迹')
+  })
+
+  it('父 task 追加 subCalls 时消息展示缓存会立即刷新子 Agent 轨迹', async () => {
+    const baseMessage = {
+      id: 'assistant-task-live-cache',
+      role: 'assistant',
+      content: '',
+      createdAt: '2026-06-04T00:00:00.000Z',
+      segments: [
+        {
+          _id: 'tool-segment-live-cache',
+          type: 'tool',
+          source: 'local-agent',
+          label: '工具调用',
+          showToolCalls: true,
+          calls: [
+            {
+              id: 'call-task-live-cache',
+              name: 'explore',
+              label: '代码探索',
+              category: 'agent',
+              arguments: { task: '探索项目结构' },
+              status: 'running',
+              _expanded: true
+            }
+          ]
+        }
+      ]
+    }
+
+    const wrapper = mount(AiMessageList, {
+      props: {
+        messages: [baseMessage],
+        customId: 'p0-task-agent-live-cache-test',
+        streamingId: 'assistant-task-live-cache'
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: commonStubs
+      }
+    })
+
+    await nextTick()
+    expect(wrapper.text()).toContain('子 Agent 暂无工具调用轨迹')
+
+    const nextMessage = {
+      ...baseMessage,
+      segments: [
+        {
+          ...baseMessage.segments[0],
+          calls: [
+            {
+              ...baseMessage.segments[0].calls[0],
+              subCalls: [
+                {
+                  id: 'call-task-live-cache/read-1',
+                  name: 'read_file',
+                  category: 'filesystem',
+                  arguments: { path: 'package.json' },
+                  status: 'running',
+                  readOnly: true,
+                  parentCallId: 'call-task-live-cache'
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+
+    await wrapper.setProps({ messages: [nextMessage] })
+    await nextTick()
+
+    expect(wrapper.text()).toContain('子 Agent 轨迹 · 1 个子调用')
+    expect(wrapper.text()).toContain('读取文件 package.json')
     expect(wrapper.text()).not.toContain('子 Agent 暂无工具调用轨迹')
   })
 

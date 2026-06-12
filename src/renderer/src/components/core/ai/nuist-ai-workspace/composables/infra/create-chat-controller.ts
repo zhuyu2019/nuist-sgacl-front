@@ -397,6 +397,58 @@ export function createChatController(bindings: ChatControllerBindings) {
     return null
   }
 
+  const createSubAgentParentPlaceholder = (parentCallId: string, hint: any = {}) => {
+    const message = getStreamingMessage()
+    if (!message || !parentCallId) return null
+    const segments = message.segments || []
+    const existing = findToolCallInSegments(segments, parentCallId)
+    if (existing) return existing
+
+    let segment = segments.length > 0 ? segments[segments.length - 1] : null
+    if (!segment || segment.type !== 'tool' || segment.source !== 'local-agent') {
+      const previousToolCount = segments.filter((item: any) => item.type === 'tool').length
+      const lastAnswer = [...segments].reverse().find((item: any) => item.type === 'answer')
+      segment = {
+        _id: Date.now() + Math.random(),
+        type: 'tool',
+        source: 'local-agent',
+        label:
+          previousToolCount > 0 || lastAnswer?.content
+            ? `工具调用 ${previousToolCount + 1}`
+            : '工具调用',
+        calls: [],
+        showToolCalls: true
+      }
+      segments.push(segment)
+    }
+
+    const name = String(hint.agentName || hint.agent_name || hint.name || 'task').trim() || 'task'
+    const parentCall = normalizeToolCall({
+      id: parentCallId,
+      name: isTaskToolName(name) ? name : 'task',
+      label: hint.label || (isTaskToolName(name) && name !== 'task' ? name : '子 Agent'),
+      icon: LOCAL_TOOL_ICON_MAP[name] || LOCAL_TOOL_ICON_MAP.task,
+      category: 'agent',
+      arguments: {
+        description: hint.description || hint.label || name,
+        ...(hint.arguments || {})
+      },
+      status: 'running',
+      readOnly: false,
+      _expanded: true
+    })
+    const calls = segment.calls || []
+    calls.push(parentCall)
+    segment.calls = [...calls]
+    setMessageSegments(message, segments)
+    return {
+      segment,
+      calls,
+      index: calls.length - 1,
+      call: parentCall
+    }
+  }
+
   const bufferOrphanSubToolCall = (parentCallId: string, call: any) => {
     const bucket = orphanSubToolCalls.get(parentCallId) || new Map<string, any>()
     const normalized = normalizeToolCall(call)
@@ -422,8 +474,12 @@ export function createChatController(bindings: ChatControllerBindings) {
     let normalized = normalizeToolCall(call)
     if (isInternalTimelineTool(normalized.name)) return null
 
-    const segments = message.segments || []
-    const parentRef = findToolCallInSegments(segments, parentCallId)
+    let segments = message.segments || []
+    let parentRef = findToolCallInSegments(segments, parentCallId)
+    if (!parentRef) {
+      parentRef = createSubAgentParentPlaceholder(parentCallId, normalized)
+      segments = message.segments || segments
+    }
     if (!parentRef) return options.buffer === false ? null : bufferOrphanSubToolCall(parentCallId, normalized)
 
     const buffered = consumeBufferedSubToolCall(parentCallId, normalized.id)
@@ -490,7 +546,11 @@ export function createChatController(bindings: ChatControllerBindings) {
       const calls = segment.calls || []
       const existIndex = calls.findIndex((item: any) => item.id === normalized.id)
       if (existIndex === -1) continue
-      calls[existIndex] = { ...calls[existIndex], ...normalized }
+      calls[existIndex] = {
+        ...calls[existIndex],
+        ...normalized,
+        subCalls: normalized.subCalls || calls[existIndex].subCalls
+      }
       segment.calls = [...calls]
       setMessageSegments(message, segments)
       flushOrphanSubToolCalls(normalized.id)
