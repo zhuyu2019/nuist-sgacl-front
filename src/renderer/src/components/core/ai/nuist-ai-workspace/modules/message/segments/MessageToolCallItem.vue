@@ -202,30 +202,6 @@
       </div>
 
       <div
-        v-if="helpers.getTaskAgentResult(tool)"
-        class="task-agent-result message-markdown"
-      >
-        <div class="task-agent-result-title">
-          <NuistSvgIcon icon="ri:verified-badge-line" :size="13" />
-          <span>最终结论</span>
-        </div>
-        <MarkdownRender
-          :content="helpers.getMarkdownContent(helpers.getTaskAgentResult(tool))"
-          :final="true"
-          :smooth-streaming="false"
-          :max-live-nodes="320"
-          :batch-rendering="true"
-          :initial-render-batch-size="24"
-          :render-batch-size="16"
-          :render-batch-delay="8"
-          :render-batch-budget-ms="4"
-          :fade="true"
-          :custom-id="customId"
-          :custom-html-tags="['citation-ref']"
-        />
-      </div>
-
-      <div
         v-if="
           !helpers.isTerminalToolCall(tool) &&
           (helpers.getToolAbsolutePath(tool) || helpers.getToolTargetPath(tool))
@@ -288,7 +264,6 @@
 </template>
 
 <script setup lang="ts">
-import MarkdownRender from 'markstream-vue'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import NuistActionButton from '@/components/core/widget/nuist-action-button/index.vue'
 import MessageNestedToolCalls from './MessageNestedToolCalls.vue'
@@ -509,24 +484,6 @@ defineEmits<{
   border-radius: 5px;
   background: color-mix(in srgb, var(--el-bg-color) 88%, white);
   opacity: 1;
-}
-
-.task-agent-result {
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--el-color-success-light-7) 64%, var(--el-border-color));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--el-color-success-light-9) 58%, var(--el-bg-color));
-}
-
-.task-agent-result-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  color: var(--el-color-success);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .task-auto-selection-card {

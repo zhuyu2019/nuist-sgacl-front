@@ -82,6 +82,14 @@ interface LocalAgentCallbacks {
     meta?: Record<string, any>
   ) => void
   onThinking?: (thinking: string) => void
+  onAgentChunk?: (chunk: {
+    type: 'thinking'
+    data: string
+    parentCallId?: string
+    agent_name?: string
+    runId?: string
+    round?: number
+  }) => void
   onApprovalRequired?: (approval: {
     approvalId: string
     callId: string
@@ -431,6 +439,17 @@ export function useLocalAgentStream() {
       }
 
       if (type === 'model.reasoning.delta' && data.content) {
+        if (data.parentCallId) {
+          callbacks.onAgentChunk?.({
+            type: 'thinking',
+            data: data.content,
+            parentCallId: data.parentCallId,
+            agent_name: data.agentName || data.agent_name,
+            runId: data.runId || runId,
+            round: data.round
+          })
+          return false
+        }
         callbacks.onThinking?.(data.content)
         return false
       }

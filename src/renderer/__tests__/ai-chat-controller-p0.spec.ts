@@ -299,7 +299,117 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(taskCall.subCalls[0].result).toContain('"content": "demo"')
   })
 
-  it('将子 Agent 流式内容和最终结论收纳到父 task 卡片', () => {
+  it('子工具事件早于父 task 到达时会暂存并在父卡片出现后挂回', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.call',
+        data: {
+          callId: 'call-task/read-early',
+          name: 'read_file',
+          args: { path: 'sandbox/early.md' },
+          readOnly: true,
+          parentCallId: 'call-task'
+        }
+      }
+    })
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.result',
+        data: {
+          callId: 'call-task/read-early',
+          name: 'read_file',
+          result: { ok: true, content: 'early' },
+          readOnly: true,
+          parentCallId: 'call-task'
+        }
+      }
+    })
+
+    expect(toolCalls(bindings.messages.value[0])).toHaveLength(0)
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.call',
+        data: {
+          callId: 'call-task',
+          name: 'task',
+          args: { description: '调查 demo', prompt: '检查 sandbox' },
+          readOnly: false
+        }
+      }
+    })
+
+    const taskCall = toolCalls(bindings.messages.value[0]).find(
+      (call: any) => call.id === 'call-task'
+    )
+    expect(taskCall).toBeTruthy()
+    expect(taskCall.subCalls).toHaveLength(1)
+    expect(taskCall.subCalls[0].id).toBe('call-task/read-early')
+    expect(taskCall.subCalls[0].status).toBe('done')
+    expect(taskCall.subCalls[0].result).toContain('"content": "early"')
+  })
+
+  it('父 task 已存在时子工具结果早于调用事件也会合并到同一个子调用', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.call',
+        data: {
+          callId: 'call-task',
+          name: 'task',
+          args: { description: '调查 demo', prompt: '检查 sandbox' },
+          readOnly: false
+        }
+      }
+    })
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.result',
+        data: {
+          callId: 'call-task/read-late-call',
+          name: 'read_file',
+          result: { ok: true, content: 'late-call' },
+          readOnly: true,
+          parentCallId: 'call-task'
+        }
+      }
+    })
+    controller.dispatch({
+      type: 'trace.event',
+      event: {
+        type: 'tool.call',
+        data: {
+          callId: 'call-task/read-late-call',
+          name: 'read_file',
+          args: { path: 'sandbox/late.md' },
+          readOnly: true,
+          parentCallId: 'call-task'
+        }
+      }
+    })
+
+    const taskCall = toolCalls(bindings.messages.value[0]).find(
+      (call: any) => call.id === 'call-task'
+    )
+    expect(taskCall).toBeTruthy()
+    expect(taskCall.subCalls).toHaveLength(1)
+    expect(taskCall.subCalls[0].id).toBe('call-task/read-late-call')
+    expect(taskCall.subCalls[0].status).toBe('done')
+    expect(taskCall.subCalls[0].arguments).toEqual({ path: 'sandbox/late.md' })
+    expect(taskCall.subCalls[0].result).toContain('"content": "late-call"')
+  })
+
+  it('子 Agent 流式思考不进入可渲染明细，最终结果只保留为 task 元数据', () => {
     const bindings = createBindings()
     const controller = createChatController(bindings)
 
@@ -344,12 +454,13 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(taskCall).toBeTruthy()
     expect(taskCall.agentResult).toBe('子 Agent 已完成检查。')
     expect(taskCall.agentMessages).toHaveLength(1)
+    expect(taskCall.agentMessages?.[0]?.reasoning_content).toBeUndefined()
     expect(taskCall.tokenUsage.total_tokens).toBe(128)
     expect(taskCall.status).toBe('done')
     expect(message.segments.some((segment: any) => segment.type === 'agent')).toBe(false)
   })
 
-  it('task 卡片在没有子调用但有 Agent 明细时展示子 Agent 轨迹', async () => {
+  it('task 卡片只展示子工具轨迹，不展示子 Agent 思考和最终结论', async () => {
     const messages = [
       {
         id: 'assistant-task-ui',
@@ -408,10 +519,11 @@ describe('AI Chat Controller P0 事件投影', () => {
     })
 
     await nextTick()
-    expect(wrapper.find('.task-agent-chain .nuist-agent-chain-stub').exists()).toBe(true)
+    expect(wrapper.find('.task-agent-chain .nuist-agent-chain-stub').exists()).toBe(false)
     expect(wrapper.text()).toContain('子 Agent 轨迹 · 1 个工具明细')
-    expect(wrapper.text()).toContain('最终结论')
-    expect(wrapper.text()).toContain('子 Agent 已完成检查。')
+    expect(wrapper.text()).toContain('read_file')
+    expect(wrapper.text()).not.toContain('最终结论')
+    expect(wrapper.text()).not.toContain('子 Agent 已完成检查。')
     expect(wrapper.text()).not.toContain('0 个子调用')
     expect(wrapper.text()).not.toContain('子 Agent 暂无工具调用轨迹')
   })
@@ -781,8 +893,8 @@ describe('AI Chat Controller P0 事件投影', () => {
     await approvalWrapper.find('.ai-approval-btn.reject').trigger('click')
 
     expect(approvalWrapper.emitted('resolveApproval')).toEqual([
-      ['approval-ui-1', true],
-      ['approval-ui-1', false]
+      ['approval-ui-1', true, false],
+      ['approval-ui-1', false, false]
     ])
   })
 
@@ -897,6 +1009,58 @@ describe('AI Chat Controller P0 事件投影', () => {
     expect(message.events.some((event: any) => event.type === 'thinking')).toBe(true)
     expect(message.events.some((event: any) => event.type === 'tool_group')).toBe(true)
     expect(message.events.some((event: any) => event.type === 'reply')).toBe(true)
+  })
+
+  it('补拉恢复 run trace 时不把子 Agent 思考写入主思考或可渲染明细', () => {
+    const bindings = createBindings()
+    const controller = createChatController(bindings)
+    const message = bindings.messages.value[0]
+
+    controller.hydrateMessageTrace(message, [
+      {
+        type: 'tool.call',
+        data: {
+          callId: 'call-task',
+          name: 'task',
+          args: { subagent_type: 'explore', prompt: '检查项目结构' },
+          readOnly: false
+        }
+      },
+      {
+        type: 'model.reasoning.delta',
+        data: {
+          runId: 'run-hydrate-agent-thinking',
+          round: 0,
+          content: '主 Agent 先委派子任务。',
+        }
+      },
+      {
+        type: 'model.reasoning.delta',
+        data: {
+          runId: 'run-hydrate-agent-thinking',
+          round: 0,
+          parentCallId: 'call-task',
+          content: '子 Agent 正在检查 src 目录。',
+          agent_name: 'explore'
+        }
+      },
+      {
+        type: 'model.round.completed',
+        data: {
+          content: '最终回复。',
+          hasToolCalls: false
+        }
+      }
+    ])
+
+    const thinkingSegments = (message.segments || []).filter((segment: any) => segment.type === 'thinking')
+    expect(thinkingSegments).toHaveLength(1)
+    expect(thinkingSegments[0].thinkingContent).toBe('主 Agent 先委派子任务。')
+    expect(thinkingSegments[0].thinkingContent).not.toContain('子 Agent 正在检查')
+
+    const taskCall = toolCalls(message).find((call: any) => call.id === 'call-task')
+    expect(taskCall).toBeTruthy()
+    expect(taskCall.agentMessages).toBeUndefined()
   })
 
   it('多轮 usage 累计资源消耗，但上下文水位使用最近请求快照', () => {

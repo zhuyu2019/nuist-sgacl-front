@@ -143,7 +143,7 @@ describe('MessageToolCallItem 自动选择失败提示', () => {
     expect(wrapper.emitted('copy')?.[0]?.[0]).not.toContain('请在这里填写子任务说明')
   })
 
-  it('普通 task 结果不显示自动选择失败面板', () => {
+  it('普通 task 结果不显示自动选择失败面板和子 Agent 最终结论', () => {
     const tool: ToolCallItem = {
       id: 'call-task',
       name: 'task',
@@ -175,6 +175,7 @@ describe('MessageToolCallItem 自动选择失败提示', () => {
     })
 
     expect(wrapper.find('.task-auto-selection-card').exists()).toBe(false)
-    expect(wrapper.find('.task-agent-result').exists()).toBe(true)
+    expect(wrapper.find('.task-agent-result').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('最终结论')
   })
 })

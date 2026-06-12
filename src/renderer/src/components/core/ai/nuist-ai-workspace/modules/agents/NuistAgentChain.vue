@@ -1,27 +1,5 @@
 <template>
   <div class="agent-chain">
-    <ChainSegment v-if="beforeThinking" branch dot-color="blue">
-      <!-- 思考（工具调用前） -->
-      <div class="chain-block">
-        <div class="chain-block-header" @click="showBefore = !showBefore">
-          <NuistSvgIcon icon="ri:atom-line" :size="16" />
-          <span>{{ showBefore ? '收起思考过程' : '查看思考过程' }}</span>
-          <span v-if="hasAgentThinking" class="agent-thinking-tag">子助手思考中</span>
-          <NuistSvgIcon
-            :icon="showBefore ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-            :size="16"
-          />
-        </div>
-        <ElScrollbar
-          v-show="showBefore"
-          :class="['chain-block-content', { 'agent-thinking-content': hasAgentThinking }]"
-          max-height="300px"
-        >
-          {{ beforeThinking }}
-        </ElScrollbar>
-      </div>
-    </ChainSegment>
-
     <ChainSegment v-if="mergedToolCalls.length" branch dot-color="blue">
       <!-- 工具调用 -->
       <div class="chain-block">
@@ -112,23 +90,6 @@
       </div>
     </ChainSegment>
 
-    <ChainSegment v-if="afterThinking" branch dot-color="blue">
-      <!-- 思考（工具调用后） -->
-      <div class="chain-block">
-        <div class="chain-block-header" @click="showAfter = !showAfter">
-          <NuistSvgIcon icon="ri:atom-line" :size="16" />
-          <span>{{ showAfter ? '收起思考过程' : '查看思考过程' }}</span>
-          <NuistSvgIcon
-            :icon="showAfter ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
-            :size="16"
-          />
-        </div>
-        <ElScrollbar v-show="showAfter" class="chain-block-content" max-height="300px">
-          {{ afterThinking }}
-        </ElScrollbar>
-      </div>
-    </ChainSegment>
-
     <!-- 终端命令执行 -->
     <template v-for="(seg, i) in segments || []" :key="i">
       <ChainSegment branch dot-color="blue">
@@ -171,11 +132,6 @@
         </div>
       </ChainSegment>
     </template>
-
-    <!-- 回复 -->
-    <div v-if="mergedReply" class="chain-reply">
-      {{ mergedReply }}
-    </div>
   </div>
 </template>
 
@@ -201,9 +157,7 @@ const props = defineProps<{
   segments?: AgentTerminalSegment[]
 }>()
 
-const showBefore = ref(true)
 const showTools = ref(true)
-const showAfter = ref(true)
 const toolOpen = reactive<Record<number, boolean>>({})
 const terminalOpen = reactive<Record<number, boolean>>({})
 
@@ -214,34 +168,6 @@ function toggleTool(i: number) {
 function toggleTerminal(i: number) {
   terminalOpen[i] = !terminalOpen[i]
 }
-
-const hasAgentThinking = computed(() => {
-  return props.messages.some((m: any) => m.isAgentThinking === true)
-})
-
-const beforeThinking = computed(() => {
-  const msgs = props.messages
-  const idx = msgs.findIndex((m) => m.role === 'assistant' && m.reasoning_content)
-  if (idx === -1) return ''
-  return msgs[idx].reasoning_content || ''
-})
-
-const allToolsDone = computed(() => {
-  const calls = mergedToolCalls.value
-  return calls.length > 0 && calls.every((tc) => tc.result)
-})
-
-const afterThinking = computed(() => {
-  const msgs = props.messages
-  const afterIdx = msgs.findLastIndex((m) => m.role === 'tool')
-  if (afterIdx === -1) return ''
-  if (!allToolsDone.value) return ''
-  const parts = msgs
-    .slice(afterIdx + 1)
-    .filter((m) => m.role === 'assistant' && m.reasoning_content)
-    .map((m) => m.reasoning_content)
-  return parts.length ? parts.join('\n\n') : ''
-})
 
 const mergedToolCalls = computed(() => {
   const toolMap = new Map<string, { name: string; args: string; result: string }>()
@@ -298,22 +224,6 @@ const outputTokens = computed(() => {
   return String(total)
 })
 
-const mergedReply = computed(() => {
-  const msgs = props.messages
-  const afterIdx = msgs.findLastIndex((m) => m.role === 'tool')
-  if (afterIdx === -1) {
-    return msgs
-      .filter((m) => m.role === 'assistant' && m.content)
-      .map((m) => m.content)
-      .join('\n\n')
-  }
-  if (!allToolsDone.value) return ''
-  return msgs
-    .slice(afterIdx + 1)
-    .filter((m) => m.role === 'assistant' && m.content)
-    .map((m) => m.content)
-    .join('\n\n')
-})
 </script>
 
 <style scoped lang="scss">
@@ -347,18 +257,6 @@ const mergedReply = computed(() => {
         font-size: 11px;
         font-weight: 400;
         color: var(--el-text-color-placeholder);
-      }
-
-      .agent-thinking-tag {
-        flex-shrink: 0;
-        margin-left: 4px;
-        padding: 1px 6px;
-        border-radius: 3px;
-        font-size: 10px;
-        line-height: 1.6;
-        color: var(--el-color-warning);
-        white-space: nowrap;
-        background: var(--el-color-warning-light-9);
       }
 
       .stat-badge {
@@ -466,17 +364,6 @@ const mergedReply = computed(() => {
       }
     }
 
-    .agent-thinking-tag {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 3px;
-      background: var(--el-color-warning-light-9);
-      color: var(--el-color-warning);
-      margin-left: 4px;
-      line-height: 1.6;
-      white-space: nowrap;
-    }
-
     .stat-badge {
       font-size: 10px;
       padding: 1px 6px;
@@ -486,10 +373,6 @@ const mergedReply = computed(() => {
       margin-left: 4px;
       line-height: 1.6;
       white-space: nowrap;
-    }
-
-    .agent-thinking-content {
-      background: var(--el-color-warning-light-9) !important;
     }
 
     .expand-icon {
@@ -663,28 +546,4 @@ const mergedReply = computed(() => {
   }
 }
 
-.chain-reply {
-  position: relative;
-  box-sizing: border-box;
-  width: calc(100% - 10px);
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--el-text-color-regular);
-  white-space: pre-wrap;
-  word-break: break-word;
-  margin: 8px 10px 6px 0;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-fill-color-lighter);
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: -8px;
-    left: 5px;
-    width: 1.5px;
-    height: 8px;
-    background: var(--nuist-gray-200, #e8edf5);
-  }
-}
 </style>

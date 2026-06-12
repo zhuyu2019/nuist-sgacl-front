@@ -5,9 +5,6 @@
       <span>{{ helpers.getNestedPanelTitle(tool) }}</span>
       <em v-if="helpers.getTaskAgentMeta(tool)">{{ helpers.getTaskAgentMeta(tool) }}</em>
     </div>
-    <div v-if="hasAgentTrace" class="task-agent-chain">
-      <NuistAgentChain :messages="agentMessages" :tool-calls-detail="toolCallsDetail" />
-    </div>
     <div
       v-for="subCall in nestedToolCalls"
       :key="subCall.id"
@@ -29,6 +26,21 @@
       </div>
     </div>
     <div
+      v-for="(detail, index) in fallbackToolDetails"
+      :key="`detail-${index}-${detail.name}`"
+      class="nested-tool-call"
+    >
+      <div class="nested-tool-row">
+        <NuistSvgIcon
+          :icon="detail.success ? 'ri:checkbox-circle-line' : 'ri:close-circle-line'"
+          :size="13"
+          :class="['tool-icon', detail.success ? 'is-success' : 'is-error']"
+        />
+        <span class="nested-tool-label">{{ detail.name }}</span>
+        <em class="nested-tool-meta">{{ detail.duration.toFixed(1) }}s</em>
+      </div>
+    </div>
+    <div
       v-if="showEmptyTrace"
       class="nested-tool-empty"
     >
@@ -39,7 +51,6 @@
 
 <script setup lang="ts">
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
-import NuistAgentChain from '../../agents/NuistAgentChain.vue'
 import type { ToolCallItem, ToolRenderHelpers } from '../../../types/tools'
 
 defineOptions({ name: 'MessageNestedToolCalls' })
@@ -50,22 +61,25 @@ const props = defineProps<{
 }>()
 
 const nestedToolCalls = computed(() => props.helpers.getNestedToolCalls(props.tool))
-const agentMessages = computed(() =>
-  Array.isArray(props.tool.agentMessages) ? props.tool.agentMessages : []
-)
 const toolCallsDetail = computed(() =>
   Array.isArray(props.tool.toolCallsDetail) ? props.tool.toolCallsDetail : []
 )
-const hasAgentTrace = computed(
-  () =>
-    props.helpers.isTaskToolCall(props.tool) &&
-    (agentMessages.value.length > 0 || toolCallsDetail.value.length > 0)
+const fallbackToolDetails = computed(() =>
+  nestedToolCalls.value.length
+    ? []
+    : toolCallsDetail.value
+        .filter((detail: any) => detail?.name)
+        .map((detail: any) => ({
+          name: String(detail.name),
+          duration: Number(detail.duration) || 0,
+          success: detail.success !== false
+        }))
 )
 const showEmptyTrace = computed(
   () =>
     props.helpers.isTaskToolCall(props.tool) &&
     !nestedToolCalls.value.length &&
-    !hasAgentTrace.value
+    !fallbackToolDetails.value.length
 )
 </script>
 
@@ -90,6 +104,14 @@ const showEmptyTrace = computed(
 
 .nested-tool-row .tool-icon {
   color: currentcolor;
+
+  &.is-success {
+    color: var(--el-color-success);
+  }
+
+  &.is-error {
+    color: var(--el-color-danger);
+  }
 }
 
 .nested-tool-title {
@@ -125,18 +147,6 @@ const showEmptyTrace = computed(
   border: 1px solid color-mix(in srgb, var(--el-border-color) 58%, transparent);
   border-radius: 7px;
   background: color-mix(in srgb, var(--el-bg-color) 84%, transparent);
-}
-
-.task-agent-chain {
-  overflow: hidden;
-  padding: 8px;
-  border: 1px solid color-mix(in srgb, var(--el-border-color) 60%, transparent);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
-
-  :deep(.agent-chain) {
-    margin-left: 0;
-  }
 }
 
 .nested-tool-label {

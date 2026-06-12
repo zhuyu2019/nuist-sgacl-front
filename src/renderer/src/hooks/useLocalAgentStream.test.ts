@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import {
   DEFAULT_LOCAL_AGENT_TOOLS,
   createLocalAgentEventReplayGuard,
-  parseSseBlocks
+  parseSseBlocks,
+  useLocalAgentStream
 } from './useLocalAgentStream'
+
+const originalFetch = globalThis.fetch
+
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  vi.restoreAllMocks()
+})
 
 describe('useLocalAgentStream 事件流处理', () => {
   it('不会按内容去重 model.delta，避免重复换行和 Markdown 符号被吞掉', () => {
@@ -74,5 +83,71 @@ describe('useLocalAgentStream 事件流处理', () => {
     expect(DEFAULT_LOCAL_AGENT_TOOLS).toEqual(
       expect.arrayContaining(['task', 'explore', 'research', 'review', 'security_review'])
     )
+  })
+
+  it('实时流按 parentCallId 把子 Agent 思考分流到 agent chunk', async () => {
+    setActivePinia(createPinia())
+
+    const baseUrl = 'http://agent-smoke.local'
+    ;(window as any).api = {
+      agentStart: vi.fn().mockResolvedValue({ success: true, url: baseUrl }),
+      agentConfigureSavedProvider: vi.fn().mockResolvedValue({ configured: true, contextLength: 64000 }),
+      agentHealth: vi.fn().mockResolvedValue({ url: baseUrl, workspaceDir: 'E:/workspace' })
+    }
+
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      const href = String(url)
+      if (href === `${baseUrl}/runs`) {
+        return new Response(JSON.stringify({ code: 200, data: { runId: 'run-stream' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+      }
+      if (href === `${baseUrl}/runs/run-stream/events`) {
+        const body = [
+          'event: model.reasoning.delta',
+          'data: {"runId":"run-stream","content":"主思考。","round":0}',
+          '',
+          'event: model.reasoning.delta',
+          'data: {"runId":"run-stream","content":"子思考。","round":0,"parentCallId":"call-task","agent_name":"explore"}',
+          '',
+          'event: run.completed',
+          'data: {"runId":"run-stream","message":"完成"}',
+          '',
+          ''
+        ].join('\n')
+        return new Response(body, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' }
+        })
+      }
+      throw new Error(`未预期 fetch：${href}`)
+    }) as any
+
+    const stream = useLocalAgentStream()
+    const thinking: string[] = []
+    const agentChunks: any[] = []
+    await stream.sendMessage(
+      { conversationId: 'conv-stream', message: '测试子 Agent 思考分流' },
+      {
+        onChunk: vi.fn(),
+        onDone: vi.fn(),
+        onError: (error) => {
+          throw new Error(error)
+        },
+        onThinking: (chunk) => thinking.push(chunk),
+        onAgentChunk: (chunk) => agentChunks.push(chunk)
+      }
+    )
+
+    expect(thinking).toEqual(['主思考。'])
+    expect(agentChunks).toEqual([
+      expect.objectContaining({
+        type: 'thinking',
+        data: '子思考。',
+        parentCallId: 'call-task',
+        agent_name: 'explore'
+      })
+    ])
   })
 })

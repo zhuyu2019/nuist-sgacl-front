@@ -26,6 +26,7 @@ export { isTerminalToolName } from './tool-metadata'
 
 export function createChatController(bindings: ChatControllerBindings) {
   let forceNewAnswerSegment = false
+  const orphanSubToolCalls = new Map<string, Map<string, any>>()
 
   const getStreamingMessage = () => {
     const idx = bindings.messages.value.findIndex(
@@ -396,15 +397,46 @@ export function createChatController(bindings: ChatControllerBindings) {
     return null
   }
 
-  const upsertSubToolCall = (parentCallId: string, call: any) => {
+  const bufferOrphanSubToolCall = (parentCallId: string, call: any) => {
+    const bucket = orphanSubToolCalls.get(parentCallId) || new Map<string, any>()
+    const normalized = normalizeToolCall(call)
+    const existing = bucket.get(normalized.id) || {}
+    bucket.set(normalized.id, { ...existing, ...normalized })
+    orphanSubToolCalls.set(parentCallId, bucket)
+    return normalized
+  }
+
+  const consumeBufferedSubToolCall = (parentCallId: string, callId: string) => {
+    const bucket = orphanSubToolCalls.get(parentCallId)
+    if (!bucket?.size) return null
+    const buffered = bucket.get(callId) || null
+    if (!buffered) return null
+    bucket.delete(callId)
+    if (!bucket.size) orphanSubToolCalls.delete(parentCallId)
+    return buffered
+  }
+
+  const upsertSubToolCall = (parentCallId: string, call: any, options: { buffer?: boolean } = {}) => {
     const message = getStreamingMessage()
     if (!message) return null
-    const normalized = normalizeToolCall(call)
+    let normalized = normalizeToolCall(call)
     if (isInternalTimelineTool(normalized.name)) return null
 
     const segments = message.segments || []
     const parentRef = findToolCallInSegments(segments, parentCallId)
-    if (!parentRef) return null
+    if (!parentRef) return options.buffer === false ? null : bufferOrphanSubToolCall(parentCallId, normalized)
+
+    const buffered = consumeBufferedSubToolCall(parentCallId, normalized.id)
+    if (buffered) {
+      normalized = {
+        ...normalized,
+        ...buffered,
+        arguments: {
+          ...(normalized.arguments || {}),
+          ...(buffered.arguments || {})
+        }
+      }
+    }
 
     const subCalls = Array.isArray(parentRef.call.subCalls) ? [...parentRef.call.subCalls] : []
     const existingIndex = subCalls.findIndex((item: any) => item.id === normalized.id)
@@ -423,6 +455,15 @@ export function createChatController(bindings: ChatControllerBindings) {
     parentRef.segment.calls = [...parentRef.segment.calls]
     setMessageSegments(message, segments)
     return normalized
+  }
+
+  const flushOrphanSubToolCalls = (parentCallId: string) => {
+    const bucket = orphanSubToolCalls.get(parentCallId)
+    if (!bucket?.size) return
+    orphanSubToolCalls.delete(parentCallId)
+    for (const call of bucket.values()) {
+      upsertSubToolCall(parentCallId, call, { buffer: false })
+    }
   }
 
   const syncLatestTodosFromMessage = (message: any) => {
@@ -452,6 +493,7 @@ export function createChatController(bindings: ChatControllerBindings) {
       calls[existIndex] = { ...calls[existIndex], ...normalized }
       segment.calls = [...calls]
       setMessageSegments(message, segments)
+      flushOrphanSubToolCalls(normalized.id)
       return normalized
     }
 
@@ -477,12 +519,13 @@ export function createChatController(bindings: ChatControllerBindings) {
     calls.push(normalized)
     segment.calls = [...calls]
     setMessageSegments(message, segments)
+    flushOrphanSubToolCalls(normalized.id)
     return normalized
   }
 
   const updateToolCall = (callId: string, patch: Record<string, any>) => {
     const message = getStreamingMessage()
-    if (!message) return
+    if (!message) return false
 
     const segments = message.segments || []
     const ref = findToolCallInSegments(segments, callId)
@@ -490,7 +533,9 @@ export function createChatController(bindings: ChatControllerBindings) {
       ref.calls[ref.index] = { ...ref.call, ...patch }
       ref.segment.calls = [...ref.segment.calls]
       setMessageSegments(message, segments)
+      return true
     }
+    return false
   }
 
   const patchToolCall = (callId: string, patch: Record<string, any>): boolean => {
@@ -550,50 +595,9 @@ export function createChatController(bindings: ChatControllerBindings) {
     const ref = findToolCallInSegments(segments, parentCallId)
     if (!ref) return false
 
-    const agentMessages = Array.isArray(ref.call.agentMessages) ? [...ref.call.agentMessages] : []
-    if (chunk.type === 'thinking') {
-      const last = agentMessages.length > 0 ? agentMessages[agentMessages.length - 1] : null
-      if (last && last.role === 'assistant' && last.reasoning_content !== undefined) {
-        last.reasoning_content = (last.reasoning_content || '') + chunk.data
-      } else {
-        agentMessages.push({
-          role: 'assistant',
-          reasoning_content: chunk.data,
-          content: '',
-          isAgentThinking: true
-        })
-      }
-    } else if (chunk.type === 'assistant_msg') {
-      const last = agentMessages.length > 0 ? agentMessages[agentMessages.length - 1] : null
-      if (
-        last &&
-        last.role === 'assistant' &&
-        !last.content &&
-        last.reasoning_content !== undefined
-      ) {
-        Object.assign(last, chunk.data)
-      } else {
-        agentMessages.push(chunk.data)
-      }
-    } else if (chunk.type === 'tool_calls') {
-      if (agentMessages.length > 0) {
-        const last = agentMessages[agentMessages.length - 1]
-        if (last.role === 'assistant' && !last.tool_calls) {
-          last.tool_calls = chunk.data
-        }
-      }
-    } else if (chunk.type === 'tool_result') {
-      agentMessages.push({
-        role: 'tool',
-        tool_call_id: chunk.data.id || chunk.data.name,
-        content: chunk.data.content
-      })
-    }
-
     ref.calls[ref.index] = {
       ...ref.call,
       agentName: chunk.agent_name || ref.call.agentName,
-      agentMessages,
       status:
         ref.call.status === 'done' || ref.call.status === 'error' ? ref.call.status : 'running',
       _expanded: true
@@ -927,12 +931,11 @@ export function createChatController(bindings: ChatControllerBindings) {
       projectTraceEventToTimeline({ type: event.type, data: event.data })
     }
     bindings.streamingId.value = previousStreamingId
-    if (
-      !message.segments?.some((segment: any) => segment.type === 'thinking') &&
-      events.some((event) => event.type === 'model.reasoning.delta')
-    ) {
-      const thinkingContent = events
-        .filter((event) => event.type === 'model.reasoning.delta')
+    const rootReasoningEvents = events.filter(
+      (event) => event.type === 'model.reasoning.delta' && !event.data?.parentCallId
+    )
+    if (!message.segments?.some((segment: any) => segment.type === 'thinking') && rootReasoningEvents.length) {
+      const thinkingContent = rootReasoningEvents
         .map((event) => String(event.data?.content || ''))
         .join('')
       if (thinkingContent.trim()) {
@@ -973,6 +976,23 @@ export function createChatController(bindings: ChatControllerBindings) {
 
   const projectTraceEventToTimeline = (event: { type: string; data: any }) => {
     const data = event.data || {}
+    if (event.type === 'model.reasoning.delta') {
+      if (data.parentCallId) {
+        dispatch({
+          type: 'agent.chunk',
+          chunk: {
+            type: 'thinking',
+            data: data.content || '',
+            parentCallId: data.parentCallId,
+            agent_name: data.agentName || data.agent_name,
+            runId: data.runId,
+            round: data.round
+          }
+        })
+      }
+      return
+    }
+
     if (event.type === 'tool.batch.started') {
       const calls = Array.isArray(data.calls)
         ? data.calls.map((item: any) => ({
@@ -1286,7 +1306,7 @@ export function createChatController(bindings: ChatControllerBindings) {
       }
 
       const taskRaw = isTaskToolName(action.result.name) ? action.result.raw || {} : null
-      updateToolCall(action.result.id, {
+      const resultPatch = {
         result: action.result.content,
         raw: action.result.raw,
         agentResult: taskRaw && typeof taskRaw.answer === 'string' ? taskRaw.answer : undefined,
@@ -1299,7 +1319,17 @@ export function createChatController(bindings: ChatControllerBindings) {
             : taskRaw?.background === true && taskRaw?.status === 'running'
               ? 'running'
               : 'done'
-      })
+      }
+      const didUpdateToolCall = updateToolCall(action.result.id, resultPatch)
+      if (!didUpdateToolCall && action.result.parentCallId) {
+        bufferOrphanSubToolCall(String(action.result.parentCallId), {
+          id: action.result.id,
+          name: action.result.name,
+          readOnly: action.result.readOnly,
+          parentCallId: action.result.parentCallId,
+          ...resultPatch
+        })
+      }
       if (action.result.duration !== undefined) {
         for (let index = segments.length - 1; index >= 0; index -= 1) {
           if (segments[index].type !== 'tool') continue
@@ -1328,7 +1358,15 @@ export function createChatController(bindings: ChatControllerBindings) {
       if (isTerminalToolName(action.approval.name)) {
         updateTerminalCall(action.approval.callId, patch)
       } else {
-        updateToolCall(action.approval.callId, patch)
+        const didUpdateToolCall = updateToolCall(action.approval.callId, patch)
+        if (!didUpdateToolCall && action.approval.parentCallId) {
+          bufferOrphanSubToolCall(String(action.approval.parentCallId), {
+            id: action.approval.callId,
+            name: action.approval.name,
+            arguments: action.approval.args || {},
+            ...patch
+          })
+        }
       }
       return
     }
@@ -1341,30 +1379,59 @@ export function createChatController(bindings: ChatControllerBindings) {
       if (isTerminalToolName(action.approval.name)) {
         updateTerminalCall(action.approval.callId, patch)
       } else {
-        updateToolCall(action.approval.callId, patch)
+        const didUpdateToolCall = updateToolCall(action.approval.callId, patch)
+        if (!didUpdateToolCall && action.approval.parentCallId) {
+          bufferOrphanSubToolCall(String(action.approval.parentCallId), {
+            id: action.approval.callId,
+            name: action.approval.name,
+            parentCallId: action.approval.parentCallId,
+            ...patch
+          })
+        }
       }
       return
     }
 
     if (action.type === 'tool.ask.required') {
       ensureAskTarget(action.ask)
-      updateToolCall(action.ask.callId, {
+      const patch = {
         askId: action.ask.askId,
         questions: Array.isArray(action.ask.questions) ? action.ask.questions : [],
         status: 'ask_required',
         readOnly: action.ask.readOnly,
         parentCallId: action.ask.parentCallId,
         _expanded: true
-      })
+      }
+      const didUpdateToolCall = updateToolCall(action.ask.callId, patch)
+      if (!didUpdateToolCall && action.ask.parentCallId) {
+        bufferOrphanSubToolCall(String(action.ask.parentCallId), {
+          id: action.ask.callId,
+          name: action.ask.name || 'ask',
+          label: '询问用户',
+          icon: LOCAL_TOOL_ICON_MAP.ask,
+          category: 'interaction',
+          arguments: action.ask.args || {},
+          ...patch
+        })
+      }
       return
     }
 
     if (action.type === 'tool.ask.resolved') {
-      updateToolCall(action.ask.callId, {
+      const patch = {
         askId: action.ask.askId,
         answers: Array.isArray(action.ask.answers) ? action.ask.answers : [],
         status: 'done'
-      })
+      }
+      const didUpdateToolCall = updateToolCall(action.ask.callId, patch)
+      if (!didUpdateToolCall && action.ask.parentCallId) {
+        bufferOrphanSubToolCall(String(action.ask.parentCallId), {
+          id: action.ask.callId,
+          name: action.ask.name || 'ask',
+          parentCallId: action.ask.parentCallId,
+          ...patch
+        })
+      }
       return
     }
 
@@ -1393,71 +1460,7 @@ export function createChatController(bindings: ChatControllerBindings) {
       const message = getStreamingMessage()
       if (!message) return
       const parentCallId = getAgentParentCallId(action.chunk)
-      if (appendAgentMessageToTask(parentCallId, action.chunk)) {
-        return
-      }
-
-      const segments = message.segments || []
-      let agentSegment = segments.find(
-        (segment: any) => segment.type === 'agent' && segment.agentName === action.chunk.agent_name
-      )
-
-      if (!agentSegment) {
-        agentSegment = {
-          _id: Date.now() + Math.random(),
-          type: 'agent',
-          agentName: action.chunk.agent_name,
-          label: action.chunk.agent_name,
-          icon: 'robot',
-          result: '',
-          agentMessages: [],
-          showAgentDetail: true
-        }
-        segments.push(agentSegment)
-      }
-
-      const agentMessages = agentSegment.agentMessages || []
-      if (action.chunk.type === 'thinking') {
-        const last = agentMessages.length > 0 ? agentMessages[agentMessages.length - 1] : null
-        if (last && last.role === 'assistant' && last.reasoning_content !== undefined) {
-          last.reasoning_content = (last.reasoning_content || '') + action.chunk.data
-        } else {
-          agentMessages.push({
-            role: 'assistant',
-            reasoning_content: action.chunk.data,
-            content: '',
-            isAgentThinking: true
-          })
-        }
-      } else if (action.chunk.type === 'assistant_msg') {
-        const last = agentMessages.length > 0 ? agentMessages[agentMessages.length - 1] : null
-        if (
-          last &&
-          last.role === 'assistant' &&
-          !last.content &&
-          last.reasoning_content !== undefined
-        ) {
-          Object.assign(last, action.chunk.data)
-        } else {
-          agentMessages.push(action.chunk.data)
-        }
-      } else if (action.chunk.type === 'tool_calls') {
-        if (agentMessages.length > 0) {
-          const last = agentMessages[agentMessages.length - 1]
-          if (last.role === 'assistant' && !last.tool_calls) {
-            last.tool_calls = action.chunk.data
-          }
-        }
-      } else if (action.chunk.type === 'tool_result') {
-        agentMessages.push({
-          role: 'tool',
-          tool_call_id: action.chunk.data.id || action.chunk.data.name,
-          content: action.chunk.data.content
-        })
-      }
-
-      agentSegment.agentMessages = [...agentMessages]
-      setMessageSegments(message, segments)
+      appendAgentMessageToTask(parentCallId, action.chunk)
       return
     }
 
