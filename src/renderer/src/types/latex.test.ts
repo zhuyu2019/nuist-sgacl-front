@@ -51,9 +51,9 @@ describe('Api.LatexManage 类型定义', () => {
     const params: Api.LatexManage.LatexProjectCreate = {
       name: '新项目',
       description: '项目描述',
-      templateName: 'book'
+      templateId: '123'
     }
-    expect(params.templateName).toBe('book')
+    expect(params.templateId).toBe('123')
   })
 
   it('LatexProjectUpdate 全部可选', () => {
@@ -172,13 +172,13 @@ describe('Api.LatexManage 类型定义', () => {
 
   it('LatexTemplateItem 完整字段', () => {
     const template: Api.LatexManage.LatexTemplateItem = {
+      id: '123',
       name: 'article',
-      title: 'Article',
       description: 'Standard LaTeX article template',
       fileCount: 3
     }
+    expect(template.id).toBe('123')
     expect(template.name).toBe('article')
-    expect(template.title).toBe('Article')
     expect(template.description).toBe('Standard LaTeX article template')
     expect(template.fileCount).toBe(3)
   })

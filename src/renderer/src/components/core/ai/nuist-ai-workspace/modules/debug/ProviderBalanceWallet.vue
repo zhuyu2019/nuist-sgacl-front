@@ -50,6 +50,8 @@
 </template>
 
 <script setup lang="ts">
+import { useAiSettingsStore } from '@/store/modules/aiSettings'
+
 type ProviderBalanceItem = {
   currency: string
   totalBalance: string
@@ -69,8 +71,11 @@ type ProviderBalanceInfo = {
 
 defineOptions({ name: 'ProviderBalanceWallet' })
 
+const aiSettings = useAiSettingsStore()
 const loading = ref(false)
 const balance = ref<ProviderBalanceInfo | null>(null)
+const activeApiKeyId = computed(() => aiSettings.activeApiKeyId)
+let balanceRequestSeq = 0
 
 const primaryBalance = computed(() => balance.value?.balances?.[0] || null)
 const statusType = computed<'success' | 'danger'>(() => (balance.value?.isAvailable ? 'success' : 'danger'))
@@ -91,19 +96,23 @@ const metaText = computed(() => {
 
 const loadBalance = async () => {
   if (!window.api?.agentProviderBalance) return
+  const seq = ++balanceRequestSeq
   loading.value = true
   try {
-    balance.value = await window.api.agentProviderBalance()
+    const result = await window.api.agentProviderBalance(activeApiKeyId.value || undefined)
+    if (seq === balanceRequestSeq) balance.value = result
   } catch (error) {
-    balance.value = {
-      providerName: '',
-      configured: false,
-      supported: false,
-      balances: [],
-      error: error instanceof Error ? error.message : String(error)
+    if (seq === balanceRequestSeq) {
+      balance.value = {
+        providerName: '',
+        configured: false,
+        supported: false,
+        balances: [],
+        error: error instanceof Error ? error.message : String(error)
+      }
     }
   } finally {
-    loading.value = false
+    if (seq === balanceRequestSeq) loading.value = false
   }
 }
 
@@ -120,6 +129,10 @@ const formatTime = (value: string) => {
     minute: '2-digit'
   })
 }
+
+watch(activeApiKeyId, () => {
+  void loadBalance()
+})
 
 onMounted(() => {
   void loadBalance()

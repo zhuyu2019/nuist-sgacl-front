@@ -200,8 +200,8 @@ export async function loadAtCompletionItems(
 
 async function loadCustomSlashCommands(workspace?: string): Promise<InputCompletionItem[]> {
   try {
-    const { baseUrl, sandboxWorkspace } = await getAgentEndpoint()
-    const payload = await callAgentTool(baseUrl, 'slash_command', {
+    const { sandboxWorkspace } = await getAgentEndpoint()
+    const payload = await callAgentTool('slash_command', {
       command: 'list',
       workspace: workspace || undefined,
       sandboxWorkspace
@@ -457,9 +457,9 @@ async function loadPathItems(
   query: string
 ): Promise<InputCompletionItem[]> {
   try {
-    const { baseUrl, sandboxWorkspace } = await getAgentEndpoint()
+    const { sandboxWorkspace } = await getAgentEndpoint()
     const parsed = parsePathQuery(query)
-    const payload = await callAgentTool(baseUrl, 'ls', {
+    const payload = await callAgentTool('ls', {
       path: parsed.dir || '.',
       depth: 1,
       limit: 80,
@@ -505,26 +505,19 @@ async function getAgentEndpoint(): Promise<{ baseUrl: string; sandboxWorkspace?:
 }
 
 async function fetchMcpStatus(): Promise<Record<string, any>> {
-  const { baseUrl } = await getAgentEndpoint()
-  const res = await fetch(`${baseUrl}/mcp`)
-  const body = await res.json()
-  if (!res.ok || body.code !== 200) throw new Error(body.msg || 'MCP 状态读取失败')
-  return body.data || {}
+  await getAgentEndpoint()
+  const result = await window.api.agentMcpStatus()
+  if (!result?.success) throw new Error(result?.error || 'MCP 状态读取失败')
+  return result.data || {}
 }
 
 async function callAgentTool(
-  baseUrl: string,
   toolName: string,
   args: Record<string, unknown>
 ): Promise<Record<string, any>> {
-  const res = await fetch(`${baseUrl}/tools/${encodeURIComponent(toolName)}/call`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(args)
-  })
-  const body = await res.json()
-  if (!res.ok || body.code !== 200) throw new Error(body.msg || '工具调用失败')
-  return body.data || {}
+  const result = await window.api.agentCallTool(toolName, args)
+  if (!result?.success) throw new Error(result?.error || '工具调用失败')
+  return (result.data || {}) as Record<string, any>
 }
 
 function parsePathQuery(query: string): { dir: string; basename: string } {

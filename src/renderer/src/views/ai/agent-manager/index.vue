@@ -1,268 +1,344 @@
 <template>
   <div class="agent-manager-page nuist-full-height">
-    <section class="agent-toolbar">
-      <div class="toolbar-left">
-        <div class="status-pill" :class="doctorStatusClass">
-          <NuistSvgIcon icon="ri:pulse-line" />
-          <span>{{ doctorStatusText }}</span>
-        </div>
-        <div class="summary-text">
-          <span>全部 {{ agents.length }}</span>
-          <span>用户 {{ scopeCounts.user }}</span>
-          <span>项目 {{ scopeCounts.workspace }}</span>
-          <span>警告 {{ doctorReport?.agents?.warnings || 0 }}</span>
-          <span>错误 {{ doctorReport?.agents?.errors || 0 }}</span>
-        </div>
-      </div>
-      <div class="toolbar-actions">
-        <ElInput
-          v-model="searchText"
-          class="search-input"
-          clearable
-          placeholder="搜索 Agent"
-          :prefix-icon="Search"
-        />
-        <ElSegmented v-model="scopeFilter" :options="scopeFilterOptions" />
-        <ElButton :icon="Refresh" :loading="loading" @click="refreshAll">刷新</ElButton>
-        <ElUpload :auto-upload="false" :show-file-list="false" accept=".json" :on-change="handleImport">
-          <ElButton :icon="Upload">导入</ElButton>
-        </ElUpload>
-        <ElButton type="primary" :icon="Plus" @click="createAgent">新建</ElButton>
-      </div>
-    </section>
-
-    <section class="agent-workspace">
-      <aside class="agent-list-panel">
-        <ElScrollbar>
-          <button
-            v-for="agent in filteredAgents"
-            :key="agent.name"
-            type="button"
-            class="agent-list-item"
-            :class="{ active: selectedAgent?.name === agent.name }"
-            @click="selectAgent(agent)"
-          >
-            <span class="item-main">
-              <strong>{{ agent.title || agent.name }}</strong>
-              <small>{{ agent.name }}</small>
-            </span>
-            <span class="item-meta">
-              <ElTag size="small" :type="scopeTagType(agent.scope)">
-                {{ scopeLabel(agent.scope) }}
-              </ElTag>
-              <ElTag v-if="agent.enabled === false" size="small" type="info">停用</ElTag>
-              <ElTag v-if="agent.issues?.length" size="small" type="warning">
-                {{ agent.issues.length }}
-              </ElTag>
-            </span>
-          </button>
-          <ElEmpty v-if="!filteredAgents.length" description="暂无匹配 Agent" />
-        </ElScrollbar>
-      </aside>
-
-      <main class="agent-detail-panel">
-        <template v-if="selectedAgent || editing">
-          <div class="detail-header">
-            <div>
-              <h2>{{ editing ? form.title || '未命名 Agent' : selectedAgent?.title }}</h2>
-              <p>{{ editing ? form.name || '保存后生效' : selectedAgent?.description }}</p>
+    <ElCard class="nuist-table-card agent-workspace-card h-full flex flex-col !mt-0">
+      <NuistTableHeader :loading="loading" layout="refresh" @refresh="refreshAll">
+        <template #left>
+          <div class="toolbar-left">
+            <div class="status-pill" :class="doctorStatusClass">
+              <NuistSvgIcon icon="ri:pulse-line" />
+              <span>{{ doctorStatusText }}</span>
             </div>
-            <div class="detail-actions">
-              <ElButton
-                v-if="!editing && selectedAgent?.scope === 'user'"
-                :icon="Edit"
-                @click="editAgent(selectedAgent)"
-              >
-                编辑
-              </ElButton>
-              <ElButton v-if="!editing && selectedAgent" :icon="DocumentCopy" @click="copyTaskTemplate(selectedAgent)">
-                调用模板
-              </ElButton>
-              <ElButton
-                v-if="!editing && selectedAgent"
-                :icon="Download"
-                @click="exportAgent(selectedAgent, 'json')"
-              >
-                JSON
-              </ElButton>
-              <ElButton
-                v-if="!editing && selectedAgent"
-                :icon="Document"
-                @click="exportAgent(selectedAgent, 'md')"
-              >
-                Markdown
-              </ElButton>
-              <ElButton
-                v-if="!editing && selectedAgent?.scope === 'user'"
-                type="danger"
-                plain
-                :icon="Delete"
-                @click="deleteAgent(selectedAgent)"
-              >
-                删除
-              </ElButton>
-              <template v-if="editing">
-                <ElButton @click="cancelEdit">取消</ElButton>
-                <ElButton type="primary" :loading="saving" :icon="Check" @click="saveAgent">保存</ElButton>
-              </template>
+            <div class="summary-text">
+              <span>全部 {{ agents.length }}</span>
+              <span>用户 {{ scopeCounts.user }}</span>
+              <span>项目 {{ scopeCounts.workspace }}</span>
+              <span>警告 {{ doctorReport?.agents?.warnings || 0 }}</span>
+              <span>错误 {{ doctorReport?.agents?.errors || 0 }}</span>
             </div>
           </div>
-
-          <div v-if="!editing" class="detail-grid">
-            <section class="info-panel">
-              <div class="info-row">
-                <span>来源</span>
-                <strong>{{ scopeLabel(selectedAgent?.scope) }}</strong>
-              </div>
-              <div class="info-row">
-                <span>模式</span>
-                <strong>{{ selectedAgent?.mode }}</strong>
-              </div>
-              <div class="info-row">
-                <span>模型</span>
-                <strong>{{ selectedAgent?.model || '继承父模型' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>最大轮次</span>
-                <strong>{{ selectedAgent?.maxSteps || '默认' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>预算</span>
-                <strong>{{ budgetLabel(selectedAgent) }}</strong>
-              </div>
-              <div class="info-row">
-                <span>记忆</span>
-                <strong>{{ memoryLabel(selectedAgent) }}</strong>
-              </div>
-              <div class="info-row">
-                <span>超时</span>
-                <strong>{{ selectedAgent?.timeoutMs ? `${selectedAgent.timeoutMs} ms` : '默认' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>状态</span>
-                <strong>{{ selectedAgent?.enabled === false ? '停用' : '启用' }}</strong>
-              </div>
-              <div class="info-row">
-                <span>路径</span>
-                <code>{{ selectedAgent?.path || '-' }}</code>
-              </div>
-            </section>
-
-            <section class="info-panel">
-              <div class="panel-title">工具</div>
-              <div class="tag-list">
-                <ElTag v-for="tool in selectedAgent?.tools || []" :key="tool" size="small">
-                  {{ tool }}
-                </ElTag>
-                <span v-if="!selectedAgent?.tools?.length" class="muted">继承父工具后过滤元工具</span>
-              </div>
-              <div class="panel-title mt-4">配置问题</div>
-              <div v-if="combinedIssues.length" class="issue-list">
-                <div v-for="issue in combinedIssues" :key="issue.code + issue.message" class="issue-line">
-                  <ElTag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">
-                    {{ issue.severity }}
-                  </ElTag>
-                  <span>{{ issue.message }}</span>
-                </div>
-              </div>
-              <span v-else class="muted">未发现配置问题</span>
-            </section>
-
-            <section class="prompt-panel">
-              <div class="panel-title">System Prompt</div>
-              <pre>{{ selectedAgent?.systemPrompt || '未配置 system prompt' }}</pre>
-            </section>
-          </div>
-
-          <ElForm v-else ref="formRef" :model="form" :rules="rules" label-width="110px" class="edit-form">
-            <div class="form-grid">
-              <ElFormItem label="名称" prop="name">
-                <ElInput v-model="form.name" :disabled="editingOriginalName !== ''" placeholder="docs_writer" />
-              </ElFormItem>
-              <ElFormItem label="标题" prop="title">
-                <ElInput v-model="form.title" placeholder="文档撰写" />
-              </ElFormItem>
-              <ElFormItem label="描述" prop="description" class="span-2">
-                <ElInput v-model="form.description" placeholder="用于撰写项目文档，只能读取和搜索证据" />
-              </ElFormItem>
-              <ElFormItem label="模型">
-                <ElInput v-model="form.model" placeholder="留空则继承父模型" />
-              </ElFormItem>
-              <ElFormItem label="最大轮次">
-                <ElInputNumber v-model="form.maxSteps" :min="1" :max="32" class="full-input" />
-              </ElFormItem>
-              <ElFormItem label="预算模式">
-                <ElSegmented v-model="form.budgetMode" :options="budgetModeOptions" />
-              </ElFormItem>
-              <ElFormItem label="Token 上限">
-                <ElInputNumber v-model="form.maxTokens" :min="0" :step="1000" class="full-input" />
-              </ElFormItem>
-              <ElFormItem label="成本上限">
-                <ElInputNumber v-model="form.maxCost" :min="0" :step="0.01" class="full-input" />
-              </ElFormItem>
-              <ElFormItem label="币种">
-                <ElInput v-model="form.currency" placeholder="USD/CNY，可留空" />
-              </ElFormItem>
-              <ElFormItem label="超时 ms">
-                <ElInputNumber v-model="form.timeoutMs" :min="0" :step="1000" class="full-input" />
-              </ElFormItem>
-              <ElFormItem label="读取记忆">
-                <ElSwitch v-model="form.memoryRead" />
-              </ElFormItem>
-              <ElFormItem label="写入记忆">
-                <ElSwitch v-model="form.memoryWrite" />
-              </ElFormItem>
-              <ElFormItem label="读取范围" class="span-2">
-                <ElSelect
-                  v-model="form.memoryScopes"
-                  multiple
-                  class="full-input"
-                  :disabled="!form.memoryRead"
-                  placeholder="选择可注入到子 Agent 的 memory 范围"
-                >
-                  <ElOption
-                    v-for="scope in memoryScopeOptions"
-                    :key="scope.value"
-                    :label="scope.label"
-                    :value="scope.value"
-                  />
-                </ElSelect>
-                <div class="form-hint">
-                  关闭读取记忆时，子 Agent 默认保持隔离；开启写入只允许请求 remember，仍受父工具集和 runtimePolicy 限制。
-                </div>
-                <div v-if="form.memoryWrite && !form.memoryRead" class="form-warning">
-                  当前配置允许写入记忆，但不会读取现有记忆。
-                </div>
-              </ElFormItem>
-              <ElFormItem label="启用">
-                <ElSwitch v-model="form.enabled" />
-              </ElFormItem>
-              <ElFormItem label="隐藏">
-                <ElSwitch v-model="form.hidden" />
-              </ElFormItem>
-              <ElFormItem label="工具" class="span-2">
-                <ElSelect
-                  v-model="form.tools"
-                  multiple
-                  filterable
-                  allow-create
-                  default-first-option
-                  class="full-input"
-                  placeholder="选择或输入工具名"
-                >
-                  <ElOption v-for="tool in toolOptions" :key="tool" :label="tool" :value="tool" />
-                </ElSelect>
-              </ElFormItem>
-              <ElFormItem label="Prompt" prop="systemPrompt" class="span-2">
-                <ElInput v-model="form.systemPrompt" type="textarea" :rows="12" resize="none" />
-              </ElFormItem>
-            </div>
-          </ElForm>
         </template>
 
-        <ElEmpty v-else description="请选择或新建 AgentDefinition" />
-      </main>
-    </section>
+        <template #right>
+          <div class="toolbar-right">
+            <div class="toolbar-filter-group">
+              <ElInput
+                v-model="searchText"
+                class="search-input"
+                clearable
+                placeholder="搜索 Agent"
+                :prefix-icon="Search"
+              />
+              <ElSegmented
+                v-model="scopeFilter"
+                class="scope-filter"
+                :options="scopeFilterOptions"
+              />
+            </div>
+            <div class="toolbar-action-group">
+              <ElUpload
+                :auto-upload="false"
+                :show-file-list="false"
+                accept=".json"
+                :on-change="handleImport"
+              >
+                <ElButton class="toolbar-button" :icon="Upload">导入</ElButton>
+              </ElUpload>
+              <ElButton class="toolbar-button" type="primary" :icon="Plus" @click="createAgent">
+                新建
+              </ElButton>
+            </div>
+          </div>
+        </template>
+      </NuistTableHeader>
+
+      <section class="agent-workspace">
+        <aside class="agent-list-panel">
+          <ElScrollbar>
+            <button
+              v-for="agent in filteredAgents"
+              :key="agent.name"
+              type="button"
+              class="agent-list-item"
+              :class="{ active: selectedAgent?.name === agent.name }"
+              @click="selectAgent(agent)"
+            >
+              <span class="item-main">
+                <strong>{{ agent.title || agent.name }}</strong>
+                <small>{{ agent.name }}</small>
+              </span>
+              <span class="item-meta">
+                <ElTag size="small" :type="scopeTagType(agent.scope)">
+                  {{ scopeLabel(agent.scope) }}
+                </ElTag>
+                <ElTag v-if="agent.enabled === false" size="small" type="info">停用</ElTag>
+                <ElTag v-if="agent.issues?.length" size="small" type="warning">
+                  {{ agent.issues.length }}
+                </ElTag>
+              </span>
+            </button>
+            <ElEmpty v-if="!filteredAgents.length" description="暂无匹配 Agent" />
+          </ElScrollbar>
+        </aside>
+
+        <main class="agent-detail-panel">
+          <template v-if="selectedAgent || editing">
+            <div class="detail-header">
+              <div class="detail-title">
+                <h2>{{ editing ? form.title || '未命名 Agent' : selectedAgent?.title }}</h2>
+                <p>{{ editing ? form.name || '保存后生效' : selectedAgent?.description }}</p>
+              </div>
+              <div class="detail-actions">
+                <template v-if="!editing && selectedAgent">
+                  <div v-if="selectedAgent.scope === 'user'" class="detail-action-group">
+                    <ElButton
+                      class="detail-action-button"
+                      :icon="Edit"
+                      @click="editAgent(selectedAgent)"
+                    >
+                      编辑
+                    </ElButton>
+                  </div>
+                  <ElButtonGroup class="detail-action-group">
+                    <ElButton
+                      class="detail-action-button"
+                      :icon="DocumentCopy"
+                      @click="copyTaskTemplate(selectedAgent)"
+                    >
+                      调用模板
+                    </ElButton>
+                    <ElButton
+                      class="detail-action-button"
+                      :icon="Download"
+                      @click="exportAgent(selectedAgent, 'json')"
+                    >
+                      JSON
+                    </ElButton>
+                    <ElButton
+                      class="detail-action-button"
+                      :icon="Document"
+                      @click="exportAgent(selectedAgent, 'md')"
+                    >
+                      Markdown
+                    </ElButton>
+                  </ElButtonGroup>
+                  <div v-if="selectedAgent.scope === 'user'" class="detail-action-group">
+                    <ElButton
+                      class="detail-action-button"
+                      type="danger"
+                      plain
+                      :icon="Delete"
+                      @click="deleteAgent(selectedAgent)"
+                    >
+                      删除
+                    </ElButton>
+                  </div>
+                </template>
+                <template v-if="editing">
+                  <div class="detail-action-group">
+                    <ElButton class="detail-action-button" @click="cancelEdit">取消</ElButton>
+                    <ElButton
+                      class="detail-action-button"
+                      type="primary"
+                      :loading="saving"
+                      :icon="Check"
+                      @click="saveAgent"
+                    >
+                      保存
+                    </ElButton>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div v-if="!editing" class="detail-grid">
+              <section class="info-panel">
+                <div class="info-row">
+                  <span>来源</span>
+                  <strong>{{ scopeLabel(selectedAgent?.scope) }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>模式</span>
+                  <strong>{{ selectedAgent?.mode }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>模型</span>
+                  <strong>{{ selectedAgent?.model || '继承父模型' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>最大轮次</span>
+                  <strong>{{ selectedAgent?.maxSteps || '默认' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>预算</span>
+                  <strong>{{ budgetLabel(selectedAgent) }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>记忆</span>
+                  <strong>{{ memoryLabel(selectedAgent) }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>超时</span>
+                  <strong>{{
+                    selectedAgent?.timeoutMs ? `${selectedAgent.timeoutMs} ms` : '默认'
+                  }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>状态</span>
+                  <strong>{{ selectedAgent?.enabled === false ? '停用' : '启用' }}</strong>
+                </div>
+                <div class="info-row">
+                  <span>路径</span>
+                  <code>{{ selectedAgent?.path || '-' }}</code>
+                </div>
+              </section>
+
+              <section class="info-panel">
+                <div class="panel-title">工具</div>
+                <div class="tag-list">
+                  <ElTag v-for="tool in selectedAgent?.tools || []" :key="tool" size="small">
+                    {{ tool }}
+                  </ElTag>
+                  <span v-if="!selectedAgent?.tools?.length" class="muted"
+                    >继承父工具后过滤元工具</span
+                  >
+                </div>
+                <div class="panel-title mt-4">配置问题</div>
+                <div v-if="combinedIssues.length" class="issue-list">
+                  <div
+                    v-for="issue in combinedIssues"
+                    :key="issue.code + issue.message"
+                    class="issue-line"
+                  >
+                    <ElTag size="small" :type="issue.severity === 'error' ? 'danger' : 'warning'">
+                      {{ issue.severity }}
+                    </ElTag>
+                    <span>{{ issue.message }}</span>
+                  </div>
+                </div>
+                <span v-else class="muted">未发现配置问题</span>
+              </section>
+
+              <section class="prompt-panel">
+                <div class="panel-title">System Prompt</div>
+                <pre>{{ selectedAgent?.systemPrompt || '未配置 system prompt' }}</pre>
+              </section>
+            </div>
+
+            <ElForm
+              v-else
+              ref="formRef"
+              :model="form"
+              :rules="rules"
+              label-width="110px"
+              class="edit-form"
+            >
+              <div class="form-grid">
+                <ElFormItem label="名称" prop="name">
+                  <ElInput
+                    v-model="form.name"
+                    :disabled="editingOriginalName !== ''"
+                    placeholder="docs_writer"
+                  />
+                </ElFormItem>
+                <ElFormItem label="标题" prop="title">
+                  <ElInput v-model="form.title" placeholder="文档撰写" />
+                </ElFormItem>
+                <ElFormItem label="描述" prop="description" class="span-2">
+                  <ElInput
+                    v-model="form.description"
+                    placeholder="用于撰写项目文档，只能读取和搜索证据"
+                  />
+                </ElFormItem>
+                <ElFormItem label="模型">
+                  <ElInput v-model="form.model" placeholder="留空则继承父模型" />
+                </ElFormItem>
+                <ElFormItem label="最大轮次">
+                  <ElInputNumber v-model="form.maxSteps" :min="1" :max="32" class="full-input" />
+                </ElFormItem>
+                <ElFormItem label="预算模式">
+                  <ElSegmented v-model="form.budgetMode" :options="budgetModeOptions" />
+                </ElFormItem>
+                <ElFormItem label="Token 上限">
+                  <ElInputNumber
+                    v-model="form.maxTokens"
+                    :min="0"
+                    :step="1000"
+                    class="full-input"
+                  />
+                </ElFormItem>
+                <ElFormItem label="成本上限">
+                  <ElInputNumber v-model="form.maxCost" :min="0" :step="0.01" class="full-input" />
+                </ElFormItem>
+                <ElFormItem label="币种">
+                  <ElInput v-model="form.currency" placeholder="USD/CNY，可留空" />
+                </ElFormItem>
+                <ElFormItem label="超时 ms">
+                  <ElInputNumber
+                    v-model="form.timeoutMs"
+                    :min="0"
+                    :step="1000"
+                    class="full-input"
+                  />
+                </ElFormItem>
+                <ElFormItem label="读取记忆">
+                  <ElSwitch v-model="form.memoryRead" />
+                </ElFormItem>
+                <ElFormItem label="写入记忆">
+                  <ElSwitch v-model="form.memoryWrite" />
+                </ElFormItem>
+                <ElFormItem label="读取范围" class="span-2">
+                  <ElSelect
+                    v-model="form.memoryScopes"
+                    multiple
+                    class="full-input"
+                    :disabled="!form.memoryRead"
+                    placeholder="选择可注入到子 Agent 的 memory 范围"
+                  >
+                    <ElOption
+                      v-for="scope in memoryScopeOptions"
+                      :key="scope.value"
+                      :label="scope.label"
+                      :value="scope.value"
+                    />
+                  </ElSelect>
+                  <div class="form-hint">
+                    关闭读取记忆时，子 Agent 默认保持隔离；开启写入只允许请求
+                    remember，仍受父工具集和 runtimePolicy 限制。
+                  </div>
+                  <div v-if="form.memoryWrite && !form.memoryRead" class="form-warning">
+                    当前配置允许写入记忆，但不会读取现有记忆。
+                  </div>
+                </ElFormItem>
+                <ElFormItem label="启用">
+                  <ElSwitch v-model="form.enabled" />
+                </ElFormItem>
+                <ElFormItem label="隐藏">
+                  <ElSwitch v-model="form.hidden" />
+                </ElFormItem>
+                <ElFormItem label="工具" class="span-2">
+                  <ElSelect
+                    v-model="form.tools"
+                    multiple
+                    filterable
+                    allow-create
+                    default-first-option
+                    class="full-input"
+                    placeholder="选择或输入工具名"
+                  >
+                    <ElOption v-for="tool in toolOptions" :key="tool" :label="tool" :value="tool" />
+                  </ElSelect>
+                </ElFormItem>
+                <ElFormItem label="Prompt" prop="systemPrompt" class="span-2">
+                  <ElInput v-model="form.systemPrompt" type="textarea" :rows="12" resize="none" />
+                </ElFormItem>
+              </div>
+            </ElForm>
+          </template>
+
+          <ElEmpty v-else description="请选择或新建 AgentDefinition" />
+        </main>
+      </section>
+    </ElCard>
   </div>
 </template>
 
@@ -275,11 +351,16 @@ import {
   Download,
   Edit,
   Plus,
-  Refresh,
   Search,
   Upload
 } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules, type UploadFile } from 'element-plus'
+import {
+  ElMessage,
+  ElMessageBox,
+  type FormInstance,
+  type FormRules,
+  type UploadFile
+} from 'element-plus'
 import { clearAgentCompletionCache } from '@/components/core/ai/nuist-ai-workspace/composables/features/input-completions'
 import {
   buildAgentCompletionRefreshFingerprint,
@@ -341,7 +422,13 @@ interface AgentListResult {
 
 interface DoctorReport {
   summary?: { status: 'ok' | 'warning' | 'error' }
-  checks?: Array<{ id: string; status: 'ok' | 'warning' | 'error'; title: string; message: string; action?: string }>
+  checks?: Array<{
+    id: string
+    status: 'ok' | 'warning' | 'error'
+    title: string
+    message: string
+    action?: string
+  }>
   agents?: {
     total: number
     builtin: number
@@ -436,7 +523,9 @@ const filteredAgents = computed(() => {
     if (scopeFilter.value !== 'all' && scope !== scopeFilter.value) return false
     if (!keyword) return true
     return [agent.name, agent.title, agent.description].some((value) =>
-      String(value || '').toLowerCase().includes(keyword)
+      String(value || '')
+        .toLowerCase()
+        .includes(keyword)
     )
   })
 })
@@ -477,9 +566,16 @@ async function loadAll(options: { notifyAgentCompletionChange?: boolean } = {}) 
       window.api.agentTools(),
       window.api.agentDoctor() as Promise<DoctorReport | null>
     ])
-    const nextAgents = (list?.agents || []).sort((left, right) => left.name.localeCompare(right.name))
+    const nextAgents = (list?.agents || []).sort((left, right) =>
+      left.name.localeCompare(right.name)
+    )
     const nextFingerprint = buildAgentCompletionRefreshFingerprint(nextAgents)
-    if (shouldInvalidateAgentCompletionCacheAfterRefresh(agentCompletionRefreshFingerprint.value, nextFingerprint)) {
+    if (
+      shouldInvalidateAgentCompletionCacheAfterRefresh(
+        agentCompletionRefreshFingerprint.value,
+        nextFingerprint
+      )
+    ) {
       clearAgentCompletionCache()
       if (options.notifyAgentCompletionChange === true) {
         ElMessage.info('AgentDefinition 已刷新，输入框 @agent 候选已同步更新')
@@ -490,7 +586,8 @@ async function loadAll(options: { notifyAgentCompletionChange?: boolean } = {}) 
     tools.value = toolList.map((tool) => tool.name).sort((left, right) => left.localeCompare(right))
     doctorReport.value = doctor
     if (selectedAgent.value) {
-      selectedAgent.value = agents.value.find((agent) => agent.name === selectedAgent.value?.name) || null
+      selectedAgent.value =
+        agents.value.find((agent) => agent.name === selectedAgent.value?.name) || null
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '加载 Agent 管理数据失败')
@@ -617,7 +714,9 @@ async function handleImport(uploadFile: UploadFile) {
   if (!file) return
   try {
     if (!/\.json$/i.test(file.name)) {
-      throw new Error('当前只支持导入 JSON AgentDefinition；Markdown 请先放入项目 .nuist/agents 或用户 agents 目录后刷新。')
+      throw new Error(
+        '当前只支持导入 JSON AgentDefinition；Markdown 请先放入项目 .nuist/agents 或用户 agents 目录后刷新。'
+      )
     }
     const text = await file.text()
     const parsed = parseImportedAgentDefinition(text)
@@ -773,31 +872,11 @@ function downloadTextFile(content: string, filename: string, contentType: string
 .agent-manager-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--default-bg-color);
 }
 
-.agent-toolbar,
-.agent-workspace {
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background: var(--default-box-color);
-}
-
-.agent-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-}
-
-.toolbar-left,
-.toolbar-actions {
+.toolbar-left {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -833,8 +912,58 @@ function downloadTextFile(content: string, filename: string, contentType: string
   font-size: 12px;
 }
 
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbar-filter-group,
+.toolbar-action-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.toolbar-filter-group {
+  gap: 8px;
+}
+
+.toolbar-action-group {
+  gap: 8px;
+}
+
 .search-input {
-  width: 220px;
+  width: 240px;
+}
+
+.scope-filter {
+  flex-shrink: 0;
+}
+
+.toolbar-button {
+  min-width: 78px;
+}
+
+:deep(.toolbar-action-group .el-upload) {
+  display: block;
+}
+
+:deep(.toolbar-action-group > .el-button + .el-button),
+:deep(.detail-action-group:not(.el-button-group) > .el-button + .el-button) {
+  margin-left: 0;
+}
+
+.agent-workspace-card {
+  :deep(.el-card__body) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
 }
 
 .agent-workspace {
@@ -842,7 +971,11 @@ function downloadTextFile(content: string, filename: string, contentType: string
   grid-template-columns: 340px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
+  margin-top: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
   overflow: hidden;
+  background: var(--el-bg-color);
 }
 
 .agent-list-panel {
@@ -902,28 +1035,58 @@ function downloadTextFile(content: string, filename: string, contentType: string
 
 .detail-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 24px;
   margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+
+  .detail-title {
+    min-width: 0;
+  }
 
   h2 {
     margin: 0 0 4px;
+    overflow: hidden;
     color: var(--el-text-color-primary);
     font-size: 18px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   p {
     margin: 0;
+    overflow: hidden;
     color: var(--el-text-color-secondary);
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  flex-shrink: 0;
+  gap: 8px 10px;
   justify-content: flex-end;
+  max-width: 56%;
+}
+
+.detail-action-group {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.detail-action-group:not(.el-button-group) {
+  gap: 8px;
+}
+
+.detail-action-button {
+  min-width: 84px;
 }
 
 .detail-grid {
@@ -1033,6 +1196,32 @@ pre {
 
 .form-warning {
   color: var(--el-color-warning);
+}
+
+@media (max-width: 1500px) {
+  .toolbar-right {
+    flex-wrap: wrap;
+  }
+
+  .detail-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .detail-actions {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 1180px) {
+  .toolbar-filter-group {
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    width: 200px;
+  }
 }
 
 .mt-4 {

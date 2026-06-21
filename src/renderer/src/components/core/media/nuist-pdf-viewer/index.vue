@@ -136,9 +136,11 @@ const {
   initCursorModeFromSettings,
   bindAllListeners,
   unbindAllListeners,
+  cursorMode,
   drawingTool,
   setDrawingTool,
-  setPanMode
+  setPanMode,
+  setSelectMode
 } = usePdfViewer()
 const { loadPdfFromUrl, loadPdfFromData, cleanupVirtualScroll } = usePdfRender()
 const { setIsResizing } = usePdfControls()
@@ -284,14 +286,30 @@ const handleOpenSettings = () => {
   emit('menu-command', 'settings')
 }
 
+const isEditableTarget = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false
+  return Boolean(target.closest('input, textarea, [contenteditable="true"]'))
+}
+
 const handleKeyDown = (e: KeyboardEvent) => {
-  const target = e.target as HTMLElement
-  if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return
+  if (isEditableTarget(e.target)) return
 
   // Ctrl+S 保存批注（传入 drawing.annotations 作为数据源）
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault()
     annotationApi.saveAll(drawing.annotations.value)
+    return
+  }
+
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    if (cursorMode.value === 'pan') {
+      setSelectMode()
+    } else {
+      setPanMode()
+    }
   }
 }
 

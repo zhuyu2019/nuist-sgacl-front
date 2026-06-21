@@ -7,6 +7,7 @@
         :status="status"
         :duration="duration"
         :expanded="expanded"
+        :active="active"
         @click="$emit('toggleGroup')"
       />
       <ElScrollbar v-if="expanded" class="card-body tool-card-list" max-height="420px">
@@ -43,6 +44,7 @@ defineProps<{
   status: string
   duration?: string
   expanded: boolean
+  active?: boolean
   helpers: ToolRenderHelpers
   isToolExpanded: (tool: ToolCallItem) => boolean
   customId?: string

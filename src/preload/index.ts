@@ -43,7 +43,99 @@ const api = {
     convId?: string
     messageId?: string
   }) => ipcRenderer.send('open-note-editor', params),
-  openLatexEditor: (params: { projectId: string }) => ipcRenderer.send('open-latex-editor', params),
+  openLatexEditor: (params: { projectId: string; mode?: string }) =>
+    ipcRenderer.send('open-latex-editor', params),
+  openSshTool: () => ipcRenderer.send('open-ssh-tool'),
+  sshTestConnection: (config: unknown) => ipcRenderer.invoke('ssh:test-connection', config),
+  sshConnect: (config: unknown) => ipcRenderer.invoke('ssh:connect', config),
+  sshWrite: (sessionId: string, data: string) => ipcRenderer.invoke('ssh:write', sessionId, data),
+  sshResize: (sessionId: string, cols: number, rows: number) =>
+    ipcRenderer.invoke('ssh:resize', sessionId, cols, rows),
+  sshListDirectory: (sessionId: string, remotePath: string) =>
+    ipcRenderer.invoke('ssh:list-directory', sessionId, remotePath),
+  sshUploadFile: (payload: { sessionId: string; remotePath: string; dataBase64: string }) =>
+    ipcRenderer.invoke('ssh:upload-file', payload),
+  sshDownloadFile: (sessionId: string, remotePath: string) =>
+    ipcRenderer.invoke('ssh:download-file', sessionId, remotePath),
+  sshDeletePath: (sessionId: string, remotePath: string) =>
+    ipcRenderer.invoke('ssh:delete-path', sessionId, remotePath),
+  sshRenamePath: (sessionId: string, oldPath: string, newPath: string) =>
+    ipcRenderer.invoke('ssh:rename-path', sessionId, oldPath, newPath),
+  sshCreateDirectory: (sessionId: string, remotePath: string) =>
+    ipcRenderer.invoke('ssh:create-directory', sessionId, remotePath),
+  sshGetMonitorSnapshot: (sessionId: string) =>
+    ipcRenderer.invoke('ssh:get-monitor-snapshot', sessionId),
+  sshExecCommand: (sessionId: string, command: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('ssh:exec-command', sessionId, command, timeoutMs),
+  sshExecCommandVisible: (sessionId: string, command: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('ssh:exec-command-visible', sessionId, command, timeoutMs),
+  sshGetSessionInfo: (sessionId: string) => ipcRenderer.invoke('ssh:get-session-info', sessionId),
+  sshReadTextFile: (sessionId: string, remotePath: string, maxBytes?: number) =>
+    ipcRenderer.invoke('ssh:read-text-file', sessionId, remotePath, maxBytes),
+  sshKillProcess: (sessionId: string, pid: number) =>
+    ipcRenderer.invoke('ssh:kill-process', sessionId, pid),
+  sshSendProcessSignal: (sessionId: string, pid: number, signal: string) =>
+    ipcRenderer.invoke('ssh:send-process-signal', sessionId, pid, signal),
+  sshGetFirewallInfo: (sessionId: string) => ipcRenderer.invoke('ssh:get-firewall-info', sessionId),
+  sshAddFirewallRule: (sessionId: string, input: unknown) =>
+    ipcRenderer.invoke('ssh:add-firewall-rule', sessionId, input),
+  sshDeleteFirewallRule: (sessionId: string, input: unknown) =>
+    ipcRenderer.invoke('ssh:delete-firewall-rule', sessionId, input),
+  sshToggleFirewall: (sessionId: string, enable: boolean) =>
+    ipcRenderer.invoke('ssh:toggle-firewall', sessionId, enable),
+  sshRunFirewallCommand: (sessionId: string, command: string) =>
+    ipcRenderer.invoke('ssh:run-firewall-command', sessionId, command),
+  sshListGuardians: (sessionId: string) => ipcRenderer.invoke('ssh:list-guardians', sessionId),
+  sshCreateGuardian: (sessionId: string, input: unknown) =>
+    ipcRenderer.invoke('ssh:create-guardian', sessionId, input),
+  sshStartGuardian: (sessionId: string, name: string) =>
+    ipcRenderer.invoke('ssh:start-guardian', sessionId, name),
+  sshStopGuardian: (sessionId: string, name: string) =>
+    ipcRenderer.invoke('ssh:stop-guardian', sessionId, name),
+  sshRestartGuardian: (sessionId: string, name: string) =>
+    ipcRenderer.invoke('ssh:restart-guardian', sessionId, name),
+  sshDeleteGuardian: (sessionId: string, name: string) =>
+    ipcRenderer.invoke('ssh:delete-guardian', sessionId, name),
+  sshGetGuardianLogs: (sessionId: string, name: string, lines?: number) =>
+    ipcRenderer.invoke('ssh:get-guardian-logs', sessionId, name, lines),
+  sshListPortForwards: (sessionId: string) =>
+    ipcRenderer.invoke('ssh:list-port-forwards', sessionId),
+  sshAddPortForward: (sessionId: string, input: unknown) =>
+    ipcRenderer.invoke('ssh:add-port-forward', sessionId, input),
+  sshStartPortForward: (sessionId: string, forwardId: string) =>
+    ipcRenderer.invoke('ssh:start-port-forward', sessionId, forwardId),
+  sshStopPortForward: (sessionId: string, forwardId: string) =>
+    ipcRenderer.invoke('ssh:stop-port-forward', sessionId, forwardId),
+  sshRemovePortForward: (sessionId: string, forwardId: string) =>
+    ipcRenderer.invoke('ssh:remove-port-forward', sessionId, forwardId),
+  sshListConnections: () => ipcRenderer.invoke('ssh:list-connections'),
+  sshSaveConnection: (idOrConfig: unknown) => ipcRenderer.invoke('ssh:save-connection', idOrConfig),
+  sshUpdateConnection: (record: unknown) => ipcRenderer.invoke('ssh:update-connection', record),
+  sshDeleteConnection: (id: string) => ipcRenderer.invoke('ssh:delete-connection', id),
+  sshDisconnect: (sessionId: string) => ipcRenderer.invoke('ssh:disconnect', sessionId),
+  onSshData: (callback: (payload: { sessionId: string; data: string }) => void) => {
+    ipcRenderer.on('ssh:data', (_event, payload) => callback(payload))
+  },
+  onSshError: (callback: (payload: { sessionId: string; error: string }) => void) => {
+    ipcRenderer.on('ssh:error', (_event, payload) => callback(payload))
+  },
+  onSshClosed: (callback: (payload: { sessionId: string; reason: string }) => void) => {
+    ipcRenderer.on('ssh:closed', (_event, payload) => callback(payload))
+  },
+  onSshPortForwardStatus: (
+    callback: (payload: { sessionId: string; forwards: unknown[] }) => void
+  ) => {
+    ipcRenderer.on('ssh:port-forward-status', (_event, payload) => callback(payload))
+  },
+  removeSshPortForwardListeners: () => {
+    ipcRenderer.removeAllListeners('ssh:port-forward-status')
+  },
+  removeSshListeners: () => {
+    ipcRenderer.removeAllListeners('ssh:data')
+    ipcRenderer.removeAllListeners('ssh:error')
+    ipcRenderer.removeAllListeners('ssh:closed')
+    ipcRenderer.removeAllListeners('ssh:port-forward-status')
+  },
   updateMaxInstances: (type: string, count: number) =>
     ipcRenderer.invoke('update-max-instances', type, count),
   openDownloadWindow: (url?: string, name?: string) =>
@@ -52,6 +144,26 @@ const api = {
   openAiAssistant: (convId?: string) => ipcRenderer.send('open-ai-assistant', convId),
   openAiAssistantWithOptions: (params: { convId?: string; messageId?: string }) =>
     ipcRenderer.send('open-ai-assistant', params),
+  openAiDebugWindow: () => ipcRenderer.send('open-ai-debug-window'),
+  getAiDebugWindowState: () => ipcRenderer.invoke('ai-debug:get-window-state'),
+  publishAiDebugSnapshot: (snapshot: unknown) =>
+    ipcRenderer.send('ai-debug:publish-snapshot', snapshot),
+  getAiDebugSnapshot: () => ipcRenderer.invoke('ai-debug:get-snapshot'),
+  onAiDebugSnapshot: (callback: (snapshot: unknown) => void) => {
+    ipcRenderer.on('ai-debug:snapshot', (_event, snapshot) => callback(snapshot))
+  },
+  onAiDebugWindowState: (callback: (visible: boolean) => void) => {
+    ipcRenderer.on('ai-debug-window-state', (_event, visible) => callback(Boolean(visible)))
+  },
+  requestAiDebugAction: (action: unknown) => ipcRenderer.send('ai-debug:request-action', action),
+  onAiDebugAction: (callback: (action: unknown) => void) => {
+    ipcRenderer.on('ai-debug:action', (_event, action) => callback(action))
+  },
+  removeAiDebugListeners: () => {
+    ipcRenderer.removeAllListeners('ai-debug:snapshot')
+    ipcRenderer.removeAllListeners('ai-debug-window-state')
+    ipcRenderer.removeAllListeners('ai-debug:action')
+  },
   onAiAssistantOpenParams: (callback: (params: Record<string, string>) => void) => {
     ipcRenderer.on('ai-assistant-open-params', (_event, params) => callback(params))
   },
@@ -156,20 +268,69 @@ const api = {
   agentHealth: () => ipcRenderer.invoke('agent:health'),
   agentOpenPath: (filePath: string) => ipcRenderer.invoke('agent:open-path', filePath),
   agentProvider: () => ipcRenderer.invoke('agent:provider'),
-  agentProviderBalance: () => ipcRenderer.invoke('agent:provider-balance'),
+  agentProviderBalance: (apiKeyId?: string) =>
+    ipcRenderer.invoke('agent:provider-balance', apiKeyId),
   agentConfigureProvider: (config: {
+    profileId?: string
     name?: string
     apiKey?: string
     baseUrl?: string
     model?: string
+    contextLength?: number
+    reasoningContentMode?: string
   }) => ipcRenderer.invoke('agent:configure-provider', config),
-  agentConfigureSavedProvider: () => ipcRenderer.invoke('agent:configure-saved-provider'),
+  agentConfigureSavedProvider: (apiKeyId?: string, model?: string) =>
+    ipcRenderer.invoke('agent:configure-saved-provider', apiKeyId, model),
   agentClearProviderConfig: () => ipcRenderer.invoke('agent:clear-provider-config'),
   agentTools: () => ipcRenderer.invoke('agent:tools'),
+  agentCreateRun: (payload: unknown) => ipcRenderer.invoke('agent:create-run', payload),
+  agentFetchRunEvents: (runId: string) => ipcRenderer.invoke('agent:fetch-run-events', runId),
+  agentOpenRunEvents: (runId: string, streamId: string) =>
+    ipcRenderer.invoke('agent:run-events-open', runId, streamId),
+  agentCloseRunEvents: (streamId: string) =>
+    ipcRenderer.invoke('agent:run-events-close', streamId),
+  onAgentRunEventsChunk: (
+    callback: (payload: { streamId: string; chunk: string }) => void
+  ) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { streamId: string; chunk: string }) =>
+      callback(payload)
+    ipcRenderer.on('agent:run-events-chunk', listener)
+    return () => ipcRenderer.removeListener('agent:run-events-chunk', listener)
+  },
+  onAgentRunEventsDone: (callback: (payload: { streamId: string }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: { streamId: string }) =>
+      callback(payload)
+    ipcRenderer.on('agent:run-events-done', listener)
+    return () => ipcRenderer.removeListener('agent:run-events-done', listener)
+  },
+  onAgentRunEventsError: (
+    callback: (payload: { streamId: string; error: string; status?: number }) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      payload: { streamId: string; error: string; status?: number }
+    ) => callback(payload)
+    ipcRenderer.on('agent:run-events-error', listener)
+    return () => ipcRenderer.removeListener('agent:run-events-error', listener)
+  },
+  removeAgentRunEventsListeners: () => {
+    ipcRenderer.removeAllListeners('agent:run-events-chunk')
+    ipcRenderer.removeAllListeners('agent:run-events-done')
+    ipcRenderer.removeAllListeners('agent:run-events-error')
+  },
+  agentResolveApproval: (approvalId: string, approved: boolean) =>
+    ipcRenderer.invoke('agent:resolve-approval', approvalId, approved),
+  agentResolveAsk: (askId: string, answers: unknown[]) =>
+    ipcRenderer.invoke('agent:resolve-ask', askId, answers),
+  agentCallTool: (name: string, args: unknown) => ipcRenderer.invoke('agent:call-tool', name, args),
+  agentMcpStatus: () => ipcRenderer.invoke('agent:mcp-status'),
+  agentCancelRun: (runId: string) => ipcRenderer.invoke('agent:cancel-run', runId),
   agentSkills: (workspace?: string) => ipcRenderer.invoke('agent:skills', workspace),
-  agentSkill: (name: string, workspace?: string) => ipcRenderer.invoke('agent:skill', name, workspace),
+  agentSkill: (name: string, workspace?: string) =>
+    ipcRenderer.invoke('agent:skill', name, workspace),
   agentAgents: (workspace?: string) => ipcRenderer.invoke('agent:agents', workspace),
-  agentAgent: (name: string, workspace?: string) => ipcRenderer.invoke('agent:agent', name, workspace),
+  agentAgent: (name: string, workspace?: string) =>
+    ipcRenderer.invoke('agent:agent', name, workspace),
   agentSaveAgent: (payload: unknown) => ipcRenderer.invoke('agent:save-agent', payload),
   agentDeleteAgent: (name: string) => ipcRenderer.invoke('agent:delete-agent', name),
   agentExportAgent: (name: string, format: 'json' | 'md') =>
@@ -194,7 +355,8 @@ const api = {
   agentCreateProvider: (payload: unknown) => ipcRenderer.invoke('agent:provider-create', payload),
   agentUpdateProvider: (providerId: string, payload: unknown) =>
     ipcRenderer.invoke('agent:provider-update', providerId, payload),
-  agentDeleteProvider: (providerId: string) => ipcRenderer.invoke('agent:provider-delete', providerId),
+  agentDeleteProvider: (providerId: string) =>
+    ipcRenderer.invoke('agent:provider-delete', providerId),
   agentListApiKeys: (params?: unknown) => ipcRenderer.invoke('agent:key-list', params),
   agentCreateApiKey: (payload: unknown) => ipcRenderer.invoke('agent:key-create', payload),
   agentUpdateApiKey: (keyId: string, payload: unknown) =>
@@ -219,6 +381,8 @@ const api = {
     ipcRenderer.invoke('ai-local:create-conversation', userId, payload),
   updateLocalAiConversationTitle: (userId: string, conversationId: string, title: string) =>
     ipcRenderer.invoke('ai-local:update-conversation-title', userId, conversationId, title),
+  updateLocalAiConversationMeta: (userId: string, conversationId: string, payload: unknown) =>
+    ipcRenderer.invoke('ai-local:update-conversation-meta', userId, conversationId, payload),
   deleteLocalAiConversation: (userId: string, conversationId: string) =>
     ipcRenderer.invoke('ai-local:delete-conversation', userId, conversationId),
   listLocalAiMessages: (userId: string, conversationId: string) =>

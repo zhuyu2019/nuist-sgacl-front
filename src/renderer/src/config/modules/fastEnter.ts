@@ -7,7 +7,17 @@ import type { FastEnterConfig } from '@/types/config'
 
 const fastEnterConfig: FastEnterConfig = {
   minWidth: 1200,
-  applications: [],
+  applications: [
+    {
+      name: 'SSH 工具',
+      description: '连接远程服务器终端',
+      icon: 'ri:terminal-window-line',
+      iconColor: '#0ea5e9',
+      enabled: true,
+      order: 1,
+      action: 'openSshTool'
+    }
+  ],
   quickLinks: [
     {
       name: '登录',

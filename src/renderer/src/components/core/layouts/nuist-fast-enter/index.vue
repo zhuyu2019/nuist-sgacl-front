@@ -95,11 +95,22 @@ const handleNavigate = (routeName?: string, link?: string): void => {
   popoverRef.value?.hide()
 }
 
+const handleAction = (action?: string): boolean => {
+  if (!action) return false
+  if (action === 'openSshTool') {
+    window.api?.openSshTool?.()
+    popoverRef.value?.hide()
+    return true
+  }
+  return false
+}
+
 /**
  * 处理应用项点击
  * @param application 应用配置对象
  */
 const handleApplicationClick = (application: FastEnterApplication): void => {
+  if (handleAction(application.action)) return
   handleNavigate(application.routeName, application.link)
 }
 
@@ -108,6 +119,7 @@ const handleApplicationClick = (application: FastEnterApplication): void => {
  * @param quickLink 快速链接配置对象
  */
 const handleQuickLinkClick = (quickLink: FastEnterQuickLink): void => {
+  if (handleAction(quickLink.action)) return
   handleNavigate(quickLink.routeName, quickLink.link)
 }
 </script>

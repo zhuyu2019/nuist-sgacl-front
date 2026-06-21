@@ -338,7 +338,10 @@ const selectFile = async (file: File) => {
   try {
     const res = await uploadImage(file, 'file')
     if (res.url) {
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8090'
+      const baseUrl =
+        import.meta.env.VITE_API_PROXY_URL ||
+        import.meta.env.VITE_API_URL ||
+        'http://47.117.90.125:8090'
       const fullUrl = res.url.startsWith('http') ? res.url : `${baseUrl}${res.url}`
       imageUrl.value = res.url
       previewUrl.value = fullUrl

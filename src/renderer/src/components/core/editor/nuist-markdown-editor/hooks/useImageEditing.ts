@@ -43,7 +43,10 @@ export function useImageEditing(
 
     if (!target && editImageInfo.value) {
       const url = editImageInfo.value.url
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || 'http://localhost:8090'
+      const baseUrl =
+        import.meta.env.VITE_API_PROXY_URL ||
+        import.meta.env.VITE_API_URL ||
+        'http://47.117.90.125:8090'
       const c = content.value
 
       const scan = (pattern: RegExp, urlIdx: number): string | null => {

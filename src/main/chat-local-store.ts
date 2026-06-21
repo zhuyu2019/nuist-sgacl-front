@@ -28,6 +28,9 @@ export interface LocalAiConversation {
   title: string
   contextType: string
   contextId?: string
+  mode?: 'chat' | 'project'
+  workspace?: string
+  workspaceName?: string
   createdAt: string
   updatedAt: string
 }
@@ -268,11 +271,139 @@ function normalizeAiEvents(events: LocalAiEvent[]): LocalAiEvent[] {
   return Array.from(eventMap.values()).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
+function normalizeWorkspacePath(path: string): string {
+  return String(path || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+}
+
+function getWorkspaceName(path: string): string {
+  const normalized = normalizeWorkspacePath(path)
+  return normalized.split('/').filter(Boolean).pop() || normalized || ''
+}
+
+function buildConversationWorkspacePatch(
+  payload: { mode?: string; workspace?: string; workspaceName?: string } = {}
+): Partial<LocalAiConversation> {
+  const workspace = normalizeWorkspacePath(payload.workspace || '')
+  const mode =
+    payload.mode === 'project' || (payload.mode === 'agent' && workspace) || workspace
+      ? 'project'
+      : payload.mode === 'chat'
+        ? 'chat'
+        : undefined
+
+  return {
+    ...(mode ? { mode } : {}),
+    ...(mode === 'chat'
+      ? {
+          workspace: undefined,
+          workspaceName: undefined
+        }
+      : {}),
+    ...(workspace
+      ? {
+          workspace,
+          workspaceName: String(payload.workspaceName || getWorkspaceName(workspace)).trim()
+        }
+      : {})
+  }
+}
+
+function readWorkspaceFromRunEvent(event: unknown): string {
+  if (!event || typeof event !== 'object') return ''
+  const record = event as Record<string, unknown>
+  const data = record.data && typeof record.data === 'object'
+    ? (record.data as Record<string, unknown>)
+    : {}
+  if (record.type === 'run.metadata') {
+    return normalizeWorkspacePath(String(data.workspace || ''))
+  }
+  const traceEvent = data.event && typeof data.event === 'object'
+    ? (data.event as Record<string, unknown>)
+    : null
+  if (record.type === 'assistant.trace.event' && traceEvent?.type === 'run.metadata') {
+    const traceData = traceEvent.data && typeof traceEvent.data === 'object'
+      ? (traceEvent.data as Record<string, unknown>)
+      : {}
+    return normalizeWorkspacePath(String(traceData.workspace || ''))
+  }
+  return ''
+}
+
+function readWorkspaceFromAiEvents(userId: string, conversationId: string): string {
+  const events = readEncryptedJson<LocalAiEvent[]>(
+    getAiConversationEventPath(userId, conversationId),
+    []
+  )
+  for (const event of events || []) {
+    const workspace = readWorkspaceFromRunEvent(event)
+    if (workspace) return workspace
+  }
+  return ''
+}
+
+function readWorkspaceFromAiMessages(userId: string, conversationId: string): string {
+  const messages = readEncryptedJson<LocalAiMessage[]>(
+    getAiConversationMessagePath(userId, conversationId),
+    []
+  )
+  for (const message of messages || []) {
+    const workspace = normalizeWorkspacePath(String(message.workspace || ''))
+    if (workspace) return workspace
+    const runMeta = message.runMeta && typeof message.runMeta === 'object'
+      ? (message.runMeta as Record<string, unknown>)
+      : {}
+    const runMetaWorkspace = normalizeWorkspacePath(String(runMeta.workspace || ''))
+    if (runMetaWorkspace) return runMetaWorkspace
+    const eventSources = [
+      Array.isArray(message.agentEvents) ? message.agentEvents : [],
+      Array.isArray((message.runTrace as { events?: unknown[] } | undefined)?.events)
+        ? (message.runTrace as { events?: unknown[] }).events
+        : []
+    ].flat()
+    for (const event of eventSources) {
+      const eventWorkspace = readWorkspaceFromRunEvent(event)
+      if (eventWorkspace) return eventWorkspace
+    }
+  }
+  return ''
+}
+
+function readWorkspaceFromConversationFiles(userId: string, conversationId: string): string {
+  return (
+    readWorkspaceFromAiEvents(userId, conversationId) ||
+    readWorkspaceFromAiMessages(userId, conversationId)
+  )
+}
+
+function hydrateConversationWorkspaceFromEvents(
+  userId: string,
+  conversations: LocalAiConversation[]
+): LocalAiConversation[] {
+  let changed = false
+  const next = conversations.map((conversation) => {
+    if (conversation.workspace || conversation.mode === 'chat') return conversation
+    const workspace = readWorkspaceFromConversationFiles(userId, conversation.id)
+    if (!workspace) return conversation
+    changed = true
+    return {
+      ...conversation,
+      mode: 'project' as const,
+      workspace,
+      workspaceName: getWorkspaceName(workspace) || conversation.workspaceName
+    }
+  })
+  if (changed) saveAiConversationIndex(userId, next)
+  return next
+}
+
 export function listLocalAiConversations(
   userId: string,
   params: { contextType?: string; contextId?: string; sortOrder?: string } = {}
 ): { records: LocalAiConversation[]; total: number } {
-  const records = loadAiConversationIndex(userId)
+  const records = hydrateConversationWorkspaceFromEvents(userId, loadAiConversationIndex(userId))
     .filter((conversation) => {
       if (params.contextType && conversation.contextType !== params.contextType) return false
       if (params.contextId && conversation.contextId !== params.contextId) return false
@@ -288,7 +419,14 @@ export function listLocalAiConversations(
 
 export function createLocalAiConversation(
   userId: string,
-  payload: { contextType: string; contextId?: string; title?: string }
+  payload: {
+    contextType: string
+    contextId?: string
+    title?: string
+    mode?: string
+    workspace?: string
+    workspaceName?: string
+  }
 ): LocalAiConversation {
   const now = new Date().toISOString()
   const conversation: LocalAiConversation = {
@@ -296,6 +434,7 @@ export function createLocalAiConversation(
     title: payload.title || '新会话',
     contextType: payload.contextType || 'global',
     contextId: payload.contextId,
+    ...buildConversationWorkspacePatch(payload),
     createdAt: now,
     updatedAt: now
   }
@@ -316,6 +455,25 @@ export function updateLocalAiConversationTitle(
   conversations[index] = {
     ...conversations[index],
     title: title.trim() || conversations[index].title,
+    updatedAt: new Date().toISOString()
+  }
+  saveAiConversationIndex(userId, conversations)
+  return conversations[index]
+}
+
+export function updateLocalAiConversationMeta(
+  userId: string,
+  conversationId: string,
+  payload: { mode?: string; workspace?: string; workspaceName?: string }
+): LocalAiConversation | null {
+  const conversations = loadAiConversationIndex(userId)
+  const index = conversations.findIndex((conversation) => conversation.id === conversationId)
+  if (index === -1) return null
+  const patch = buildConversationWorkspacePatch(payload)
+  if (!Object.keys(patch).length) return conversations[index]
+  conversations[index] = {
+    ...conversations[index],
+    ...patch,
     updatedAt: new Date().toISOString()
   }
   saveAiConversationIndex(userId, conversations)

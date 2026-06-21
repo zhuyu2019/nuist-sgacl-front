@@ -76,13 +76,14 @@ const userStore = useUserStore()
 const { getUserInfo: userInfo } = storeToRefs(userStore)
 const userMenuPopover = ref()
 const showUserCenter = ref(false)
+const apiBaseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://47.117.90.125:8090'
 
 const avatarUrl = computed(() => {
   if (userInfo.value.avatar) {
     if (userInfo.value.avatar.startsWith('http')) {
       return userInfo.value.avatar
     }
-    return `http://localhost:8090${userInfo.value.avatar}`
+    return `${apiBaseUrl}${userInfo.value.avatar}`
   }
   return '/files/system/avatar/default.png'
 })

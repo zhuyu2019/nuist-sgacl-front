@@ -24,12 +24,23 @@ import { createSplash, closeSplash } from './splash'
 import { OpenCodeRelayConnector } from './opencode-relay-connector'
 import { AgentServiceManager } from './agent-service-manager'
 import {
+  sshSessionManager,
+  type SshConnectionConfig,
+  type SshFirewallDeleteInput,
+  type SshFirewallRuleInput,
+  type SshGuardianInput,
+  type SshPortForwardInput
+} from './ssh-session-manager'
+import { sshAgentBridge } from './ssh-agent-bridge'
+import { sshConnectionStore, type SshConnectionRecord } from './ssh-connection-store'
+import {
   loadLocalChatMessages,
   saveLocalChatMessages,
   upsertLocalChatMessage,
   listLocalAiConversations,
   createLocalAiConversation,
   updateLocalAiConversationTitle,
+  updateLocalAiConversationMeta,
   deleteLocalAiConversation,
   loadLocalAiMessages,
   saveLocalAiMessages,
@@ -82,7 +93,10 @@ let pendingDownloadName: string | null = null
 const pendingChatShares = new Map<string, unknown>()
 const opencodeRelayConnector = new OpenCodeRelayConnector()
 const agentServiceManager = new AgentServiceManager()
+const agentEventStreamControllers = new Map<string, AbortController>()
 let pendingMainNavigation: string | null = null
+let latestAiDebugSnapshot: unknown = null
+let aiDebugWindowVisible = false
 
 const credentialsPath = join(app.getPath('userData'), 'credentials.enc')
 
@@ -664,7 +678,10 @@ function registerWindowIpc(): void {
     windowManager.closeByType('pdfReader')
     windowManager.closeByType('noteEditor')
     windowManager.closeByType('aiAssistant')
+    windowManager.closeByType('aiDebug')
     windowManager.closeByType('download')
+    windowManager.closeByType('sshTool')
+    sshSessionManager.disconnectAll()
     windowManager.closeByType('main')
     windowManager.create('login')
   })
@@ -779,6 +796,48 @@ function registerWindowIpc(): void {
     }
   )
 
+  ipcMain.on('open-ai-debug-window', () => {
+    const existing = windowManager.getSingle('aiDebug')
+    aiDebugWindowVisible = true
+    const debugWin = windowManager.create('aiDebug')
+    if (!existing) {
+      debugWin.once('closed', () => {
+        aiDebugWindowVisible = false
+        latestAiDebugSnapshot = null
+        windowManager.broadcast('ai-debug-window-state', false)
+      })
+    }
+    const sendSnapshot = () => {
+      debugWin.webContents.send('ai-debug-window-state', true)
+      if (latestAiDebugSnapshot) {
+        debugWin.webContents.send('ai-debug:snapshot', latestAiDebugSnapshot)
+      }
+    }
+    if (debugWin.webContents.isLoading()) {
+      debugWin.webContents.once('did-finish-load', sendSnapshot)
+    } else {
+      sendSnapshot()
+    }
+    windowManager.broadcast('ai-debug-window-state', true)
+  })
+
+  ipcMain.handle('ai-debug:get-window-state', () => aiDebugWindowVisible)
+
+  ipcMain.handle('ai-debug:get-snapshot', () => latestAiDebugSnapshot)
+
+  ipcMain.on('ai-debug:publish-snapshot', (_event, snapshot: unknown) => {
+    latestAiDebugSnapshot = snapshot
+    windowManager.getByType('aiDebug').forEach((win) => {
+      win.webContents.send('ai-debug:snapshot', snapshot)
+    })
+  })
+
+  ipcMain.on('ai-debug:request-action', (_event, action: unknown) => {
+    windowManager.getByType('aiAssistant').forEach((win) => {
+      win.webContents.send('ai-debug:action', action)
+    })
+  })
+
   ipcMain.on(
     'open-chat',
     (_, params?: { targetId?: string; targetName?: string; share?: unknown }) => {
@@ -808,10 +867,222 @@ function registerWindowIpc(): void {
     return share
   })
 
-  ipcMain.on('open-latex-editor', (_, params: { projectId: string }) => {
+  ipcMain.on('open-latex-editor', (_, params: { projectId: string; mode?: string }) => {
     enforceMaxInstances('latexEditor')
-    const { projectId } = params
-    windowManager.create('latexEditor', { projectId })
+    const { projectId, mode } = params
+    windowManager.create('latexEditor', { projectId, ...(mode ? { mode } : {}) })
+  })
+
+  ipcMain.on('open-ssh-tool', () => {
+    const sshWin = windowManager.create('sshTool')
+    revealBrowserWindow(sshWin)
+  })
+
+  ipcMain.handle('ssh:test-connection', async (_event, config: SshConnectionConfig) => {
+    return await sshSessionManager.testConnection(config)
+  })
+
+  ipcMain.handle('ssh:connect', async (event, config: SshConnectionConfig) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) throw new Error('无法获取当前窗口')
+    const info = await sshSessionManager.connect(config, win)
+    sshConnectionStore.addHistory(config)
+    return info
+  })
+
+  ipcMain.handle('ssh:write', (_event, sessionId: string, data: string) => {
+    return sshSessionManager.write(sessionId, data)
+  })
+
+  ipcMain.handle('ssh:resize', (_event, sessionId: string, cols: number, rows: number) => {
+    return sshSessionManager.resize(sessionId, cols, rows)
+  })
+
+  ipcMain.handle('ssh:list-directory', async (_event, sessionId: string, remotePath: string) => {
+    return await sshSessionManager.listDirectory(sessionId, remotePath)
+  })
+
+  ipcMain.handle(
+    'ssh:upload-file',
+    async (
+      _event,
+      payload: {
+        sessionId: string
+        remotePath: string
+        dataBase64: string
+      }
+    ) => {
+      return await sshSessionManager.uploadFile(
+        payload.sessionId,
+        payload.remotePath,
+        payload.dataBase64
+      )
+    }
+  )
+
+  ipcMain.handle('ssh:download-file', async (_event, sessionId: string, remotePath: string) => {
+    return await sshSessionManager.downloadFile(sessionId, remotePath)
+  })
+
+  ipcMain.handle('ssh:delete-path', async (_event, sessionId: string, remotePath: string) => {
+    return await sshSessionManager.deletePath(sessionId, remotePath)
+  })
+
+  ipcMain.handle(
+    'ssh:rename-path',
+    async (_event, sessionId: string, oldPath: string, newPath: string) => {
+      return await sshSessionManager.renamePath(sessionId, oldPath, newPath)
+    }
+  )
+
+  ipcMain.handle('ssh:create-directory', async (_event, sessionId: string, remotePath: string) => {
+    return await sshSessionManager.createDirectory(sessionId, remotePath)
+  })
+
+  ipcMain.handle('ssh:get-monitor-snapshot', async (_event, sessionId: string) => {
+    return await sshSessionManager.getMonitorSnapshot(sessionId)
+  })
+
+  ipcMain.handle(
+    'ssh:exec-command',
+    async (_event, sessionId: string, command: string, timeoutMs?: number) => {
+      return await sshSessionManager.execCommand(sessionId, command, timeoutMs)
+    }
+  )
+
+  ipcMain.handle(
+    'ssh:exec-command-visible',
+    async (_event, sessionId: string, command: string, timeoutMs?: number) => {
+      return await sshSessionManager.execCommandVisible(sessionId, command, timeoutMs)
+    }
+  )
+
+  ipcMain.handle('ssh:get-session-info', (_event, sessionId: string) => {
+    return sshSessionManager.getSessionInfo(sessionId)
+  })
+
+  ipcMain.handle(
+    'ssh:read-text-file',
+    async (_event, sessionId: string, remotePath: string, maxBytes?: number) => {
+      return await sshSessionManager.readTextFile(sessionId, remotePath, maxBytes)
+    }
+  )
+
+  ipcMain.handle('ssh:kill-process', async (_event, sessionId: string, pid: number) => {
+    return await sshSessionManager.killProcess(sessionId, pid)
+  })
+
+  ipcMain.handle(
+    'ssh:send-process-signal',
+    async (_event, sessionId: string, pid: number, signal: string) => {
+      return await sshSessionManager.sendProcessSignal(sessionId, pid, signal)
+    }
+  )
+
+  ipcMain.handle('ssh:get-firewall-info', async (_event, sessionId: string) => {
+    return await sshSessionManager.getFirewallInfo(sessionId)
+  })
+
+  ipcMain.handle(
+    'ssh:add-firewall-rule',
+    async (_event, sessionId: string, input: SshFirewallRuleInput) => {
+      return await sshSessionManager.addFirewallRule(sessionId, input)
+    }
+  )
+
+  ipcMain.handle(
+    'ssh:delete-firewall-rule',
+    async (_event, sessionId: string, input: SshFirewallDeleteInput) => {
+      return await sshSessionManager.deleteFirewallRule(sessionId, input)
+    }
+  )
+
+  ipcMain.handle('ssh:toggle-firewall', async (_event, sessionId: string, enable: boolean) => {
+    return await sshSessionManager.toggleFirewall(sessionId, Boolean(enable))
+  })
+
+  ipcMain.handle('ssh:run-firewall-command', async (_event, sessionId: string, command: string) => {
+    return await sshSessionManager.runFirewallCommand(sessionId, command)
+  })
+
+  ipcMain.handle('ssh:list-guardians', async (_event, sessionId: string) => {
+    return await sshSessionManager.listGuardians(sessionId)
+  })
+
+  ipcMain.handle(
+    'ssh:create-guardian',
+    async (_event, sessionId: string, input: SshGuardianInput) => {
+      return await sshSessionManager.createGuardian(sessionId, input)
+    }
+  )
+
+  ipcMain.handle('ssh:start-guardian', async (_event, sessionId: string, name: string) => {
+    return await sshSessionManager.startGuardian(sessionId, name)
+  })
+
+  ipcMain.handle('ssh:stop-guardian', async (_event, sessionId: string, name: string) => {
+    return await sshSessionManager.stopGuardian(sessionId, name)
+  })
+
+  ipcMain.handle('ssh:restart-guardian', async (_event, sessionId: string, name: string) => {
+    return await sshSessionManager.restartGuardian(sessionId, name)
+  })
+
+  ipcMain.handle('ssh:delete-guardian', async (_event, sessionId: string, name: string) => {
+    return await sshSessionManager.deleteGuardian(sessionId, name)
+  })
+
+  ipcMain.handle(
+    'ssh:get-guardian-logs',
+    async (_event, sessionId: string, name: string, lines?: number) => {
+      return await sshSessionManager.getGuardianLogs(sessionId, name, lines)
+    }
+  )
+
+  ipcMain.handle('ssh:list-port-forwards', (_event, sessionId: string) => {
+    return sshSessionManager.listPortForwards(sessionId)
+  })
+
+  ipcMain.handle(
+    'ssh:add-port-forward',
+    (_event, sessionId: string, input: SshPortForwardInput) => {
+      return sshSessionManager.addPortForward(sessionId, input)
+    }
+  )
+
+  ipcMain.handle('ssh:start-port-forward', async (_event, sessionId: string, forwardId: string) => {
+    return await sshSessionManager.startPortForward(sessionId, forwardId)
+  })
+
+  ipcMain.handle('ssh:stop-port-forward', async (_event, sessionId: string, forwardId: string) => {
+    return await sshSessionManager.stopPortForward(sessionId, forwardId)
+  })
+
+  ipcMain.handle(
+    'ssh:remove-port-forward',
+    async (_event, sessionId: string, forwardId: string) => {
+      return await sshSessionManager.removePortForward(sessionId, forwardId)
+    }
+  )
+
+  ipcMain.handle('ssh:list-connections', () => {
+    return sshConnectionStore.list()
+  })
+
+  ipcMain.handle('ssh:save-connection', (_event, idOrConfig: string | SshConnectionConfig) => {
+    return sshConnectionStore.save(idOrConfig)
+  })
+
+  ipcMain.handle('ssh:update-connection', (_event, record: SshConnectionRecord) => {
+    return sshConnectionStore.update(record)
+  })
+
+  ipcMain.handle('ssh:delete-connection', (_event, id: string) => {
+    return sshConnectionStore.delete(id)
+  })
+
+  ipcMain.handle('ssh:disconnect', (_event, sessionId: string) => {
+    return sshSessionManager.disconnect(sessionId)
   })
 
   ipcMain.handle('get-theme', () => {
@@ -977,28 +1248,42 @@ function registerAgentIpc(): void {
     return await agentServiceManager.provider()
   })
 
-  ipcMain.handle('agent:provider-balance', async () => {
-    return await agentServiceManager.providerBalance()
+  ipcMain.handle('agent:provider-balance', async (_event, apiKeyId?: string) => {
+    return await agentServiceManager.providerBalance(apiKeyId)
   })
 
   ipcMain.handle(
     'agent:configure-provider',
     async (
       _event,
-      config: { name?: string; apiKey: string; baseUrl?: string; model?: string }
+      config: {
+        profileId?: string
+        name?: string
+        apiKey: string
+        baseUrl?: string
+        model?: string
+        contextLength?: number
+        reasoningContentMode?: string
+      }
     ) => {
       return await agentServiceManager.configure({
+        profileId: config.profileId,
         name: config.name || 'deepseek',
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
-        model: config.model
+        model: config.model,
+        contextLength: config.contextLength,
+        reasoningContentMode: config.reasoningContentMode
       })
     }
   )
 
-  ipcMain.handle('agent:configure-saved-provider', async () => {
-    return await agentServiceManager.configureSavedProvider()
-  })
+  ipcMain.handle(
+    'agent:configure-saved-provider',
+    async (_event, apiKeyId?: string, model?: string) => {
+      return await agentServiceManager.configureSavedProvider(apiKeyId, model)
+    }
+  )
 
   ipcMain.handle('agent:clear-provider-config', () => {
     return agentServiceManager.clearProviderConfig()
@@ -1006,6 +1291,88 @@ function registerAgentIpc(): void {
 
   ipcMain.handle('agent:tools', async () => {
     return await agentServiceManager.tools()
+  })
+
+  ipcMain.handle('agent:create-run', async (_event, payload) => {
+    return await agentServiceManager.createRun(payload || {})
+  })
+
+  ipcMain.handle('agent:fetch-run-events', async (_event, runId: string) => {
+    return await agentServiceManager.fetchRunEvents(runId)
+  })
+
+  ipcMain.handle('agent:run-events-open', async (event, runId: string, streamId: string) => {
+    const id = String(streamId || '').trim()
+    if (!id) {
+      return { success: false, error: '缺少事件流 ID', status: 400 }
+    }
+
+    const existing = agentEventStreamControllers.get(id)
+    if (existing) existing.abort()
+
+    const controller = new AbortController()
+    agentEventStreamControllers.set(id, controller)
+    const sender = event.sender
+    const closeStream = () => controller.abort()
+    sender.once('destroyed', closeStream)
+
+    void agentServiceManager
+      .streamRunEvents(
+        runId,
+        (chunk) => {
+          if (!sender.isDestroyed()) {
+            sender.send('agent:run-events-chunk', { streamId: id, chunk })
+          }
+        },
+        controller.signal
+      )
+      .then((result) => {
+        if (sender.isDestroyed()) return
+        if (!result.success) {
+          sender.send('agent:run-events-error', {
+            streamId: id,
+            error: result.error || '本地 Agent 事件流异常',
+            status: result.status
+          })
+          return
+        }
+        sender.send('agent:run-events-done', { streamId: id })
+      })
+      .finally(() => {
+        sender.off('destroyed', closeStream)
+        agentEventStreamControllers.delete(id)
+      })
+
+    return { success: true, data: { streamId: id }, status: 200 }
+  })
+
+  ipcMain.handle('agent:run-events-close', (_event, streamId: string) => {
+    const id = String(streamId || '').trim()
+    const controller = agentEventStreamControllers.get(id)
+    if (!controller) return false
+    controller.abort()
+    agentEventStreamControllers.delete(id)
+    return true
+  })
+
+  ipcMain.handle('agent:resolve-approval', async (_event, approvalId: string, approved: boolean) => {
+    return await agentServiceManager.resolveApproval(approvalId, approved)
+  })
+
+  ipcMain.handle('agent:resolve-ask', async (_event, askId: string, answers = []) => {
+    return await agentServiceManager.resolveAsk(askId, answers)
+  })
+
+  ipcMain.handle('agent:call-tool', async (_event, name: string, args = {}) => {
+    return await agentServiceManager.callTool(name, args)
+  })
+
+  ipcMain.handle('agent:mcp-status', async () => {
+    return await agentServiceManager.mcpStatus()
+  })
+
+  ipcMain.handle('agent:cancel-run', async (_event, runId: string) => {
+    return await agentServiceManager.cancelRun(runId)
   })
 
   ipcMain.handle('agent:skills', async (_event, workspace?: string) => {
@@ -1118,7 +1485,6 @@ function registerAgentIpc(): void {
   ipcMain.handle('agent:key-set-default', (_event, keyId: string) => {
     return agentServiceManager.setDefaultApiKey(keyId)
   })
-
 }
 
 function registerChatLocalStoreIpc(): void {
@@ -1152,6 +1518,13 @@ function registerChatLocalStoreIpc(): void {
     'ai-local:update-conversation-title',
     (_event, userId: string, conversationId: string, title: string) => {
       return updateLocalAiConversationTitle(userId, conversationId, title)
+    }
+  )
+
+  ipcMain.handle(
+    'ai-local:update-conversation-meta',
+    (_event, userId: string, conversationId: string, payload) => {
+      return updateLocalAiConversationMeta(userId, conversationId, payload)
     }
   )
 
@@ -1214,6 +1587,7 @@ app.whenReady().then(() => {
   registerAgentIpc()
   registerChatLocalStoreIpc()
   registerLocalMediaProtocol()
+  void sshAgentBridge.start()
 
   createSplash()
   windowManager.create('login')
@@ -1236,6 +1610,8 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   isQuitting = true
+  sshSessionManager.disconnectAll()
+  sshAgentBridge.stop()
   agentServiceManager.stop()
   appTray?.destroy()
   appTray = null

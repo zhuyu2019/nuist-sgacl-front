@@ -25,7 +25,8 @@ export default defineConfig({
       '@utils': resolve(__dirname, 'src/renderer/src/utils'),
       '@stores': resolve(__dirname, 'src/renderer/src/store'),
       '@styles': resolve(__dirname, 'src/renderer/src/assets/styles'),
-      '@renderer': resolve(__dirname, 'src/renderer/src')
+      '@renderer': resolve(__dirname, 'src/renderer/src'),
+      '@shared': resolve(__dirname, 'src/shared')
     }
   },
   define: {

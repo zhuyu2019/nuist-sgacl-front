@@ -34,7 +34,10 @@
         @submit="handleDialogSubmit"
       />
 
-      <TemplateManageDialog v-model:visible="templateManageVisible" />
+      <TemplateManageDialog
+        v-model:visible="templateManageVisible"
+        @edit="openTemplateEditor"
+      />
     </ElCard>
   </div>
 </template>
@@ -183,6 +186,10 @@ const showDialog = (type: DialogType, row?: LatexProjectItem): void => {
 
 const openProject = (row: LatexProjectItem) => {
   window.api?.openLatexEditor({ projectId: row.id })
+}
+
+const openTemplateEditor = (templateId: string) => {
+  window.api?.openLatexEditor({ projectId: templateId, mode: 'template' })
 }
 
 const deleteProject = async (row: LatexProjectItem) => {

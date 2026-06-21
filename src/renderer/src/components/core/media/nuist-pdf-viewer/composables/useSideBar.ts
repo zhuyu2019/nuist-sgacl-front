@@ -36,6 +36,7 @@ export function useSideBar() {
         canvas.height = viewport.height
 
         await page.render({
+          canvas,
           canvasContext: context,
           viewport
         }).promise

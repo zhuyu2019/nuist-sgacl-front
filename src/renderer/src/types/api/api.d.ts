@@ -522,6 +522,7 @@ declare namespace Api {
       id: string
       name: string
       displayName?: string
+      profileId?: string
       apiBaseUrl?: string
       isActive: number
     }
@@ -529,6 +530,7 @@ declare namespace Api {
     interface ProviderCreate {
       name: string
       displayName?: string
+      profileId?: string
       apiBaseUrl?: string
       isActive?: number
     }
@@ -536,6 +538,7 @@ declare namespace Api {
     interface ProviderUpdate {
       name?: string
       displayName?: string
+      profileId?: string
       apiBaseUrl?: string
       isActive?: number
     }
@@ -544,47 +547,53 @@ declare namespace Api {
       id: string
       providerId: string
       providerName?: string
+      providerProfileId?: string
+      supportedReasoningEfforts?: string[]
+      maskedApiKey?: string
       displayName?: string
-      model?: string
+      defaultModel?: string
+      reasoningContentMode?: string
       supportImage: number
       supportVideo: number
       supportDocument: number
       enableThinking: number
       contextLength: number
-      isDefault: number
+      isDefaultKey: number
       createdAt?: string
     }
 
     interface ApiKeySearchParams extends Common.CommonSearchParams {
       providerId?: string
-      model?: string
-      isDefault?: number
+      defaultModel?: string
+      isDefaultKey?: number
     }
 
     interface ApiKeyCreate {
       providerId: string
       apiKey: string
       displayName?: string
-      model?: string
+      defaultModel?: string
+      reasoningContentMode?: string
       supportImage?: number
       supportVideo?: number
       supportDocument?: number
       enableThinking?: number
       contextLength?: number
-      isDefault?: number
+      isDefaultKey?: number
     }
 
     interface ApiKeyUpdate {
       providerId?: string
       apiKey?: string
       displayName?: string
-      model?: string
+      defaultModel?: string
+      reasoningContentMode?: string
       supportImage?: number
       supportVideo?: number
       supportDocument?: number
       enableThinking?: number
       contextLength?: number
-      isDefault?: number
+      isDefaultKey?: number
     }
 
     interface ConversationItem {
@@ -638,8 +647,8 @@ declare namespace Api {
       id: string
       providerName: string
       displayName?: string
-      model: string
-      isDefault: number
+      defaultModel: string
+      isDefaultKey: number
     }
 
     interface AgentMessage {
@@ -715,6 +724,21 @@ declare namespace Api {
       total: number
       current: number
       size: number
+    }
+
+    interface TokenConsumptionSync {
+      source?: string
+      sourceRunId: string
+      sourceRound?: number
+      sourceConversationId?: string
+      sourceConversationTitle?: string
+      sourceKeyName?: string
+      model?: string
+      promptTokens?: number
+      completionTokens?: number
+      reasoningTokens?: number
+      totalTokens?: number
+      durationMs?: number
     }
   }
 

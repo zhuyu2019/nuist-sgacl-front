@@ -11,6 +11,20 @@ import {
 } from 'fs'
 import { dirname, join, resolve } from 'path'
 import { safeStorage } from 'electron'
+import {
+  inferAgentContextLength,
+  normalizeAgentBaseUrl,
+  normalizeAgentReasoningContentMode,
+  resolveAgentProviderProfile
+} from './agent-provider-profiles'
+import {
+  AgentHttpError,
+  buildAgentHeaders,
+  normalizeAgentErrorMessage,
+  requestAgentJson,
+  requestAgentResponse
+} from './agent-http-client'
+import { sshAgentBridge } from './ssh-agent-bridge'
 
 interface AgentStatus {
   running: boolean
@@ -38,19 +52,25 @@ interface AgentStartResult extends AgentStatus {
 interface AgentProviderInfo {
   name: string
   configured: boolean
+  profileId?: string
+  profileName?: string
   model?: string
   baseUrl?: string
   contextLength?: number
+  reasoningContentMode?: string
+  supportedReasoningEfforts?: string[]
   saved?: boolean
   maskedApiKey?: string
 }
 
 interface AgentProviderConfig {
+  profileId?: string
   name: string
   apiKey?: string
   baseUrl?: string
   model?: string
   contextLength?: number
+  reasoningContentMode?: string
 }
 
 interface AgentProviderBalanceItem {
@@ -74,6 +94,7 @@ interface LocalProviderItem {
   id: string
   name: string
   displayName?: string
+  profileId?: string
   apiBaseUrl?: string
   isActive: number
   createdAt: string
@@ -84,20 +105,21 @@ interface LocalApiKeyItem {
   id: string
   providerId: string
   apiKey: string
+  reasoningContentMode?: string
   displayName?: string
-  model?: string
+  defaultModel?: string
   supportImage: number
   supportVideo: number
   supportDocument: number
   enableThinking: number
   contextLength: number
-  isDefault: number
+  isDefaultKey: number
   createdAt: string
   updatedAt: string
 }
 
 interface LocalAgentCredentialStore {
-  version: 2
+  version: 3
   providers: LocalProviderItem[]
   apiKeys: LocalApiKeyItem[]
 }
@@ -105,6 +127,7 @@ interface LocalAgentCredentialStore {
 type LocalProviderCreate = {
   name: string
   displayName?: string
+  profileId?: string
   apiBaseUrl?: string
   isActive?: number
 }
@@ -114,50 +137,42 @@ type LocalProviderUpdate = Partial<LocalProviderCreate>
 type LocalApiKeyCreate = {
   providerId: string
   apiKey: string
+  reasoningContentMode?: string
   displayName?: string
-  model?: string
+  defaultModel?: string
   supportImage?: number
   supportVideo?: number
   supportDocument?: number
   enableThinking?: number
   contextLength?: number
-  isDefault?: number
+  isDefaultKey?: number
 }
 
 type LocalApiKeyUpdate = Partial<LocalApiKeyCreate>
 
 type LocalApiKeySearchParams = {
   providerId?: string
-  model?: string
-  isDefault?: number
+  defaultModel?: string
+  isDefaultKey?: number
   current?: number
   size?: number
 }
 
 type LocalApiKeyPublicItem = Omit<LocalApiKeyItem, 'apiKey'> & {
   providerName?: string
+  providerProfileId?: string
+  supportedReasoningEfforts?: string[]
   maskedApiKey?: string
 }
-
-const DEFAULT_CONTEXT_LENGTH = 4096
-const DEEPSEEK_V4_CONTEXT_LENGTH = 1_000_000
 
 function inferModelContextLength(
   contextLength: number | undefined,
   model?: string,
   providerName?: string,
-  baseUrl?: string
+  baseUrl?: string,
+  profileId?: string
 ): number {
-  const saved = Number(contextLength) || 0
-  const normalizedModel = String(model || '').toLowerCase()
-  const normalizedProvider = String(providerName || '').toLowerCase()
-  const normalizedBaseUrl = String(baseUrl || '').toLowerCase()
-  const isDeepSeek =
-    normalizedProvider.includes('deepseek') || normalizedBaseUrl.includes('deepseek.com')
-  if (isDeepSeek && /^deepseek-v4(?:-|$)/.test(normalizedModel)) {
-    return Math.max(saved, DEEPSEEK_V4_CONTEXT_LENGTH)
-  }
-  return saved || DEFAULT_CONTEXT_LENGTH
+  return inferAgentContextLength({ contextLength, model, providerName, baseUrl, profileId })
 }
 
 type AgentToolItem = {
@@ -326,7 +341,13 @@ type AgentConversationMessage = {
 
 type AgentDoctorReport = {
   summary?: { status: 'ok' | 'warning' | 'error'; ok: number; warning: number; error: number }
-  checks?: Array<{ id: string; status: 'ok' | 'warning' | 'error'; title: string; message: string; action?: string }>
+  checks?: Array<{
+    id: string
+    status: 'ok' | 'warning' | 'error'
+    title: string
+    message: string
+    action?: string
+  }>
   agents?: {
     total: number
     builtin: number
@@ -362,6 +383,20 @@ interface AgentMemoryOverview {
   }>
   index: string
 }
+
+interface AgentProxyResult<T = unknown> {
+  success: boolean
+  data?: T
+  error?: string
+  status?: number
+}
+
+interface AgentCreateRunResult {
+  runId?: string
+  [key: string]: unknown
+}
+
+type AgentEventChunkHandler = (chunk: string) => void
 
 export class AgentServiceManager {
   private child: ChildProcessWithoutNullStreams | null = null
@@ -410,8 +445,10 @@ export class AgentServiceManager {
   }
 
   private async startInternal(): Promise<AgentStartResult> {
+    await sshAgentBridge.start()
     const current = await this.health()
     if (current.healthy) {
+      await this.configureSshBridge()
       return { ...this.getStatus(), success: true }
     }
 
@@ -474,6 +511,9 @@ export class AgentServiceManager {
     })
 
     const healthy = await this.waitForHealth()
+    if (healthy) {
+      await this.configureSshBridge()
+    }
     return { ...this.getStatus(), success: healthy }
   }
 
@@ -494,7 +534,9 @@ export class AgentServiceManager {
 
   async health(): Promise<AgentStatus & { healthy: boolean }> {
     try {
-      const response = await fetch(`${this.url}/health`)
+      const response = await fetch(`${this.url}/health`, {
+        headers: buildAgentHeaders()
+      })
       const payload = response.ok
         ? ((await response.json().catch(() => null)) as {
             data?: {
@@ -523,16 +565,32 @@ export class AgentServiceManager {
 
   async provider(): Promise<AgentProviderInfo | null> {
     const saved = this.getDefaultProviderConfig()
+    const savedProfile = saved
+      ? resolveAgentProviderProfile({
+          profileId: saved.profileId,
+          name: saved.name,
+          baseUrl: saved.baseUrl,
+          model: saved.model
+        })
+      : undefined
     try {
-      const response = await fetch(`${this.url}/providers`)
-      if (!response.ok) return saved ? this.toProviderInfo(saved) : null
-      const payload = (await response.json()) as { data?: AgentProviderInfo }
+      const data = await requestAgentJson<AgentProviderInfo>(this.url, '/providers')
+      const profile = resolveAgentProviderProfile({
+        profileId: data?.profileId || saved?.profileId,
+        name: data?.name || saved?.name,
+        baseUrl: data?.baseUrl || saved?.baseUrl,
+        model: data?.model || saved?.model
+      })
       return {
-        name: payload.data?.name || saved?.name || 'deepseek',
-        configured: payload.data?.configured ?? Boolean(saved?.apiKey),
-        model: payload.data?.model || saved?.model,
-        baseUrl: payload.data?.baseUrl || saved?.baseUrl,
-        contextLength: payload.data?.contextLength || saved?.contextLength,
+        name: data?.name || saved?.name || 'deepseek',
+        configured: data?.configured ?? Boolean(saved?.apiKey),
+        profileId: data?.profileId || saved?.profileId || profile.id,
+        profileName: data?.profileName || savedProfile?.displayName || profile.displayName,
+        model: data?.model || saved?.model,
+        baseUrl: data?.baseUrl || saved?.baseUrl,
+        contextLength: data?.contextLength || saved?.contextLength,
+        reasoningContentMode: data?.reasoningContentMode || saved?.reasoningContentMode,
+        supportedReasoningEfforts: data?.supportedReasoningEfforts || profile.supportedReasoningEfforts,
         saved: Boolean(saved),
         maskedApiKey: saved?.apiKey ? this.maskApiKey(saved.apiKey) : undefined
       }
@@ -542,20 +600,27 @@ export class AgentServiceManager {
     }
   }
 
-  async providerBalance(): Promise<AgentProviderBalanceInfo> {
-    const config = this.getDefaultProviderConfig()
+  async providerBalance(apiKeyId?: string): Promise<AgentProviderBalanceInfo> {
+    const config = this.getProviderConfig(apiKeyId)
     if (!config?.apiKey) {
       return {
         providerName: config?.name || '',
         configured: false,
         supported: false,
         balances: [],
-        error: '未配置默认 API Key'
+        error: apiKeyId ? '未配置当前选择的 API Key' : '未配置默认 API Key'
       }
     }
 
-    const providerName = config.name || 'deepseek'
-    if (!this.isDeepSeekProvider(providerName, config.baseUrl)) {
+    const rawProviderName = config.name || 'deepseek'
+    const profile = resolveAgentProviderProfile({
+      profileId: config.profileId,
+      name: rawProviderName,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
+    const providerName = profile.displayName || rawProviderName
+    if (profile.id !== 'deepseek') {
       return {
         providerName,
         configured: true,
@@ -565,7 +630,12 @@ export class AgentServiceManager {
       }
     }
 
-    const baseUrl = this.normalizeDeepSeekBaseUrl(config.baseUrl)
+    const baseUrl = normalizeAgentBaseUrl({
+      profileId: profile.id,
+      name: providerName,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     try {
@@ -635,12 +705,26 @@ export class AgentServiceManager {
     }
 
     const provider = this.upsertProviderFromConfig(config)
+    const profile = resolveAgentProviderProfile({
+      profileId: config.profileId || provider.profileId,
+      name: provider.name,
+      baseUrl: provider.apiBaseUrl,
+      model: config.model
+    })
+    const model = config.model || profile.defaultModel
+    const reasoningContentMode = normalizeAgentReasoningContentMode(
+      config.reasoningContentMode,
+      profile
+    )
     this.upsertDefaultApiKey(provider.id, {
       providerId: provider.id,
       apiKey,
-      model: config.model || 'deepseek-chat',
-      displayName: config.model || 'deepseek-chat',
-      isDefault: 1
+      defaultModel: model,
+      displayName: model,
+      reasoningContentMode,
+      contextLength: config.contextLength,
+      enableThinking: profile.id === 'generic-openai-compatible' ? 0 : 1,
+      isDefaultKey: 1
     })
 
     return await this.applySavedProviderConfig()
@@ -670,7 +754,16 @@ export class AgentServiceManager {
       id: this.createId('provider'),
       name: payload.name.trim(),
       displayName: payload.displayName || payload.name.trim(),
-      apiBaseUrl: payload.apiBaseUrl || '',
+      profileId: resolveAgentProviderProfile({
+        profileId: payload.profileId,
+        name: payload.name,
+        baseUrl: payload.apiBaseUrl
+      }).id,
+      apiBaseUrl: normalizeAgentBaseUrl({
+        profileId: payload.profileId,
+        name: payload.name,
+        baseUrl: payload.apiBaseUrl
+      }),
       isActive: payload.isActive ?? 1,
       createdAt: now,
       updatedAt: now
@@ -686,7 +779,24 @@ export class AgentServiceManager {
     if (!provider) return null
     if (payload.name !== undefined) provider.name = payload.name
     if (payload.displayName !== undefined) provider.displayName = payload.displayName
-    if (payload.apiBaseUrl !== undefined) provider.apiBaseUrl = payload.apiBaseUrl
+    if (payload.profileId !== undefined) provider.profileId = payload.profileId
+    if (
+      payload.apiBaseUrl !== undefined ||
+      payload.profileId !== undefined ||
+      payload.name !== undefined
+    ) {
+      const profile = resolveAgentProviderProfile({
+        profileId: provider.profileId,
+        name: provider.name,
+        baseUrl: payload.apiBaseUrl ?? provider.apiBaseUrl
+      })
+      provider.profileId = profile.id
+      provider.apiBaseUrl = normalizeAgentBaseUrl({
+        profileId: provider.profileId,
+        name: provider.name,
+        baseUrl: payload.apiBaseUrl ?? provider.apiBaseUrl
+      })
+    }
     if (payload.isActive !== undefined) provider.isActive = payload.isActive
     provider.updatedAt = new Date().toISOString()
     this.saveCredentialStore(store)
@@ -711,11 +821,13 @@ export class AgentServiceManager {
     if (params.providerId) {
       records = records.filter((item) => item.providerId === params.providerId)
     }
-    if (params.model) {
-      records = records.filter((item) => String(item.model || '').includes(String(params.model)))
+    if (params.defaultModel) {
+      records = records.filter((item) =>
+        String(item.defaultModel || '').includes(String(params.defaultModel))
+      )
     }
-    if (params.isDefault !== undefined) {
-      records = records.filter((item) => item.isDefault === Number(params.isDefault))
+    if (params.isDefaultKey !== undefined) {
+      records = records.filter((item) => item.isDefaultKey === Number(params.isDefaultKey))
     }
     const total = records.length
     const current = Math.max(1, Number(params.current || 1))
@@ -731,29 +843,46 @@ export class AgentServiceManager {
     const store = this.loadCredentialStore()
     const now = new Date().toISOString()
     const provider = store.providers.find((item) => item.id === payload.providerId)
+    const profile = resolveAgentProviderProfile({
+      profileId: provider?.profileId,
+      name: provider?.name,
+      baseUrl: provider?.apiBaseUrl,
+      model: payload.defaultModel
+    })
+    const defaultModel = payload.defaultModel || profile.defaultModel
+    const reasoningContentMode = normalizeAgentReasoningContentMode(
+      payload.reasoningContentMode,
+      profile
+    )
     const key: LocalApiKeyItem = {
       id: this.createId('key'),
       providerId: payload.providerId,
       apiKey: payload.apiKey.trim(),
-      displayName: payload.displayName || payload.model || '',
-      model: payload.model || '',
+      reasoningContentMode,
+      displayName: payload.displayName || defaultModel,
+      defaultModel,
       supportImage: payload.supportImage ?? 0,
       supportVideo: payload.supportVideo ?? 0,
       supportDocument: payload.supportDocument ?? 0,
-      enableThinking: payload.enableThinking ?? 0,
-      contextLength:
-        payload.contextLength ??
-        inferModelContextLength(undefined, payload.model, provider?.name, provider?.apiBaseUrl),
-      isDefault: payload.isDefault ?? 0,
+      enableThinking:
+        payload.enableThinking ?? (profile.id === 'generic-openai-compatible' ? 0 : 1),
+      contextLength: inferModelContextLength(
+        payload.contextLength,
+        defaultModel,
+        provider?.name,
+        provider?.apiBaseUrl,
+        provider?.profileId
+      ),
+      isDefaultKey: payload.isDefaultKey ?? 0,
       createdAt: now,
       updatedAt: now
     }
-    if (key.isDefault === 1) {
-      store.apiKeys.forEach((item) => (item.isDefault = 0))
+    if (key.isDefaultKey === 1) {
+      store.apiKeys.forEach((item) => (item.isDefaultKey = 0))
     }
     store.apiKeys.push(key)
-    if (!store.apiKeys.some((item) => item.isDefault === 1)) {
-      key.isDefault = 1
+    if (!store.apiKeys.some((item) => item.isDefaultKey === 1)) {
+      key.isDefaultKey = 1
     }
     this.saveCredentialStore(store)
     return this.toPublicApiKey(key, store.providers)
@@ -765,26 +894,48 @@ export class AgentServiceManager {
     if (!key) return null
     const nextProviderId = payload.providerId ?? key.providerId
     const nextProvider = store.providers.find((item) => item.id === nextProviderId)
+    const nextDefaultModel = payload.defaultModel ?? key.defaultModel
+    const profile = resolveAgentProviderProfile({
+      profileId: nextProvider?.profileId,
+      name: nextProvider?.name,
+      baseUrl: nextProvider?.apiBaseUrl,
+      model: nextDefaultModel
+    })
     if (payload.providerId !== undefined) key.providerId = payload.providerId
     if (payload.apiKey !== undefined && payload.apiKey.trim()) key.apiKey = payload.apiKey.trim()
     if (payload.displayName !== undefined) key.displayName = payload.displayName
-    if (payload.model !== undefined) key.model = payload.model
+    if (payload.defaultModel !== undefined) {
+      key.defaultModel = payload.defaultModel || profile.defaultModel
+    }
+    if (payload.reasoningContentMode !== undefined) {
+      key.reasoningContentMode = normalizeAgentReasoningContentMode(
+        payload.reasoningContentMode,
+        profile
+      )
+    } else if (!key.reasoningContentMode) {
+      key.reasoningContentMode = normalizeAgentReasoningContentMode(undefined, profile)
+    }
     if (payload.supportImage !== undefined) key.supportImage = payload.supportImage
     if (payload.supportVideo !== undefined) key.supportVideo = payload.supportVideo
     if (payload.supportDocument !== undefined) key.supportDocument = payload.supportDocument
     if (payload.enableThinking !== undefined) key.enableThinking = payload.enableThinking
-    if (payload.contextLength !== undefined) {
+    if (
+      payload.contextLength !== undefined ||
+      payload.defaultModel !== undefined ||
+      payload.providerId !== undefined
+    ) {
       key.contextLength = inferModelContextLength(
-        payload.contextLength,
-        payload.model ?? key.model,
+        payload.contextLength ?? key.contextLength,
+        key.defaultModel,
         nextProvider?.name,
-        nextProvider?.apiBaseUrl
+        nextProvider?.apiBaseUrl,
+        nextProvider?.profileId
       )
     }
-    if (payload.isDefault !== undefined) key.isDefault = payload.isDefault
-    if (key.isDefault === 1) {
+    if (payload.isDefaultKey !== undefined) key.isDefaultKey = payload.isDefaultKey
+    if (key.isDefaultKey === 1) {
       store.apiKeys.forEach((item) => {
-        if (item.id !== key.id) item.isDefault = 0
+        if (item.id !== key.id) item.isDefaultKey = 0
       })
     }
     key.updatedAt = new Date().toISOString()
@@ -796,8 +947,8 @@ export class AgentServiceManager {
     const store = this.loadCredentialStore()
     const deleted = store.apiKeys.find((item) => item.id === keyId)
     store.apiKeys = store.apiKeys.filter((item) => item.id !== keyId)
-    if (deleted?.isDefault === 1 && store.apiKeys.length > 0) {
-      store.apiKeys[0].isDefault = 1
+    if (deleted?.isDefaultKey === 1 && store.apiKeys.length > 0) {
+      store.apiKeys[0].isDefaultKey = 1
     }
     this.saveCredentialStore(store)
     return Boolean(deleted)
@@ -807,37 +958,32 @@ export class AgentServiceManager {
     const store = this.loadCredentialStore()
     const target = store.apiKeys.find((item) => item.id === keyId)
     if (!target) return false
-    store.apiKeys.forEach((item) => (item.isDefault = item.id === keyId ? 1 : 0))
+    store.apiKeys.forEach((item) => (item.isDefaultKey = item.id === keyId ? 1 : 0))
     this.saveCredentialStore(store)
     return true
   }
 
-  async configureSavedProvider(): Promise<AgentProviderInfo | null> {
+  async configureSavedProvider(
+    apiKeyId?: string,
+    model?: string
+  ): Promise<AgentProviderInfo | null> {
     const started = await this.start()
     if (!started.success) {
       return null
     }
-    return await this.applySavedProviderConfig()
+    return await this.applySavedProviderConfig(apiKeyId, model)
   }
 
   async tools(): Promise<AgentToolItem[]> {
-    const started = await this.start()
-    if (!started.success) {
-      return []
-    }
-    try {
-      const response = await fetch(`${this.url}/tools`)
-      if (!response.ok) return []
-      const payload = (await response.json()) as { data?: unknown[] }
-      return (payload.data || []).map((tool) => this.toToolItem(tool as Record<string, unknown>))
-    } catch (error) {
-      this.lastError = error instanceof Error ? error.message : String(error)
-      return []
-    }
+    const tools = (await this.fetchAgentJson<unknown[]>('/tools')) || []
+    return tools.map((tool) => this.toToolItem(tool as Record<string, unknown>))
   }
 
   async skills(workspace?: string): Promise<AgentSkillItem[]> {
-    return (await this.fetchAgentJson<AgentSkillItem[]>(`/skills${this.toWorkspaceQuery(workspace)}`)) || []
+    return (
+      (await this.fetchAgentJson<AgentSkillItem[]>(`/skills${this.toWorkspaceQuery(workspace)}`)) ||
+      []
+    )
   }
 
   async skill(name: string, workspace?: string): Promise<AgentSkillDocument | null> {
@@ -896,7 +1042,12 @@ export class AgentServiceManager {
   async taskJobs(status?: string): Promise<AgentTaskJobListResult> {
     const normalizedStatus = this.normalizeTaskJobStatus(status)
     const query = normalizedStatus ? `?status=${encodeURIComponent(normalizedStatus)}` : ''
-    return (await this.fetchAgentJson<AgentTaskJobListResult>(`/task-jobs${query}`)) || { jobs: [], count: 0 }
+    return (
+      (await this.fetchAgentJson<AgentTaskJobListResult>(`/task-jobs${query}`)) || {
+        jobs: [],
+        count: 0
+      }
+    )
   }
 
   async taskJob(jobId: string): Promise<AgentTaskJobItem | null> {
@@ -996,21 +1147,114 @@ export class AgentServiceManager {
     })
   }
 
+  async createRun(payload: Record<string, unknown>): Promise<AgentProxyResult<AgentCreateRunResult>> {
+    return await this.agentProxyJson<AgentCreateRunResult>('/runs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+  }
+
+  async resolveApproval(approvalId: string, approved: boolean): Promise<AgentProxyResult> {
+    const id = String(approvalId || '').trim()
+    if (!id) return { success: false, error: '缺少审批 ID', status: 400 }
+    const action = approved ? 'approve' : 'reject'
+    return await this.agentProxyJson(`/tool-approvals/${encodeURIComponent(id)}/${action}`, {
+      method: 'POST'
+    })
+  }
+
+  async resolveAsk(
+    askId: string,
+    answers: Array<{ questionId: string; selected: string[] }>
+  ): Promise<AgentProxyResult> {
+    const id = String(askId || '').trim()
+    if (!id) return { success: false, error: '缺少问询 ID', status: 400 }
+    return await this.agentProxyJson(`/tool-asks/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ answers })
+    })
+  }
+
+  async callTool(name: string, args: Record<string, unknown>): Promise<AgentProxyResult> {
+    const toolName = String(name || '').trim()
+    if (!toolName) return { success: false, error: '缺少工具名称', status: 400 }
+    return await this.agentProxyJson(`/tools/${encodeURIComponent(toolName)}/call`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(args || {})
+    })
+  }
+
+  async mcpStatus(): Promise<AgentProxyResult<Record<string, unknown>>> {
+    return await this.agentProxyJson<Record<string, unknown>>('/mcp')
+  }
+
+  async cancelRun(runId: string): Promise<AgentProxyResult> {
+    const id = String(runId || '').trim()
+    if (!id) return { success: false, error: '缺少运行 ID', status: 400 }
+    return await this.agentProxyJson(`/runs/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST'
+    })
+  }
+
+  async fetchRunEvents(runId: string): Promise<AgentProxyResult<string>> {
+    const id = String(runId || '').trim()
+    if (!id) return { success: false, error: '缺少运行 ID', status: 400 }
+    return await this.agentProxyText(`/runs/${encodeURIComponent(id)}/events?snapshot=1`, {
+      headers: { accept: 'text/event-stream' }
+    })
+  }
+
+  async streamRunEvents(
+    runId: string,
+    onChunk: AgentEventChunkHandler,
+    signal?: AbortSignal
+  ): Promise<AgentProxyResult<{ ended: boolean }>> {
+    const id = String(runId || '').trim()
+    if (!id) return { success: false, error: '缺少运行 ID', status: 400 }
+    const started = await this.start()
+    if (!started.success) {
+      return { success: false, error: this.lastError || 'Agent 服务未启动', status: 0 }
+    }
+
+    try {
+      const response = await requestAgentResponse(
+        this.url,
+        `/runs/${encodeURIComponent(id)}/events`,
+        {
+          headers: { accept: 'text/event-stream' },
+          signal
+        }
+      )
+      if (!response.body) {
+        return { success: false, error: '本地 Agent 事件流不可用', status: response.status }
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      while (true) {
+        const { done, value } = await reader.read()
+        if (value) onChunk(decoder.decode(value, { stream: true }))
+        if (done) break
+      }
+      const tail = decoder.decode()
+      if (tail) onChunk(tail)
+      return { success: true, data: { ended: true }, status: response.status }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return { success: true, data: { ended: true }, status: 0 }
+      }
+      return this.toAgentProxyError(error)
+    }
+  }
+
   private async fetchAgentJson<T>(path: string, init?: RequestInit): Promise<T | null> {
     const started = await this.start()
     if (!started.success) return null
     try {
-      const response = await fetch(`${this.url}${path}`, init)
-      const payload = (await response.json().catch(() => null)) as {
-        code?: number
-        msg?: string
-        data?: T
-      } | null
-      if (!response.ok || payload?.code !== 200) {
-        this.lastError = payload?.msg || `Agent 请求失败：${response.status}`
-        return null
-      }
-      return payload.data ?? null
+      return await requestAgentJson<T>(this.url, path, init)
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
       return null
@@ -1023,20 +1267,47 @@ export class AgentServiceManager {
       throw new Error(this.lastError || 'Agent 服务未启动')
     }
     try {
-      const response = await fetch(`${this.url}${path}`, init)
-      const payload = (await response.json().catch(() => null)) as {
-        code?: number
-        msg?: string
-        data?: T
-      } | null
-      if (!response.ok || payload?.code !== 200) {
-        throw new Error(payload?.msg || `Agent 请求失败：${response.status}`)
-      }
-      return payload.data as T
+      return await requestAgentJson<T>(this.url, path, init)
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
       throw error
     }
+  }
+
+  private async agentProxyJson<T>(path: string, init?: RequestInit): Promise<AgentProxyResult<T>> {
+    const started = await this.start()
+    if (!started.success) {
+      return { success: false, error: this.lastError || 'Agent 服务未启动', status: 0 }
+    }
+    try {
+      const data = await requestAgentJson<T>(this.url, path, init)
+      return { success: true, data, status: 200 }
+    } catch (error) {
+      return this.toAgentProxyError(error)
+    }
+  }
+
+  private async agentProxyText(path: string, init?: RequestInit): Promise<AgentProxyResult<string>> {
+    const started = await this.start()
+    if (!started.success) {
+      return { success: false, error: this.lastError || 'Agent 服务未启动', status: 0 }
+    }
+    try {
+      const response = await requestAgentResponse(this.url, path, init)
+      return { success: true, data: await response.text(), status: response.status }
+    } catch (error) {
+      return this.toAgentProxyError(error)
+    }
+  }
+
+  private toAgentProxyError(error: unknown): AgentProxyResult<never> {
+    if (error instanceof AgentHttpError) {
+      this.lastError = error.message
+      return { success: false, error: error.message, status: error.status }
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    this.lastError = message
+    return { success: false, error: normalizeAgentErrorMessage(0, message), status: 0 }
   }
 
   private toWorkspaceQuery(workspace?: string, extra?: Record<string, string>): string {
@@ -1115,7 +1386,10 @@ export class AgentServiceManager {
       NUIST_AGENT_PORT: String(this.port),
       NUIST_AGENT_DATA_DIR: this.dataDir,
       NUIST_AGENT_WORKSPACE: this.workspaceDir,
-      NUIST_AGENT_SKILL_ROOTS: this.resolveSkillRoots().join(';')
+      NUIST_AGENT_SKILL_ROOTS: this.resolveSkillRoots().join(';'),
+      NUIST_AGENT_INTEGRATION_TOKEN: sshAgentBridge.authToken,
+      NUIST_SSH_AGENT_BRIDGE_URL: sshAgentBridge.baseUrl,
+      NUIST_SSH_AGENT_BRIDGE_TOKEN: sshAgentBridge.authToken
     }
 
     if (env.NODE_OPTIONS) {
@@ -1128,12 +1402,40 @@ export class AgentServiceManager {
     return env
   }
 
-  private async applySavedProviderConfig(): Promise<AgentProviderInfo | null> {
-    const config = this.getDefaultProviderConfig()
+  private async configureSshBridge(): Promise<void> {
+    if (!sshAgentBridge.baseUrl || !sshAgentBridge.authToken) return
+    try {
+      await requestAgentJson(this.url, '/integrations/ssh-bridge', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-nuist-integration-token': sshAgentBridge.authToken
+        },
+        body: JSON.stringify({
+          url: sshAgentBridge.baseUrl,
+          token: sshAgentBridge.authToken
+        })
+      })
+    } catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  private async applySavedProviderConfig(
+    apiKeyId?: string,
+    model?: string
+  ): Promise<AgentProviderInfo | null> {
+    const config = this.getProviderConfig(apiKeyId, model)
     if (!config?.apiKey) {
       this.lastError = '未配置本地 Agent 模型'
       return null
     }
+    const profile = resolveAgentProviderProfile({
+      profileId: config.profileId,
+      name: config.name,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
 
     const result = await this.fetchAgentJson<AgentProviderInfo>('/providers/config', {
       method: 'POST',
@@ -1147,9 +1449,17 @@ export class AgentServiceManager {
     return {
       name: result.name || config.name || 'deepseek',
       configured: result.configured ?? Boolean(config.apiKey),
+      profileId: result.profileId || config.profileId || profile.id,
+      profileName: result.profileName || profile.displayName,
       model: result.model || config.model,
       baseUrl: result.baseUrl || config.baseUrl,
       contextLength: result.contextLength || config.contextLength,
+      reasoningContentMode:
+        result.reasoningContentMode ||
+        config.reasoningContentMode ||
+        profile.defaultReasoningContentMode,
+      supportedReasoningEfforts:
+        result.supportedReasoningEfforts || profile.supportedReasoningEfforts,
       saved: true,
       maskedApiKey: this.maskApiKey(config.apiKey)
     }
@@ -1173,7 +1483,7 @@ export class AgentServiceManager {
     if (!existsSync(this.credentialStorePath)) {
       const migrated = this.migrateLegacyProviderConfig()
       if (migrated) return migrated
-      return { version: 2, providers: [], apiKeys: [] }
+      return { version: 3, providers: [], apiKeys: [] }
     }
 
     try {
@@ -1182,35 +1492,147 @@ export class AgentServiceManager {
         ? safeStorage.decryptString(data)
         : data.toString('utf-8')
       const parsed = JSON.parse(raw) as LocalAgentCredentialStore
-      return {
-        version: 2,
+      const store: LocalAgentCredentialStore = {
+        version: 3,
         providers: Array.isArray(parsed.providers) ? parsed.providers : [],
-        apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : []
+        apiKeys: Array.isArray(parsed.apiKeys)
+          ? parsed.apiKeys.map((item) => this.normalizeApiKeySchema(item))
+          : []
       }
+      const normalized = this.normalizeCredentialStore(store)
+      if (normalized.changed) this.saveCredentialStore(normalized.store)
+      return normalized.store
     } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error)
-      return { version: 2, providers: [], apiKeys: [] }
+      return { version: 3, providers: [], apiKeys: [] }
     }
   }
 
   private saveCredentialStore(store: LocalAgentCredentialStore): void {
     mkdirSync(this.dataDir, { recursive: true })
-    const raw = JSON.stringify(store)
+    const raw = JSON.stringify({ ...store, version: 3 })
     const data = safeStorage.isEncryptionAvailable()
       ? safeStorage.encryptString(raw)
       : Buffer.from(raw, 'utf-8')
     writeFileSync(this.credentialStorePath, data)
   }
 
+  private normalizeApiKeySchema(raw: any): LocalApiKeyItem {
+    const defaultModel = String(raw?.defaultModel || '').trim()
+    const isDefaultKey = raw?.isDefaultKey ?? 0
+    return {
+      id: String(raw?.id || this.createId('key')),
+      providerId: String(raw?.providerId || ''),
+      apiKey: String(raw?.apiKey || ''),
+      reasoningContentMode: raw?.reasoningContentMode,
+      displayName: raw?.displayName,
+      defaultModel,
+      supportImage: Number(raw?.supportImage) || 0,
+      supportVideo: Number(raw?.supportVideo) || 0,
+      supportDocument: Number(raw?.supportDocument) || 0,
+      enableThinking: Number(raw?.enableThinking) || 0,
+      contextLength: Number(raw?.contextLength) || 0,
+      isDefaultKey: Number(isDefaultKey) || 0,
+      createdAt: String(raw?.createdAt || new Date().toISOString()),
+      updatedAt: String(raw?.updatedAt || raw?.createdAt || new Date().toISOString())
+    }
+  }
+
+  private normalizeCredentialStore(store: LocalAgentCredentialStore): {
+    store: LocalAgentCredentialStore
+    changed: boolean
+  } {
+    let changed = false
+    for (const provider of store.providers) {
+      const firstKey = store.apiKeys.find((item) => item.providerId === provider.id)
+      const profile = resolveAgentProviderProfile({
+        profileId: provider.profileId,
+        name: provider.name,
+        baseUrl: provider.apiBaseUrl,
+        model: firstKey?.defaultModel
+      })
+      const normalizedBaseUrl = normalizeAgentBaseUrl({
+        profileId: profile.id,
+        name: provider.name,
+        baseUrl: provider.apiBaseUrl,
+        model: firstKey?.defaultModel
+      })
+      if (provider.profileId !== profile.id) {
+        provider.profileId = profile.id
+        changed = true
+      }
+      if (!provider.apiBaseUrl || provider.apiBaseUrl !== normalizedBaseUrl) {
+        provider.apiBaseUrl = normalizedBaseUrl
+        changed = true
+      }
+      if (!provider.displayName) {
+        provider.displayName = profile.displayName
+        changed = true
+      }
+    }
+
+    for (const key of store.apiKeys) {
+      const provider = store.providers.find((item) => item.id === key.providerId)
+      const profile = resolveAgentProviderProfile({
+        profileId: provider?.profileId,
+        name: provider?.name,
+        baseUrl: provider?.apiBaseUrl,
+        model: key.defaultModel
+      })
+      if (!key.defaultModel) {
+        key.defaultModel = profile.defaultModel
+        changed = true
+      }
+      const reasoningContentMode = normalizeAgentReasoningContentMode(
+        key.reasoningContentMode,
+        profile
+      )
+      if (key.reasoningContentMode !== reasoningContentMode) {
+        key.reasoningContentMode = reasoningContentMode
+        changed = true
+      }
+      const contextLength = inferModelContextLength(
+        key.contextLength,
+        key.defaultModel,
+        provider?.name,
+        provider?.apiBaseUrl,
+        provider?.profileId
+      )
+      if (key.contextLength !== contextLength) {
+        key.contextLength = contextLength
+        changed = true
+      }
+      if (key.enableThinking === undefined || key.enableThinking === null) {
+        key.enableThinking = profile.id === 'generic-openai-compatible' ? 0 : 1
+        changed = true
+      }
+    }
+
+    return { store, changed }
+  }
+
   private migrateLegacyProviderConfig(): LocalAgentCredentialStore | null {
     const legacy = this.loadProviderConfig()
     if (!legacy?.apiKey) return null
     const now = new Date().toISOString()
+    const profile = resolveAgentProviderProfile({
+      profileId: legacy.profileId,
+      name: legacy.name || 'deepseek',
+      baseUrl: legacy.baseUrl,
+      model: legacy.model
+    })
+    const model = legacy.model || profile.defaultModel
     const provider: LocalProviderItem = {
       id: this.createId('provider'),
       name: legacy.name || 'deepseek',
-      displayName: legacy.name || 'DeepSeek',
-      apiBaseUrl: legacy.baseUrl || 'https://api.deepseek.com',
+      displayName: profile.displayName,
+      profileId: profile.id,
+      apiBaseUrl: normalizeAgentBaseUrl({
+        profileId: profile.id,
+        name: legacy.name || 'deepseek',
+        baseUrl: legacy.baseUrl,
+        model
+      }),
       isActive: 1,
       createdAt: now,
       updatedAt: now
@@ -1219,73 +1641,108 @@ export class AgentServiceManager {
       id: this.createId('key'),
       providerId: provider.id,
       apiKey: legacy.apiKey,
-      displayName: legacy.model || '默认模型',
-      model: legacy.model || 'deepseek-chat',
+      reasoningContentMode: normalizeAgentReasoningContentMode(
+        legacy.reasoningContentMode,
+        profile
+      ),
+      displayName: model,
+      defaultModel: model,
       supportImage: 0,
       supportVideo: 0,
       supportDocument: 0,
-      enableThinking: 0,
-      contextLength: inferModelContextLength(undefined, legacy.model || 'deepseek-chat', 'deepseek', legacy.baseUrl),
-      isDefault: 1,
+      enableThinking: profile.id === 'generic-openai-compatible' ? 0 : 1,
+      contextLength: inferModelContextLength(
+        legacy.contextLength,
+        model,
+        provider.name,
+        provider.apiBaseUrl,
+        provider.profileId
+      ),
+      isDefaultKey: 1,
       createdAt: now,
       updatedAt: now
     }
-    const store: LocalAgentCredentialStore = { version: 2, providers: [provider], apiKeys: [key] }
+    const store: LocalAgentCredentialStore = { version: 3, providers: [provider], apiKeys: [key] }
     this.saveCredentialStore(store)
     return store
   }
 
   private getDefaultProviderConfig(): AgentProviderConfig | null {
+    return this.getProviderConfig()
+  }
+
+  private getProviderConfig(apiKeyId?: string, modelOverride?: string): AgentProviderConfig | null {
     const store = this.loadCredentialStore()
-    const key = store.apiKeys.find((item) => item.isDefault === 1) || store.apiKeys[0]
+    const selectedKeyId = String(apiKeyId || '').trim()
+    const selectedModel = String(modelOverride || '').trim()
+    const key = selectedKeyId
+      ? store.apiKeys.find((item) => item.id === selectedKeyId)
+      : store.apiKeys.find((item) => item.isDefaultKey === 1) || store.apiKeys[0]
     if (!key) return null
     const provider = store.providers.find((item) => item.id === key.providerId)
     if (!provider || provider.isActive !== 1) return null
+    const profile = resolveAgentProviderProfile({
+      profileId: provider.profileId,
+      name: provider.name,
+      baseUrl: provider.apiBaseUrl,
+      model: selectedModel || key.defaultModel
+    })
+    const model = selectedModel || key.defaultModel || profile.defaultModel
+    const baseUrl = normalizeAgentBaseUrl({
+      profileId: profile.id,
+      name: provider.name,
+      baseUrl: provider.apiBaseUrl,
+      model
+    })
     return {
+      profileId: profile.id,
       name: provider.name,
       apiKey: key.apiKey,
-      baseUrl: provider.apiBaseUrl || 'https://api.deepseek.com',
-      model: key.model || 'deepseek-chat',
+      baseUrl,
+      model,
       contextLength: inferModelContextLength(
-        key.contextLength,
-        key.model,
+        selectedModel ? undefined : key.contextLength,
+        model,
         provider.name,
-        provider.apiBaseUrl
-      )
+        baseUrl,
+        profile.id
+      ),
+      reasoningContentMode: normalizeAgentReasoningContentMode(key.reasoningContentMode, profile)
     }
-  }
-
-  private isDeepSeekProvider(name?: string, baseUrl?: string): boolean {
-    const normalizedName = String(name || '').toLowerCase()
-    const normalizedBaseUrl = String(baseUrl || '').toLowerCase()
-    return normalizedName.includes('deepseek') || normalizedBaseUrl.includes('deepseek.com')
-  }
-
-  private normalizeDeepSeekBaseUrl(baseUrl?: string): string {
-    const value = String(baseUrl || 'https://api.deepseek.com')
-      .trim()
-      .replace(/\/+$/, '')
-    return value.replace(/\/v1$/i, '') || 'https://api.deepseek.com'
   }
 
   private upsertProviderFromConfig(config: AgentProviderConfig): LocalProviderItem {
     const store = this.loadCredentialStore()
     const name = config.name || 'deepseek'
+    const profile = resolveAgentProviderProfile({
+      profileId: config.profileId,
+      name,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
+    const baseUrl = normalizeAgentBaseUrl({
+      profileId: profile.id,
+      name,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
     let provider = store.providers.find((item) => item.name === name)
     const now = new Date().toISOString()
     if (!provider) {
       provider = {
         id: this.createId('provider'),
         name,
-        displayName: name,
-        apiBaseUrl: config.baseUrl || 'https://api.deepseek.com',
+        displayName: profile.displayName || name,
+        profileId: profile.id,
+        apiBaseUrl: baseUrl,
         isActive: 1,
         createdAt: now,
         updatedAt: now
       }
       store.providers.push(provider)
     } else {
-      provider.apiBaseUrl = config.baseUrl || provider.apiBaseUrl
+      provider.profileId = profile.id
+      provider.apiBaseUrl = baseUrl || provider.apiBaseUrl
       provider.updatedAt = now
     }
     this.saveCredentialStore(store)
@@ -1299,23 +1756,40 @@ export class AgentServiceManager {
     const store = this.loadCredentialStore()
     const now = new Date().toISOString()
     const provider = store.providers.find((item) => item.id === providerId)
-    store.apiKeys.forEach((item) => (item.isDefault = 0))
+    const profile = resolveAgentProviderProfile({
+      profileId: provider?.profileId,
+      name: provider?.name,
+      baseUrl: provider?.apiBaseUrl,
+      model: payload.defaultModel
+    })
+    const defaultModel = payload.defaultModel || profile.defaultModel
+    const reasoningContentMode = normalizeAgentReasoningContentMode(
+      payload.reasoningContentMode,
+      profile
+    )
+    store.apiKeys.forEach((item) => (item.isDefaultKey = 0))
     let key = store.apiKeys.find((item) => item.providerId === providerId)
     if (!key) {
       key = {
         id: this.createId('key'),
         providerId,
         apiKey: payload.apiKey.trim(),
-        displayName: payload.displayName || payload.model || '',
-        model: payload.model || '',
+        reasoningContentMode,
+        displayName: payload.displayName || defaultModel,
+        defaultModel,
         supportImage: payload.supportImage ?? 0,
         supportVideo: payload.supportVideo ?? 0,
         supportDocument: payload.supportDocument ?? 0,
-        enableThinking: payload.enableThinking ?? 0,
-        contextLength:
-          payload.contextLength ??
-          inferModelContextLength(undefined, payload.model, provider?.name, provider?.apiBaseUrl),
-        isDefault: 1,
+        enableThinking:
+          payload.enableThinking ?? (profile.id === 'generic-openai-compatible' ? 0 : 1),
+        contextLength: inferModelContextLength(
+          payload.contextLength,
+          defaultModel,
+          provider?.name,
+          provider?.apiBaseUrl,
+          provider?.profileId
+        ),
+        isDefaultKey: 1,
         createdAt: now,
         updatedAt: now
       }
@@ -1323,14 +1797,18 @@ export class AgentServiceManager {
     } else {
       key.apiKey = payload.apiKey.trim()
       key.displayName = payload.displayName || key.displayName
-      key.model = payload.model || key.model
+      key.defaultModel = defaultModel
+      key.reasoningContentMode = reasoningContentMode
+      key.enableThinking =
+        payload.enableThinking ?? (profile.id === 'generic-openai-compatible' ? 0 : 1)
       key.contextLength = inferModelContextLength(
         payload.contextLength ?? key.contextLength,
-        key.model,
+        key.defaultModel,
         provider?.name,
-        provider?.apiBaseUrl
+        provider?.apiBaseUrl,
+        provider?.profileId
       )
-      key.isDefault = 1
+      key.isDefaultKey = 1
       key.updatedAt = now
     }
     this.saveCredentialStore(store)
@@ -1342,16 +1820,26 @@ export class AgentServiceManager {
     providers: LocalProviderItem[]
   ): LocalApiKeyPublicItem {
     const provider = providers.find((item) => item.id === key.providerId)
+    const profile = resolveAgentProviderProfile({
+      profileId: provider?.profileId,
+      name: provider?.name,
+      baseUrl: provider?.apiBaseUrl,
+      model: key.defaultModel
+    })
     const { apiKey, ...rest } = key
     return {
       ...rest,
+      reasoningContentMode: normalizeAgentReasoningContentMode(key.reasoningContentMode, profile),
       contextLength: inferModelContextLength(
         key.contextLength,
-        key.model,
+        key.defaultModel,
         provider?.name,
-        provider?.apiBaseUrl
+        provider?.apiBaseUrl,
+        provider?.profileId
       ),
       providerName: provider?.displayName || provider?.name,
+      providerProfileId: profile.id,
+      supportedReasoningEfforts: profile.supportedReasoningEfforts,
       maskedApiKey: this.maskApiKey(apiKey)
     }
   }
@@ -1362,12 +1850,25 @@ export class AgentServiceManager {
 
   private toProviderInfo(config: AgentProviderConfig | null): AgentProviderInfo | null {
     if (!config) return null
+    const profile = resolveAgentProviderProfile({
+      profileId: config.profileId,
+      name: config.name,
+      baseUrl: config.baseUrl,
+      model: config.model
+    })
     return {
       name: config.name || 'deepseek',
       configured: Boolean(config.apiKey),
+      profileId: profile.id,
+      profileName: profile.displayName,
       model: config.model,
       baseUrl: config.baseUrl,
       contextLength: config.contextLength,
+      reasoningContentMode: normalizeAgentReasoningContentMode(
+        config.reasoningContentMode,
+        profile
+      ),
+      supportedReasoningEfforts: profile.supportedReasoningEfforts,
       saved: true,
       maskedApiKey: config.apiKey ? this.maskApiKey(config.apiKey) : undefined
     }

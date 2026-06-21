@@ -37,12 +37,15 @@ export const useChatNotificationStore = defineStore('chatNotification', () => {
     const userStore = useUserStore()
     const token = userStore.accessToken
     const proxyUrl = import.meta.env.VITE_API_PROXY_URL?.trim()
+    const apiUrl = import.meta.env.VITE_API_URL?.trim()
     const baseUrl =
       proxyUrl && proxyUrl !== '/'
         ? proxyUrl
-        : window.location.origin.startsWith('http')
+        : apiUrl && apiUrl !== '/'
+          ? apiUrl
+          : window.location.origin.startsWith('http')
           ? window.location.origin
-          : 'http://localhost:8090'
+          : 'http://47.117.90.125:8090'
     const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
     const wsUrl = normalizedBaseUrl.replace(/^http/, 'ws') + '/api/ws'
     return `${wsUrl}${token ? `?token=${encodeURIComponent(token)}` : ''}`

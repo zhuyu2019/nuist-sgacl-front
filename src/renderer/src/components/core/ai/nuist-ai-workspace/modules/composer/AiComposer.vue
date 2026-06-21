@@ -63,7 +63,7 @@
           <div class="action-left">
             <slot name="append" />
             <ElDropdown
-              v-if="showWorkspaceControls"
+              v-if="showWorkspaceSelector"
               trigger="click"
               placement="top-start"
               popper-class="ai-tool-dropdown"
@@ -82,7 +82,11 @@
               <template #dropdown>
                 <ElDropdownMenu class="ai-tool-dropdown-menu">
                   <ElDropdownItem command="__choose__">
-                    <ElTooltip content="为本地工具指定执行目录" placement="right" :show-after="300">
+                    <ElTooltip
+                      content="为当前对话选择项目工作区"
+                      placement="right"
+                      :show-after="300"
+                    >
                       <div class="compact-menu-item">
                         <span class="compact-menu-icon">
                           <NuistSvgIcon icon="ri:folder-open-line" :size="14" />
@@ -91,21 +95,10 @@
                       </div>
                     </ElTooltip>
                   </ElDropdownItem>
-                  <ElDropdownItem v-if="aiSettings.agentWorkspace" command="__clear__">
-                    <ElTooltip content="恢复 Agent 默认目录" placement="right" :show-after="300">
-                      <div class="compact-menu-item">
-                        <span class="compact-menu-icon">
-                          <NuistSvgIcon icon="ri:close-circle-line" :size="14" />
-                        </span>
-                        <span class="compact-menu-title">清空工作区</span>
-                      </div>
-                    </ElTooltip>
-                  </ElDropdownItem>
                   <ElDropdownItem
                     v-for="item in aiSettings.agentWorkspaceHistory"
                     :key="item"
                     :command="item"
-                    :class="{ 'is-active': item === aiSettings.agentWorkspace }"
                   >
                     <ElTooltip :content="item" placement="right" :show-after="300">
                       <div class="compact-menu-item">
@@ -113,12 +106,6 @@
                           <NuistSvgIcon icon="ri:history-line" :size="14" />
                         </span>
                         <span class="compact-menu-title">{{ getWorkspaceName(item) }}</span>
-                        <NuistSvgIcon
-                          v-if="item === aiSettings.agentWorkspace"
-                          icon="ri:check-line"
-                          :size="16"
-                          class="compact-menu-check"
-                        />
                       </div>
                     </ElTooltip>
                   </ElDropdownItem>
@@ -126,7 +113,7 @@
               </template>
             </ElDropdown>
             <ElDropdown
-              v-if="showWorkspaceControls"
+              v-if="showToolControls"
               trigger="click"
               placement="top-start"
               popper-class="ai-tool-dropdown"
@@ -171,75 +158,18 @@
             </ElDropdown>
           </div>
           <div class="action-right">
-            <ElDropdown
-              trigger="click"
-              placement="top-start"
-              @command="(id: string) => (selectedKeyId = id)"
-            >
-              <NuistActionButton
-                :icon="currentKey?.providerName === 'OpenAI' ? 'ri:openai-line' : 'ri:key-2-line'"
-                :text="currentKey?.displayName || currentKey?.model || '选择Key'"
-                :bordered="true"
-                :size="26"
-                :icon-size="13"
-                shape="rounded"
-                :radius="8"
-              />
-              <template #dropdown>
-                <ElDropdownMenu>
-                  <ElDropdownItem
-                    v-for="key in keys"
-                    :key="key.id"
-                    :command="key.id"
-                    :class="{ 'is-active': key.id === selectedKeyId }"
-                  >
-                    <div class="key-option">
-                      <span class="key-name">{{
-                        key.displayName || key.providerName || '未命名'
-                      }}</span>
-                    </div>
-                  </ElDropdownItem>
-                  <ElDropdownItem v-if="keys.length === 0" disabled>
-                    <span class="text-g-400">暂无可用 Key</span>
-                  </ElDropdownItem>
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
-            <ElDropdown
-              trigger="click"
-              placement="top-start"
-              popper-class="ai-tool-dropdown"
-              @command="handleReasoningCommand"
-            >
-              <NuistActionButton
-                :text="reasoningMeta.label"
-                :type="reasoningMeta.type"
-                :bordered="true"
-                :size="26"
-                shape="rounded"
-                :radius="8"
-              />
-              <template #dropdown>
-                <ElDropdownMenu class="ai-tool-dropdown-menu">
-                  <ElDropdownItem
-                    v-for="item in reasoningOptions"
-                    :key="item.value"
-                    :command="item.value"
-                    :class="{ 'is-active': item.value === aiSettings.reasoningEffort }"
-                  >
-                    <div class="reasoning-menu-item">
-                      <span class="reasoning-menu-title">{{ item.label }}</span>
-                      <NuistSvgIcon
-                        v-if="item.value === aiSettings.reasoningEffort"
-                        icon="ri:check-line"
-                        :size="16"
-                        class="compact-menu-check"
-                      />
-                    </div>
-                  </ElDropdownItem>
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
+            <AiModelCascadeButton
+              :keys="keys"
+              :selected-key-id="selectedKeyId"
+              :selected-model="selectedModel"
+              :reasoning-options="reasoningOptions"
+              :reasoning-effort="aiSettings.reasoningEffort"
+              :compact="compact"
+              @select-key="handleApiKeyCommand"
+              @select-model="handleModelCommand"
+              @select-reasoning="handleReasoningCommand"
+            />
+            <AiContextUsageChip :debug="contextUsage" :compact="compact" />
             <NuistActionButton
               v-if="showStop"
               icon="ri:stop-circle-line"
@@ -272,8 +202,14 @@
 
 <script setup lang="ts">
 import NuistActionButton from '@/components/core/widget/nuist-action-button/index.vue'
+import AiContextUsageChip from './AiContextUsageChip.vue'
+import AiModelCascadeButton from './AiModelCascadeButton.vue'
 import { useApiKeys } from '../../composables/core/useApiKeys'
-import { shouldShowWorkspaceControls } from '../../composables/infra/runtime-policy'
+import {
+  resolveExecutionMode,
+  resolveRuntimeToolPolicy,
+  shouldShowWorkspaceControls
+} from '../../composables/infra/runtime-policy'
 import {
   applyCompletion,
   clearAgentCompletionCache,
@@ -293,6 +229,7 @@ import {
 } from '@/store/modules/aiSettings'
 import { getActiveToolPermissionMeta, getToolPermissionOptions } from '@/utils/tool-permission'
 import type { AiContextType, AiRuntimePolicy } from '../../types'
+import type { ChatControllerDebugState } from '../../composables/infra/chat-controller-types'
 import type { InputInstance } from 'element-plus'
 
 defineOptions({ name: 'AiInput' })
@@ -303,11 +240,14 @@ const props = defineProps<{
   compact?: boolean
   contextType?: AiContextType
   runtimePolicy?: AiRuntimePolicy
+  contextUsage?: Partial<ChatControllerDebugState>
+  showWorkspaceSelector?: boolean
 }>()
 
 const emit = defineEmits<{
   send: [text: string]
   stop: []
+  workspaceChange: [workspace: string]
 }>()
 
 const inputRef = ref<InputInstance>()
@@ -329,9 +269,7 @@ interface CompletionScrollbarRef {
 const completionScrollbarRef = ref<CompletionScrollbarRef>()
 const completionScrollPadding = 6
 
-const { keys, selectedKeyId } = useApiKeys()
-
-const currentKey = computed(() => keys.value.find((k) => k.id === selectedKeyId.value))
+const { keys, selectedKeyId, selectedModel } = useApiKeys()
 
 const permissionOptions = getToolPermissionOptions()
 
@@ -343,11 +281,25 @@ const permissionMeta = computed(() => {
   return getActiveToolPermissionMeta(aiSettings.planMode, aiSettings.toolPermissionMode)
 })
 
-const showWorkspaceControls = computed(() => {
-  return shouldShowWorkspaceControls(props.contextType || 'global', {
-    ...props.runtimePolicy,
-    executionMode: aiSettings.executionMode
-  })
+const effectiveRuntimePolicy = computed(() => ({
+  ...props.runtimePolicy,
+  executionMode: props.runtimePolicy?.executionMode || aiSettings.executionMode
+}))
+
+const showToolControls = computed(() => {
+  const contextType = props.contextType || 'global'
+  const policy = effectiveRuntimePolicy.value
+  return (
+    resolveExecutionMode(policy) === 'agent' &&
+    resolveRuntimeToolPolicy(contextType, policy) !== 'none'
+  )
+})
+
+const showWorkspaceSelector = computed(() => {
+  return (
+    props.showWorkspaceSelector === true &&
+    shouldShowWorkspaceControls(props.contextType || 'global', effectiveRuntimePolicy.value)
+  )
 })
 
 const reasoningOptions: Array<{
@@ -357,36 +309,41 @@ const reasoningOptions: Array<{
   type: 'default' | 'primary' | 'success' | 'info'
 }> = [
   {
+    value: 'low',
+    label: 'low',
+    desc: '轻量思考，优先速度',
+    type: 'info'
+  },
+  {
+    value: 'medium',
+    label: 'medium',
+    desc: '均衡思考，适合日常任务',
+    type: 'default'
+  },
+  {
     value: 'high',
     label: 'high',
-    desc: '兼容 low / medium / high，统一按 high 发送',
+    desc: '较强思考，适合复杂任务',
     type: 'primary'
   },
   {
     value: 'max',
     label: 'max',
-    desc: '兼容 xhigh，统一按 max 发送',
+    desc: '最高思考，按供应商能力映射',
     type: 'success'
   }
 ]
-
-const reasoningMeta = computed(() => {
-  return (
-    reasoningOptions.find((item) => item.value === aiSettings.reasoningEffort) ||
-    reasoningOptions[0]
-  )
-})
-
-const workspaceLabel = computed(() => {
-  if (!aiSettings.agentWorkspace) return '工作区'
-  return getWorkspaceName(aiSettings.agentWorkspace)
-})
 
 const visibleCompletionItems = computed(() =>
   filterCompletionItems(completionItems.value, completionTrigger.value?.query || '')
 )
 
 const completionVisible = computed(() => Boolean(completionTrigger.value))
+
+const workspaceLabel = computed(() => {
+  if (!aiSettings.agentWorkspace) return '工作区'
+  return getWorkspaceName(aiSettings.agentWorkspace)
+})
 
 const getWorkspaceName = (path: string) => {
   const normalized = path.replace(/\\/g, '/').replace(/\/$/, '')
@@ -401,22 +358,21 @@ const handleReasoningCommand = (level: ReasoningEffort) => {
   aiSettings.setReasoningEffort(level)
 }
 
+const handleApiKeyCommand = (id: string) => {
+  selectedKeyId.value = id
+}
+
+const handleModelCommand = (model: string) => {
+  selectedModel.value = model
+}
+
 const handleWorkspaceCommand = async (command: string) => {
-  if (command === '__choose__') {
-    const dir = await window.api?.selectDirectory?.()
-    if (dir) {
-      clearAgentCompletionCache()
-      aiSettings.setAgentWorkspace(dir)
-    }
-    return
-  }
-  if (command === '__clear__') {
-    clearAgentCompletionCache()
-    aiSettings.setAgentWorkspace('')
-    return
-  }
+  const workspace = command === '__choose__' ? await window.api?.selectDirectory?.() : command
+  if (!workspace) return
   clearAgentCompletionCache()
-  aiSettings.setAgentWorkspace(command)
+  aiSettings.setExecutionMode('agent')
+  aiSettings.setAgentWorkspace(workspace)
+  emit('workspaceChange', workspace)
 }
 
 const handleSend = () => {
@@ -774,6 +730,40 @@ defineExpose({ setText, inputRef })
         align-items: center;
         gap: 6px;
       }
+
+      .action-left,
+      .action-right {
+        :deep(.el-dropdown) {
+          display: inline-flex;
+          align-items: center;
+          height: 26px;
+          line-height: 1;
+          vertical-align: middle;
+        }
+
+        :deep(.nuist-action-btn) {
+          display: inline-grid;
+          grid-auto-flow: column;
+          grid-auto-columns: max-content;
+          place-items: center;
+          align-content: center;
+          justify-content: center;
+          line-height: 1;
+          vertical-align: middle;
+        }
+
+        :deep(.nuist-action-btn .nuist-svg-icon),
+        :deep(.nuist-action-btn svg) {
+          display: block;
+          flex: 0 0 auto;
+          line-height: 1;
+        }
+
+        :deep(.nuist-action-btn .btn-text) {
+          display: block;
+          line-height: 16px;
+        }
+      }
     }
   }
 
@@ -794,24 +784,7 @@ defineExpose({ setText, inputRef })
 </style>
 
 <style lang="scss">
-.key-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .key-name {
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .key-model {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-}
-
-.el-dropdown-menu__item:has(.compact-menu-item),
-.el-dropdown-menu__item:has(.reasoning-menu-item) {
+.el-dropdown-menu__item:has(.compact-menu-item) {
   height: auto;
   line-height: normal;
   padding: 8px 10px;
@@ -854,20 +827,5 @@ defineExpose({ setText, inputRef })
 .compact-menu-check {
   justify-self: end;
   color: var(--el-color-primary);
-}
-
-.reasoning-menu-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18px;
-  align-items: center;
-  column-gap: 10px;
-  width: 82px;
-}
-
-.reasoning-menu-title {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
-  color: var(--el-text-color-primary);
 }
 </style>

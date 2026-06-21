@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildAssistantReplyStylePrompt,
   buildPromptWithSelection,
   normalizeSendOptions,
+  resolveConversationRuntimePolicy,
   resolveRuntimeMetadata,
   resolveRuntimePolicy,
   resolveRuntimeTools,
@@ -10,14 +12,17 @@ import {
 import { LOCAL_SUBAGENT_TOOL_NAMES } from './tool-metadata'
 
 describe('AI 运行时策略', () => {
-  it('全局对话默认使用全量工具策略', () => {
+  it('全局对话默认关闭工具，避免普通聊天自动获得 Agent 权限', () => {
     expect(resolveRuntimePolicy('global')).toEqual({
-      mode: 'full',
-      executionMode: 'agent',
-      toolPolicy: 'full',
+      mode: 'embedded',
+      executionMode: 'chat',
+      toolPolicy: 'none',
+      skillPolicy: 'none',
+      skillOnly: false,
+      allowedSkills: undefined,
       allowedToolScopes: undefined,
-      deniedToolScopes: undefined,
-      requireUserConfirm: false
+      deniedToolScopes: ['terminal', 'filesystem', 'project', 'task'],
+      requireUserConfirm: true
     })
 
     expect(
@@ -25,28 +30,34 @@ describe('AI 运行时策略', () => {
         toolsEnabled: true,
         allowedTools: ['read_file', 'bash']
       })
-    ).toEqual(['read_file', 'bash'])
+    ).toEqual([])
   })
 
   it('PDF 和 Markdown 面板默认只启用上下文工具', () => {
     expect(resolveRuntimePolicy('pdf')).toMatchObject({
       mode: 'embedded',
       toolPolicy: 'contextual',
-      allowedToolScopes: ['pdf', 'paper', 'backend', 'agent'],
+      skillPolicy: 'contextual',
+      skillOnly: true,
+      allowedSkills: ['nuist-pdf-assistant', 'nuist-notebook'],
+      allowedToolScopes: ['pdf', 'paper', 'backend', 'agent', 'ask'],
       requireUserConfirm: true
     })
     expect(resolveRuntimePolicy('pdf').deniedToolScopes).toContain('terminal')
 
     expect(resolveRuntimeTools('pdf', undefined, { toolsEnabled: true })).toEqual([
       'run_skill',
-      'app_api_get'
+      'app_api_get',
+      'app_api_post',
+      'ask'
     ])
     expect(resolveRuntimePolicy('markdown').allowedToolScopes).toEqual([
       'markdown',
       'notebook',
       'note',
       'backend',
-      'agent'
+      'agent',
+      'ask'
     ])
   })
 
@@ -67,7 +78,9 @@ describe('AI 运行时策略', () => {
     for (const contextType of ['global', 'pdf', 'markdown', 'latex'] as const) {
       expect(resolveRuntimePolicy(contextType, { executionMode: 'chat' })).toMatchObject({
         mode: 'embedded',
-        toolPolicy: 'none'
+        toolPolicy: 'none',
+        skillPolicy: 'none',
+        skillOnly: false
       })
       expect(
         resolveRuntimeTools(
@@ -85,6 +98,61 @@ describe('AI 运行时策略', () => {
     }
   })
 
+  it('全局普通对话会话优先于全局 Agent 设置并关闭工具和 Skill', () => {
+    const policy = resolveConversationRuntimePolicy({
+      contextType: 'global',
+      runtimePolicy: {
+        assistantMode: 'full',
+        toolPolicy: 'full',
+        skillPolicy: 'all'
+      },
+      conversation: {
+        mode: 'chat'
+      },
+      fallbackExecutionMode: 'agent'
+    })
+
+    expect(policy).toMatchObject({
+      assistantMode: 'embedded',
+      executionMode: 'chat',
+      toolPolicy: 'none',
+      skillPolicy: 'none',
+      skillOnly: false
+    })
+    expect(resolveRuntimeTools('global', policy, { toolsEnabled: true, allowedTools: ['run_skill'] })).toEqual([])
+    expect(shouldShowWorkspaceControls('global', policy)).toBe(false)
+  })
+
+  it('全局项目会话按项目工作区保持 Agent 能力', () => {
+    const policy = resolveConversationRuntimePolicy({
+      contextType: 'global',
+      runtimePolicy: {
+        assistantMode: 'full',
+        toolPolicy: 'full',
+        skillPolicy: 'all'
+      },
+      conversation: {
+        mode: 'project',
+        workspace: 'E:\\project\\nuist-sgacl'
+      },
+      fallbackExecutionMode: 'chat'
+    })
+
+    expect(policy).toMatchObject({
+      executionMode: 'agent',
+      assistantMode: 'full',
+      toolPolicy: 'full',
+      skillPolicy: 'all'
+    })
+    expect(shouldShowWorkspaceControls('global', policy)).toBe(true)
+  })
+
+  it('只有聊天执行模式允许自由使用 emoji', () => {
+    expect(buildAssistantReplyStylePrompt({ executionMode: 'chat' })).toBe('')
+    expect(buildAssistantReplyStylePrompt({ executionMode: 'agent' })).toContain('不要使用 emoji')
+    expect(buildAssistantReplyStylePrompt()).toContain('不要使用 emoji')
+  })
+
   it('智能体执行模式按上下文返回不同工具集', () => {
     expect(
       resolveRuntimeTools('global', { executionMode: 'agent' }, {
@@ -95,21 +163,27 @@ describe('AI 运行时策略', () => {
 
     expect(resolveRuntimeTools('pdf', { executionMode: 'agent' }, { toolsEnabled: true })).toEqual([
       'run_skill',
-      'app_api_get'
+      'app_api_get',
+      'app_api_post',
+      'ask'
     ])
     expect(
       resolveRuntimeTools('markdown', { executionMode: 'agent' }, { toolsEnabled: true })
-    ).toEqual(['run_skill', 'app_api_get', 'app_api_post'])
+    ).toEqual(['run_skill', 'app_api_get', 'app_api_post', 'ask'])
     expect(
       resolveRuntimeTools('latex', { executionMode: 'agent' }, { toolsEnabled: true })
-    ).toEqual(['run_skill', 'app_api_get', 'app_api_post', 'lsp_diagnostics'])
+    ).toEqual(['run_skill', 'app_api_get', 'app_api_post', 'ask', 'lsp_diagnostics'])
     expect(resolveRuntimePolicy('latex', { executionMode: 'agent' }).allowedToolScopes).toEqual([
       'latex',
       'diagnostics',
       'backend',
-      'agent'
+      'agent',
+      'ask'
     ])
     expect(resolveRuntimePolicy('latex', { executionMode: 'agent' }).deniedToolScopes).not.toContain(
+      'diagnostics'
+    )
+    expect(resolveRuntimePolicy('latex', { executionMode: 'agent' }).deniedToolScopes).toContain(
       'filesystem'
     )
   })
@@ -117,6 +191,10 @@ describe('AI 运行时策略', () => {
   it('上下文智能体隐藏工作区控制但保留 Skill 工具', () => {
     for (const contextType of ['pdf', 'markdown', 'latex'] as const) {
       expect(shouldShowWorkspaceControls(contextType, { executionMode: 'agent' })).toBe(false)
+      expect(resolveRuntimePolicy(contextType, { executionMode: 'agent' })).toMatchObject({
+        skillPolicy: 'contextual',
+        skillOnly: true
+      })
       expect(
         resolveRuntimeTools(contextType, { executionMode: 'agent' }, { toolsEnabled: true })
       ).toContain('run_skill')
@@ -150,7 +228,7 @@ describe('AI 运行时策略', () => {
         requireUserConfirm: false
       })
     ).toMatchObject({
-      allowedToolScopes: ['markdown', 'notebook', 'note', 'backend', 'agent'],
+      allowedToolScopes: ['markdown', 'notebook', 'note', 'backend', 'agent', 'ask'],
       deniedToolScopes: ['terminal', 'filesystem', 'project', 'task'],
       requireUserConfirm: false
     })

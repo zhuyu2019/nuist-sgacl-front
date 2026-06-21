@@ -1,391 +1,405 @@
 <template>
-  <aside class="local-debug-panel">
-    <div class="debug-header">
-      <div class="debug-title-block">
-        <strong>Agent 运行详情</strong>
-        <span>{{ currentConvId || '未选择会话' }}</span>
+  <aside class="local-debug-panel" :class="{ 'is-standalone': props.layout === 'standalone' }">
+    <div class="debug-sidebar">
+      <div class="debug-header">
+        <div class="debug-title-block">
+          <strong>Agent 运行详情</strong>
+          <span>{{ currentConvId || '未选择会话' }}</span>
+        </div>
+        <div class="debug-header-actions">
+          <ElButton size="small" text @click="copyAll">复制全部</ElButton>
+          <ElButton size="small" text @click="$emit('refresh')">刷新</ElButton>
+        </div>
       </div>
-      <div class="debug-header-actions">
-        <ElButton size="small" text @click="copyAll">复制全部</ElButton>
-        <ElButton size="small" text @click="$emit('refresh')">刷新</ElButton>
+
+      <div class="run-history">
+        <div class="run-history-title">
+          <strong>运行历史</strong>
+          <span>{{ runMessages.length }} 条</span>
+        </div>
+        <ElScrollbar class="run-history-scroll">
+          <div class="run-history-body">
+            <div v-if="runMessages.length === 0" class="empty-tip compact">暂无运行记录</div>
+            <button
+              v-for="run in runMessages"
+              :key="run.id"
+              type="button"
+              :class="[
+                'run-history-item',
+                run.level,
+                { active: selectedRunMessage?.id === run.id }
+              ]"
+              @click="selectRun(run.id)"
+            >
+              <span class="run-status">{{ run.status }}</span>
+              <span class="run-title">{{ run.title }}</span>
+              <span class="run-meta">{{ run.reasoning }}</span>
+              <span class="run-meta">{{ run.tokens }}</span>
+              <span class="run-meta">{{ run.duration }}</span>
+              <span class="run-meta">{{ run.toolCount }} 工具</span>
+              <span class="run-workspace">{{ run.workspace }}</span>
+              <span class="run-time">{{ run.time }}</span>
+            </button>
+          </div>
+        </ElScrollbar>
+      </div>
+
+      <div class="debug-meta">
+        <ElScrollbar class="debug-meta-scroll">
+          <div class="debug-meta-body">
+            <span>messageId: {{ selectedRunMessage?.id || '-' }}</span>
+            <span>runId: {{ selectedRunMeta.runId || '-' }}</span>
+            <span>status: {{ selectedRunStatus }}</span>
+            <span
+              >lastEvent:
+              {{
+                selectedRunEvents[selectedRunEvents.length - 1]?.type ||
+                agentDebug.lastEventType ||
+                '-'
+              }}</span
+            >
+            <span
+              >chunk: {{ selectedRunChunkStats.count }} /
+              {{ selectedRunChunkStats.chars }} chars</span
+            >
+            <span>completed: {{ selectedRunCompletedChars }} chars</span>
+            <span>
+              history: {{ selectedRunMeta.historyMessages ?? agentDebug.historyMessages }} 条 /
+              {{ selectedRunMeta.historyChars ?? agentDebug.historyChars }} chars /
+              {{
+                (selectedRunMeta.maxHistoryRounds ?? agentDebug.historyRounds) === 0
+                  ? '全部'
+                  : `${selectedRunMeta.maxHistoryRounds ?? agentDebug.historyRounds} 轮`
+              }}
+            </span>
+            <span v-if="selectedRunMeta.compactedHistory">
+              compacted: {{ selectedRunMeta.compactedMessages || 0 }} msgs /
+              {{ selectedRunMeta.compactedSummaryChars || 0 }} chars
+            </span>
+            <span>
+              token: {{ selectedRunDisplayUsage.totalTokens || '-' }} total /
+              {{ selectedRunDisplayUsage.promptTokens || '-' }} prompt /
+              {{ selectedRunDisplayUsage.completionTokens || '-' }} completion /
+              {{ selectedRunDisplayUsage.reasoningTokens || '-' }} reasoning
+            </span>
+            <span>
+              cache: hit {{ selectedRunDisplayUsage.cacheHitTokens || 0 }} / miss
+              {{ selectedRunDisplayUsage.cacheMissTokens || 0 }} / write
+              {{ selectedRunDisplayUsage.cacheWriteTokens || 0 }}
+              <template v-if="selectedRunDisplayUsage.cacheHitRatio !== undefined">
+                / {{ (selectedRunDisplayUsage.cacheHitRatio * 100).toFixed(1) }}%
+              </template>
+            </span>
+            <span>
+              context: {{ selectedRunContext.estimatedTokens || '-' }} est
+              <template v-if="selectedRunContext.ratio">
+                / {{ (selectedRunContext.ratio * 100).toFixed(1) }}%
+              </template>
+            </span>
+            <span
+              >reasoning:
+              {{
+                normalizeReasoningLabel(
+                  selectedRunMeta.reasoningEffort || agentDebug.reasoningEffort
+                )
+              }}</span
+            >
+            <span>workspace: {{ selectedRunMeta.workspace || '-' }}</span>
+            <span v-if="selectedRunDuration"
+              >duration: {{ formatDuration(selectedRunDuration) }}</span
+            >
+          </div>
+        </ElScrollbar>
       </div>
     </div>
 
-    <ElScrollbar class="run-overview-scroll">
-      <div class="run-overview">
-        <div v-for="item in overviewItems" :key="item.label" class="overview-item">
-          <span class="overview-value" :class="item.type">{{ item.value }}</span>
-          <span class="overview-label">{{ item.label }}</span>
-        </div>
-      </div>
-    </ElScrollbar>
-
-    <div class="run-history">
-      <div class="run-history-title">
-        <strong>运行历史</strong>
-        <span>{{ runMessages.length }} 条</span>
-      </div>
-      <ElScrollbar class="run-history-scroll">
-        <div class="run-history-body">
-          <div v-if="runMessages.length === 0" class="empty-tip compact">暂无运行记录</div>
-          <button
-            v-for="run in runMessages"
-            :key="run.id"
-            type="button"
-            :class="['run-history-item', run.level, { active: selectedRunMessage?.id === run.id }]"
-            @click="selectRun(run.id)"
-          >
-            <span class="run-status">{{ run.status }}</span>
-            <span class="run-title">{{ run.title }}</span>
-            <span class="run-meta">{{ run.reasoning }}</span>
-            <span class="run-meta">{{ run.tokens }}</span>
-            <span class="run-meta">{{ run.duration }}</span>
-            <span class="run-meta">{{ run.toolCount }} 工具</span>
-            <span class="run-workspace">{{ run.workspace }}</span>
-            <span class="run-time">{{ run.time }}</span>
-          </button>
+    <div class="debug-main">
+      <ElScrollbar class="run-overview-scroll">
+        <div class="run-overview">
+          <div v-for="item in overviewItems" :key="item.label" class="overview-item">
+            <span class="overview-value" :class="item.type">{{ item.value }}</span>
+            <span class="overview-label">{{ item.label }}</span>
+          </div>
         </div>
       </ElScrollbar>
-    </div>
 
-    <div class="debug-meta">
-      <ElScrollbar class="debug-meta-scroll">
-        <div class="debug-meta-body">
-          <span>messageId: {{ selectedRunMessage?.id || '-' }}</span>
-          <span>runId: {{ selectedRunMeta.runId || '-' }}</span>
-          <span>status: {{ selectedRunStatus }}</span>
-          <span
-            >lastEvent:
-            {{
-              selectedRunEvents[selectedRunEvents.length - 1]?.type ||
-              agentDebug.lastEventType ||
-              '-'
-            }}</span
-          >
-          <span
-            >chunk: {{ selectedRunChunkStats.count }} /
-            {{ selectedRunChunkStats.chars }} chars</span
-          >
-          <span>completed: {{ selectedRunCompletedChars }} chars</span>
-          <span>
-            history: {{ selectedRunMeta.historyMessages ?? agentDebug.historyMessages }} 条 /
-            {{ selectedRunMeta.historyChars ?? agentDebug.historyChars }} chars /
-            {{
-              (selectedRunMeta.maxHistoryRounds ?? agentDebug.historyRounds) === 0
-                ? '全部'
-                : `${selectedRunMeta.maxHistoryRounds ?? agentDebug.historyRounds} 轮`
-            }}
-          </span>
-          <span v-if="selectedRunMeta.compactedHistory">
-            compacted: {{ selectedRunMeta.compactedMessages || 0 }} msgs /
-            {{ selectedRunMeta.compactedSummaryChars || 0 }} chars
-          </span>
-          <span>
-            token: {{ selectedRunDisplayUsage.totalTokens || '-' }} total /
-            {{ selectedRunDisplayUsage.promptTokens || '-' }} prompt /
-            {{ selectedRunDisplayUsage.completionTokens || '-' }} completion /
-            {{ selectedRunDisplayUsage.reasoningTokens || '-' }} reasoning
-          </span>
-          <span>
-            cache: hit {{ selectedRunDisplayUsage.cacheHitTokens || 0 }} / miss
-            {{ selectedRunDisplayUsage.cacheMissTokens || 0 }} / write
-            {{ selectedRunDisplayUsage.cacheWriteTokens || 0 }}
-            <template v-if="selectedRunDisplayUsage.cacheHitRatio !== undefined">
-              / {{ (selectedRunDisplayUsage.cacheHitRatio * 100).toFixed(1) }}%
-            </template>
-          </span>
-          <span>
-            context: {{ selectedRunContext.estimatedTokens || '-' }} est
-            <template v-if="selectedRunContext.ratio">
-              / {{ (selectedRunContext.ratio * 100).toFixed(1) }}%
-            </template>
-          </span>
-          <span
-            >reasoning:
-            {{
-              normalizeReasoningLabel(selectedRunMeta.reasoningEffort || agentDebug.reasoningEffort)
-            }}</span
-          >
-          <span>workspace: {{ selectedRunMeta.workspace || '-' }}</span>
-          <span v-if="selectedRunDuration"
-            >duration: {{ formatDuration(selectedRunDuration) }}</span
-          >
-        </div>
-      </ElScrollbar>
-    </div>
+      <div class="event-filters">
+        <button
+          v-for="item in filters"
+          :key="item.key"
+          type="button"
+          :class="['filter-btn', { active: activeFilter === item.key }]"
+          @click="activeFilter = item.key"
+        >
+          {{ item.label }}
+        </button>
+        <span class="filter-spacer" />
+        <ElButton size="small" text @click="copyEvents">复制事件</ElButton>
+        <ElButton size="small" text @click="copyTools">复制工具</ElButton>
+        <ElButton size="small" text @click="copySave">复制保存</ElButton>
+      </div>
 
-    <div class="event-filters">
-      <button
-        v-for="item in filters"
-        :key="item.key"
-        type="button"
-        :class="['filter-btn', { active: activeFilter === item.key }]"
-        @click="activeFilter = item.key"
-      >
-        {{ item.label }}
-      </button>
-      <span class="filter-spacer" />
-      <ElButton size="small" text @click="copyEvents">复制事件</ElButton>
-      <ElButton size="small" text @click="copyTools">复制工具</ElButton>
-      <ElButton size="small" text @click="copySave">复制保存</ElButton>
-    </div>
-
-    <div class="debug-sections">
-      <ElScrollbar
-        class="debug-sections-scroll"
-        wrap-class="debug-sections-wrap"
-        view-class="debug-sections-view"
-      >
-        <div class="debug-sections-grid">
-          <section class="debug-section">
-            <h4>运行事件</h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div v-if="filteredEvents.length === 0" class="empty-tip">暂无匹配事件</div>
-                <div
-                  v-for="(event, index) in filteredEvents"
-                  :key="`${event.type}-${index}`"
-                  :class="['debug-card', 'event', eventLevel(event)]"
-                >
-                  <div class="debug-card-title">
-                    <span>{{ eventTitle(event) }}</span>
-                    <code>{{ event.type }}</code>
-                  </div>
-                  <p v-if="eventMeta(event)">{{ eventMeta(event) }}</p>
-                  <p>{{ eventPreview(event) }}</p>
-                  <div v-if="isErrorEvent(event)" class="debug-card-actions">
-                    <ElButton
-                      size="small"
-                      text
-                      @click="emit('continueFromTrace', buildEventContinuePayload(event))"
-                    >
-                      从这里继续
-                    </ElButton>
+      <div class="debug-sections">
+        <ElScrollbar
+          class="debug-sections-scroll"
+          wrap-class="debug-sections-wrap"
+          view-class="debug-sections-view"
+        >
+          <div class="debug-sections-grid">
+            <section class="debug-section">
+              <h4>运行事件</h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div v-if="filteredEvents.length === 0" class="empty-tip">暂无匹配事件</div>
+                  <div
+                    v-for="(event, index) in filteredEvents"
+                    :key="`${event.type}-${index}`"
+                    :class="['debug-card', 'event', eventLevel(event)]"
+                  >
+                    <div class="debug-card-title">
+                      <span>{{ eventTitle(event) }}</span>
+                      <code>{{ event.type }}</code>
+                    </div>
+                    <p v-if="eventMeta(event)">{{ eventMeta(event) }}</p>
+                    <p>{{ eventPreview(event) }}</p>
+                    <div v-if="isErrorEvent(event)" class="debug-card-actions">
+                      <ElButton
+                        size="small"
+                        text
+                        @click="emit('continueFromTrace', buildEventContinuePayload(event))"
+                      >
+                        从这里继续
+                      </ElButton>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </ElScrollbar>
-          </section>
+              </DebugSectionScroller>
+            </section>
 
-          <section class="debug-section">
-            <h4>工具与终端</h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div v-if="toolDetails.length === 0" class="empty-tip">暂无工具调用</div>
-                <div
-                  v-for="item in toolDetails"
-                  :key="item.id"
-                  :class="['debug-card', 'tool-detail', item.level]"
-                >
-                  <div class="debug-card-title">
-                    <span>{{ item.title }}</span>
-                    <code>{{ item.status }}</code>
-                  </div>
-                  <p v-if="item.command">command: {{ item.command }}</p>
-                  <p v-if="item.workdir">workdir: {{ item.workdir }}</p>
-                  <p v-if="item.exitCode !== undefined && item.exitCode !== null">
-                    exit: {{ item.exitCode }}
-                  </p>
-                  <p v-if="item.path">path: {{ item.path }}</p>
-                  <p v-if="item.readOnly !== undefined">
-                    access: {{ item.readOnly ? 'readOnly' : 'write' }}
-                  </p>
-                  <p v-if="item.parentCallId">parent: {{ item.parentCallId }}</p>
-                  <p v-if="item.subCallCount">subCalls: {{ item.subCallCount }}</p>
-                  <p v-if="item.stdout">stdout: {{ preview(item.stdout, 180) }}</p>
-                  <p v-if="item.stderr">stderr: {{ preview(item.stderr, 180) }}</p>
-                  <p v-if="item.result">result: {{ preview(item.result, 180) }}</p>
-                  <div v-if="structuredToolResult(item)" class="structured-result">
-                    <template v-if="structuredToolResult(item)?.kind === 'list'">
-                      <div class="result-summary">
-                        {{ structuredToolResult(item)?.path }} ·
-                        {{ structuredToolResult(item)?.entries?.length || 0 }} 项
-                        <span v-if="structuredToolResult(item)?.truncated"> · 已截断</span>
-                      </div>
-                      <div
-                        v-for="entry in structuredToolResult(item)?.entries"
-                        :key="entry.path"
-                        class="result-row"
-                      >
-                        <span :class="['result-type', entry.type]">{{
-                          entry.type === 'directory' ? 'DIR' : 'FILE'
-                        }}</span>
-                        <span class="result-path">{{ entry.path }}</span>
-                      </div>
-                    </template>
-                    <template v-else-if="structuredToolResult(item)?.kind === 'search'">
-                      <div class="result-summary">
-                        {{ structuredToolResult(item)?.query }} ·
-                        {{ structuredToolResult(item)?.matches?.length || 0 }} 条匹配
-                        <span v-if="structuredToolResult(item)?.truncated"> · 已截断</span>
-                      </div>
-                      <div
-                        v-for="match in structuredToolResult(item)?.matches"
-                        :key="`${match.path}-${match.line || ''}`"
-                        class="result-row"
-                      >
-                        <span class="result-type file">MATCH</span>
-                        <span class="result-path"
-                          >{{ match.path }}{{ match.line ? `:${match.line}` : '' }}</span
+            <section class="debug-section">
+              <h4>工具与终端</h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div v-if="toolDetails.length === 0" class="empty-tip">暂无工具调用</div>
+                  <div
+                    v-for="item in toolDetails"
+                    :key="item.id"
+                    :class="['debug-card', 'tool-detail', item.level]"
+                  >
+                    <div class="debug-card-title">
+                      <span>{{ item.title }}</span>
+                      <code>{{ item.status }}</code>
+                    </div>
+                    <p v-if="item.command">command: {{ item.command }}</p>
+                    <p v-if="item.workdir">workdir: {{ item.workdir }}</p>
+                    <p v-if="item.exitCode !== undefined && item.exitCode !== null">
+                      exit: {{ item.exitCode }}
+                    </p>
+                    <p v-if="item.path">path: {{ item.path }}</p>
+                    <p v-if="item.readOnly !== undefined">
+                      access: {{ item.readOnly ? 'readOnly' : 'write' }}
+                    </p>
+                    <p v-if="item.parentCallId">parent: {{ item.parentCallId }}</p>
+                    <p v-if="item.subCallCount">subCalls: {{ item.subCallCount }}</p>
+                    <p v-if="item.stdout">stdout: {{ preview(item.stdout, 180) }}</p>
+                    <p v-if="item.stderr">stderr: {{ preview(item.stderr, 180) }}</p>
+                    <p v-if="item.result">result: {{ preview(item.result, 180) }}</p>
+                    <div v-if="structuredToolResult(item)" class="structured-result">
+                      <template v-if="structuredToolResult(item)?.kind === 'list'">
+                        <div class="result-summary">
+                          {{ structuredToolResult(item)?.path }} ·
+                          {{ structuredToolResult(item)?.entries?.length || 0 }} 项
+                          <span v-if="structuredToolResult(item)?.truncated"> · 已截断</span>
+                        </div>
+                        <div
+                          v-for="entry in structuredToolResult(item)?.entries"
+                          :key="entry.path"
+                          class="result-row"
                         >
-                        <small v-if="match.preview">{{ match.preview }}</small>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <div class="result-summary">{{ structuredToolResult(item)?.summary }}</div>
-                      <ElScrollbar
-                        v-if="structuredToolResult(item)?.content"
-                        class="result-preview-scroll"
-                        max-height="120px"
+                          <span :class="['result-type', entry.type]">{{
+                            entry.type === 'directory' ? 'DIR' : 'FILE'
+                          }}</span>
+                          <span class="result-path">{{ entry.path }}</span>
+                        </div>
+                      </template>
+                      <template v-else-if="structuredToolResult(item)?.kind === 'search'">
+                        <div class="result-summary">
+                          {{ structuredToolResult(item)?.query }} ·
+                          {{ structuredToolResult(item)?.matches?.length || 0 }} 条匹配
+                          <span v-if="structuredToolResult(item)?.truncated"> · 已截断</span>
+                        </div>
+                        <div
+                          v-for="match in structuredToolResult(item)?.matches"
+                          :key="`${match.path}-${match.line || ''}`"
+                          class="result-row"
+                        >
+                          <span class="result-type file">MATCH</span>
+                          <span class="result-path"
+                            >{{ match.path }}{{ match.line ? `:${match.line}` : '' }}</span
+                          >
+                          <small v-if="match.preview">{{ match.preview }}</small>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div class="result-summary">{{ structuredToolResult(item)?.summary }}</div>
+                        <ElScrollbar
+                          v-if="structuredToolResult(item)?.content"
+                          class="result-preview-scroll"
+                          max-height="120px"
+                        >
+                          <pre class="result-preview">{{
+                            structuredToolResult(item)?.content
+                          }}</pre>
+                        </ElScrollbar>
+                      </template>
+                    </div>
+                    <div class="debug-card-actions">
+                      <ElButton
+                        size="small"
+                        text
+                        @click="emit('retryTool', buildToolRetryPayload(item))"
                       >
-                        <pre class="result-preview">{{
-                          structuredToolResult(item)?.content
-                        }}</pre>
-                      </ElScrollbar>
-                    </template>
-                  </div>
-                  <div class="debug-card-actions">
-                    <ElButton
-                      size="small"
-                      text
-                      @click="emit('retryTool', buildToolRetryPayload(item))"
-                    >
-                      重新执行
-                    </ElButton>
-                    <ElButton
-                      size="small"
-                      text
-                      @click="emit('continueFromTrace', buildToolContinuePayload(item))"
-                    >
-                      从这里继续
-                    </ElButton>
+                        重新执行
+                      </ElButton>
+                      <ElButton
+                        size="small"
+                        text
+                        @click="emit('continueFromTrace', buildToolContinuePayload(item))"
+                      >
+                        从这里继续
+                      </ElButton>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </ElScrollbar>
-          </section>
+              </DebugSectionScroller>
+            </section>
 
-          <section class="debug-section">
-            <h4>成本与缓存 <small>{{ selectedUsageRounds.length }} 轮</small></h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div class="debug-card usage-summary">
-                  <div class="debug-card-title">
-                    <span>Usage 总览</span>
-                    <code>{{ formatCacheRatio(selectedRunDisplayUsage.cacheHitRatio) }}</code>
+            <section class="debug-section">
+              <h4>
+                成本与缓存 <small>{{ selectedUsageRounds.length }} 轮</small>
+              </h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div class="debug-card usage-summary">
+                    <div class="debug-card-title">
+                      <span>Usage 总览</span>
+                      <code>{{ formatCacheRatio(selectedRunDisplayUsage.cacheHitRatio) }}</code>
+                    </div>
+                    <p>
+                      prompt {{ selectedRunDisplayUsage.promptTokens || 0 }} / completion
+                      {{ selectedRunDisplayUsage.completionTokens || 0 }} / reasoning
+                      {{ selectedRunDisplayUsage.reasoningTokens || 0 }} / total
+                      {{ selectedRunDisplayUsage.totalTokens || 0 }}
+                    </p>
+                    <p>
+                      cache hit {{ selectedRunDisplayUsage.cacheHitTokens || 0 }} / miss
+                      {{ selectedRunDisplayUsage.cacheMissTokens || 0 }} / write
+                      {{ selectedRunDisplayUsage.cacheWriteTokens || 0 }}
+                    </p>
                   </div>
-                  <p>
-                    prompt {{ selectedRunDisplayUsage.promptTokens || 0 }} / completion
-                    {{ selectedRunDisplayUsage.completionTokens || 0 }} / reasoning
-                    {{ selectedRunDisplayUsage.reasoningTokens || 0 }} / total
-                    {{ selectedRunDisplayUsage.totalTokens || 0 }}
-                  </p>
-                  <p>
-                    cache hit {{ selectedRunDisplayUsage.cacheHitTokens || 0 }} / miss
-                    {{ selectedRunDisplayUsage.cacheMissTokens || 0 }} / write
-                    {{ selectedRunDisplayUsage.cacheWriteTokens || 0 }}
-                  </p>
-                </div>
-                <div v-if="selectedUsageRounds.length === 0" class="empty-tip">暂无 usage 事件</div>
-                <div
-                  v-for="item in selectedUsageRounds"
-                  :key="item.id"
-                  class="debug-card usage-round"
-                >
-                  <div class="debug-card-title">
-                    <span>第 {{ item.roundLabel }} 轮</span>
-                    <code>{{ formatCacheRatio(item.cacheHitRatio) }}</code>
+                  <div v-if="selectedUsageRounds.length === 0" class="empty-tip">
+                    暂无 usage 事件
                   </div>
-                  <p>
-                    prompt {{ item.promptTokens }} / completion {{ item.completionTokens }} /
-                    reasoning {{ item.reasoningTokens }} / total {{ item.totalTokens }}
-                  </p>
-                  <p>
-                    cache hit {{ item.cacheHitTokens }} / miss {{ item.cacheMissTokens }} / write
-                    {{ item.cacheWriteTokens }}
-                  </p>
-                  <p v-if="item.contextTokens">
-                    context {{ item.contextTokens }} est
-                    <template v-if="item.contextRatio">
-                      / {{ (item.contextRatio * 100).toFixed(1) }}%
-                    </template>
-                  </p>
-                  <p v-if="item.parentCallId">parent: {{ item.parentCallId }}</p>
-                </div>
-                <div v-if="selectedCompactions.length" class="usage-subtitle">压缩记录</div>
-                <div
-                  v-for="item in selectedCompactions"
-                  :key="item.id"
-                  class="debug-card usage-compaction"
-                >
-                  <div class="debug-card-title">
-                    <span>{{ item.title }}</span>
-                    <code>{{ item.deltaLabel }}</code>
+                  <div
+                    v-for="item in selectedUsageRounds"
+                    :key="item.id"
+                    class="debug-card usage-round"
+                  >
+                    <div class="debug-card-title">
+                      <span>第 {{ item.roundLabel }} 轮</span>
+                      <code>{{ formatCacheRatio(item.cacheHitRatio) }}</code>
+                    </div>
+                    <p>
+                      prompt {{ item.promptTokens }} / completion {{ item.completionTokens }} /
+                      reasoning {{ item.reasoningTokens }} / total {{ item.totalTokens }}
+                    </p>
+                    <p>
+                      cache hit {{ item.cacheHitTokens }} / miss {{ item.cacheMissTokens }} / write
+                      {{ item.cacheWriteTokens }}
+                    </p>
+                    <p v-if="item.contextTokens">
+                      context {{ item.contextTokens }} est
+                      <template v-if="item.contextRatio">
+                        / {{ (item.contextRatio * 100).toFixed(1) }}%
+                      </template>
+                    </p>
+                    <p v-if="item.parentCallId">parent: {{ item.parentCallId }}</p>
                   </div>
-                  <p>
-                    before {{ item.beforeTokens }} / after {{ item.afterTokens }} / saved
-                    {{ item.savedTokens }}
-                  </p>
-                  <p v-if="item.summary">summary: {{ item.summary }}</p>
+                  <div v-if="selectedCompactions.length" class="usage-subtitle">压缩记录</div>
+                  <div
+                    v-for="item in selectedCompactions"
+                    :key="item.id"
+                    class="debug-card usage-compaction"
+                  >
+                    <div class="debug-card-title">
+                      <span>{{ item.title }}</span>
+                      <code>{{ item.deltaLabel }}</code>
+                    </div>
+                    <p>
+                      before {{ item.beforeTokens }} / after {{ item.afterTokens }} / saved
+                      {{ item.savedTokens }}
+                    </p>
+                    <p v-if="item.summary">summary: {{ item.summary }}</p>
+                  </div>
                 </div>
-              </div>
-            </ElScrollbar>
-          </section>
+              </DebugSectionScroller>
+            </section>
 
-          <section class="debug-section">
-            <h4>保存链路 <small>全局最近一次保存</small></h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div class="debug-card save" :class="{ error: saveDebug.error }">
-                  <p>
-                    save: #{{ saveDebug.attempt }} {{ saveDebug.reason || '-' }}
-                    {{ saveDebug.running ? '保存中' : saveDebug.finishedAt || '-' }}
-                  </p>
-                  <p>
-                    payload({{ saveDebug.payloadCount }}): {{ saveDebug.payloadSummary || '-' }}
-                  </p>
-                  <p>result({{ saveDebug.resultCount }}): {{ saveDebug.resultSummary || '-' }}</p>
-                  <p v-if="saveDebug.error">error: {{ saveDebug.error }}</p>
-                </div>
-              </div>
-            </ElScrollbar>
-          </section>
-
-          <section class="debug-section">
-            <h4>内存消息</h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div v-for="msg in messages" :key="msg.id" class="debug-card">
-                  <div class="debug-card-title">
-                    <span>{{ msg.role }}</span>
-                    <code>{{ msg.id }}</code>
+            <section class="debug-section">
+              <h4>保存链路 <small>全局最近一次保存</small></h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div class="debug-card save" :class="{ error: saveDebug.error }">
+                    <p>
+                      save: #{{ saveDebug.attempt }} {{ saveDebug.reason || '-' }}
+                      {{ saveDebug.running ? '保存中' : saveDebug.finishedAt || '-' }}
+                    </p>
+                    <p>
+                      payload({{ saveDebug.payloadCount }}): {{ saveDebug.payloadSummary || '-' }}
+                    </p>
+                    <p>result({{ saveDebug.resultCount }}): {{ saveDebug.resultSummary || '-' }}</p>
+                    <p v-if="saveDebug.error">error: {{ saveDebug.error }}</p>
                   </div>
-                  <p>conv: {{ msg.conversationId }}</p>
-                  <p>content({{ (msg.content || '').length }}): {{ preview(msg.content) }}</p>
-                  <p>segments: {{ msg.segments?.length || 0 }}</p>
                 </div>
-              </div>
-            </ElScrollbar>
-          </section>
+              </DebugSectionScroller>
+            </section>
 
-          <section class="debug-section">
-            <h4>本地已保存</h4>
-            <ElScrollbar class="debug-section-scroll">
-              <div class="debug-section-body">
-                <div v-for="msg in localMessages" :key="msg.id" class="debug-card saved">
-                  <div class="debug-card-title">
-                    <span>{{ msg.role }}</span>
-                    <code>{{ msg.id }}</code>
+            <section class="debug-section">
+              <h4>内存消息</h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div v-for="msg in messages" :key="msg.id" class="debug-card">
+                    <div class="debug-card-title">
+                      <span>{{ msg.role }}</span>
+                      <code>{{ msg.id }}</code>
+                    </div>
+                    <p>conv: {{ msg.conversationId }}</p>
+                    <p>content({{ (msg.content || '').length }}): {{ preview(msg.content) }}</p>
+                    <p>segments: {{ msg.segments?.length || 0 }}</p>
                   </div>
-                  <p>conv: {{ msg.conversationId }}</p>
-                  <p>content({{ (msg.content || '').length }}): {{ preview(msg.content) }}</p>
-                  <p>segments: {{ Array.isArray(msg.segments) ? msg.segments.length : 0 }}</p>
                 </div>
-              </div>
-            </ElScrollbar>
-          </section>
-        </div>
-      </ElScrollbar>
+              </DebugSectionScroller>
+            </section>
+
+            <section class="debug-section">
+              <h4>本地已保存</h4>
+              <DebugSectionScroller>
+                <div class="debug-section-body">
+                  <div v-for="msg in localMessages" :key="msg.id" class="debug-card saved">
+                    <div class="debug-card-title">
+                      <span>{{ msg.role }}</span>
+                      <code>{{ msg.id }}</code>
+                    </div>
+                    <p>conv: {{ msg.conversationId }}</p>
+                    <p>content({{ (msg.content || '').length }}): {{ preview(msg.content) }}</p>
+                    <p>segments: {{ Array.isArray(msg.segments) ? msg.segments.length : 0 }}</p>
+                  </div>
+                </div>
+              </DebugSectionScroller>
+            </section>
+          </div>
+        </ElScrollbar>
+      </div>
     </div>
   </aside>
 </template>
@@ -394,6 +408,13 @@
 import { getMessageTokenUsage, normalizeMessageUsage } from '../../composables/infra/message-usage'
 
 defineOptions({ name: 'LocalDebugPanel' })
+
+const DebugSectionScroller = defineComponent({
+  name: 'DebugSectionScroller',
+  setup(_, { slots }) {
+    return () => h(ElScrollbar, { class: 'debug-section-scroll' }, slots.default?.())
+  }
+})
 
 type FilterKey = 'all' | 'model' | 'tool' | 'approval' | 'terminal' | 'error'
 type DetailLevel = '' | 'success' | 'warning' | 'error' | 'running'
@@ -431,6 +452,7 @@ interface ToolDetail {
 }
 
 interface Props {
+  layout?: 'embedded' | 'standalone'
   currentConvId: string
   streamingId: string
   messages: any[]
@@ -467,7 +489,9 @@ interface Props {
   }
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  layout: 'embedded'
+})
 const emit = defineEmits<{
   refresh: []
   hydrateRun: [messageId: string]
@@ -1155,7 +1179,14 @@ const eventLevel = (event: any) => {
 
 const eventMeta = (event: any) => {
   const data = eventData(event)
-  const parts = [data.level, data.name, data.callId, data.approvalId, data.runId, data.archive].filter(Boolean)
+  const parts = [
+    data.level,
+    data.name,
+    data.callId,
+    data.approvalId,
+    data.runId,
+    data.archive
+  ].filter(Boolean)
   return parts.join(' · ')
 }
 
@@ -1822,6 +1853,11 @@ const preview = (value: unknown, max = 120) => {
   white-space: pre-wrap;
 }
 
+.debug-sidebar,
+.debug-main {
+  display: contents;
+}
+
 .local-debug-panel {
   display: grid;
   flex: 0 0 var(--ai-chat-debug-height, 300px);
@@ -2097,9 +2133,313 @@ const preview = (value: unknown, max = 120) => {
   padding: 8px;
 }
 
-.local-debug-panel {
-  height: var(--ai-chat-debug-height, 300px);
-  grid-template-rows: 66px minmax(0, 1fr);
+.local-debug-panel.is-standalone {
+  grid-template-rows: 1fr;
+  grid-template-columns: clamp(300px, 28vw, 360px) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  border-top: 0;
+  border-left: 0;
+  box-shadow: none;
+}
+
+.local-debug-panel.is-standalone .debug-sidebar,
+.local-debug-panel.is-standalone .debug-main {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+
+.local-debug-panel.is-standalone .debug-sidebar {
+  grid-row: 1;
+  grid-column: 1;
+  grid-template-rows: auto minmax(120px, 22vh) minmax(0, 1fr);
+  border-right: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .debug-main {
+  grid-row: 1;
+  grid-column: 2;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.local-debug-panel.is-standalone .debug-header {
+  grid-row: 1;
+  grid-column: 1;
+  border-right: 0;
+}
+
+.local-debug-panel.is-standalone .run-history {
+  grid-row: 2;
+  grid-column: 1;
+  border-right: 0;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .debug-meta {
+  grid-row: 3;
+  grid-column: 1;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.local-debug-panel.is-standalone .debug-meta-body {
+  gap: 4px;
+}
+
+.local-debug-panel.is-standalone .debug-meta span {
+  padding: 5px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  border-radius: 0;
+}
+
+.local-debug-panel.is-standalone .run-overview-scroll {
+  grid-row: 1;
+  grid-column: 1;
+  height: auto;
+}
+
+.local-debug-panel.is-standalone .event-filters {
+  grid-row: 2;
+  grid-column: 1;
+  align-self: stretch;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .debug-sections {
+  grid-row: 3;
+  grid-column: 1;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  margin-top: 0;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll :deep(.debug-sections-wrap) {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll :deep(.debug-sections-view) {
+  width: 100%;
+  min-height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-sections-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, auto);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.local-debug-panel.is-standalone .debug-section:first-child {
+  grid-row: auto;
+}
+
+.local-debug-panel.is-standalone .debug-section {
+  display: flex;
+  flex-direction: column;
+  height: min(320px, 36vh);
+  min-height: 0;
+  margin-right: 12px;
+}
+
+.local-debug-panel.is-standalone .debug-section:nth-child(1) {
+  min-height: 320px;
+}
+
+.local-debug-panel.is-standalone .debug-section:nth-child(2) {
+  min-height: 220px;
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll :deep(.el-scrollbar__wrap) {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll :deep(.el-scrollbar__view) {
+  width: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-section:nth-child(1) .debug-section-scroll {
+  max-height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-section:nth-child(2) .debug-section-scroll {
+  max-height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-section:nth-child(n + 4) .debug-section-scroll {
+  max-height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-section-body > .empty-tip {
+  display: grid;
+  min-height: 120px;
+  place-items: center;
+}
+
+.local-debug-panel.is-standalone .run-overview-scroll :deep(.el-scrollbar__view) {
+  min-width: 0;
+}
+
+.local-debug-panel.is-standalone .run-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  min-width: 0;
+  height: auto;
+  padding: 10px 12px;
+}
+
+.local-debug-panel.is-standalone .overview-item {
+  flex: initial;
+}
+
+.local-debug-panel.is-standalone .debug-meta-scroll :deep(.el-scrollbar__wrap),
+.local-debug-panel.is-standalone .run-history-scroll :deep(.el-scrollbar__wrap) {
+  height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-card,
+.local-debug-panel.is-standalone .structured-result,
+.local-debug-panel.is-standalone .result-summary,
+.local-debug-panel.is-standalone .result-row,
+.local-debug-panel.is-standalone .result-preview-scroll,
+.local-debug-panel.is-standalone .result-preview {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-card {
+  overflow: hidden;
+}
+
+.local-debug-panel.is-standalone .debug-card p,
+.local-debug-panel.is-standalone .result-summary,
+.local-debug-panel.is-standalone .result-row small,
+.local-debug-panel.is-standalone .result-preview {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.local-debug-panel.is-standalone .result-row small {
+  white-space: normal;
+}
+
+.local-debug-panel.is-standalone .result-preview {
+  max-height: none;
+  padding: 6px 8px;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+
+.local-debug-panel.is-standalone .debug-card p {
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.local-debug-panel.is-standalone .debug-card-title {
+  font-size: 12px;
+}
+
+@media (min-width: 1181px) and (min-aspect-ratio: 5/4) {
+  .local-debug-panel.is-standalone .debug-sections-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+    grid-auto-rows: minmax(180px, auto);
+  }
+
+  .local-debug-panel.is-standalone .debug-section:nth-child(1) {
+    grid-row: span 2;
+    min-height: 360px;
+  }
+
+  .local-debug-panel.is-standalone .debug-section:nth-child(2),
+  .local-debug-panel.is-standalone .debug-section:nth-child(3) {
+    min-height: 220px;
+  }
+
+  .local-debug-panel.is-standalone .debug-section:nth-child(4),
+  .local-debug-panel.is-standalone .debug-section:nth-child(5),
+  .local-debug-panel.is-standalone .debug-section:nth-child(6) {
+    min-height: 180px;
+  }
+
+  .local-debug-panel.is-standalone .debug-section:nth-child(1) .debug-section-scroll {
+    max-height: 100%;
+  }
+
+  .local-debug-panel.is-standalone .debug-section:nth-child(2) .debug-section-scroll,
+  .local-debug-panel.is-standalone .debug-section:nth-child(3) .debug-section-scroll {
+    max-height: 100%;
+  }
+}
+
+@media (max-width: 1180px) {
+  .local-debug-panel.is-standalone {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .debug-sections-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 861px) and (max-aspect-ratio: 5/4) {
+  .local-debug-panel.is-standalone {
+    grid-template-columns: clamp(280px, 32vw, 340px) minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .debug-sections-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .local-debug-panel.is-standalone {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(220px, 34vh) minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .debug-sidebar {
+    grid-row: 1;
+    grid-column: 1;
+    grid-template-rows: auto minmax(88px, 1fr);
+    border-right: 0;
+    border-bottom: 1px solid var(--el-border-color-extra-light);
+  }
+
+  .local-debug-panel.is-standalone .debug-meta {
+    display: none;
+  }
+
+  .local-debug-panel.is-standalone .debug-main {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .local-debug-panel.is-standalone .filter-spacer {
+    display: none;
+  }
+
+  .local-debug-panel.is-standalone .event-filters,
+  .local-debug-panel.is-standalone .debug-card-actions {
+    justify-content: flex-start;
+  }
 }
 
 .debug-header {
@@ -2289,5 +2629,390 @@ const preview = (value: unknown, max = 120) => {
   padding: 6px 8px;
   overflow: visible;
   white-space: pre-wrap;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll :deep(.debug-sections-wrap) {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.local-debug-panel.is-standalone {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: clamp(300px, 24vw, 380px) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+}
+
+.local-debug-panel.is-standalone .debug-sidebar,
+.local-debug-panel.is-standalone .debug-main {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.local-debug-panel.is-standalone .debug-sidebar {
+  grid-row: 1;
+  grid-column: 1;
+  grid-template-rows: auto clamp(132px, 20vh, 260px) minmax(0, 1fr);
+  border-right: 1px solid var(--el-border-color-extra-light);
+  border-bottom: 0;
+}
+
+.local-debug-panel.is-standalone .debug-main {
+  grid-row: 1;
+  grid-column: 2;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.local-debug-panel.is-standalone .debug-header,
+.local-debug-panel.is-standalone .run-history,
+.local-debug-panel.is-standalone .debug-meta,
+.local-debug-panel.is-standalone .run-overview-scroll,
+.local-debug-panel.is-standalone .event-filters,
+.local-debug-panel.is-standalone .debug-sections {
+  min-width: 0;
+}
+
+.local-debug-panel.is-standalone .debug-header {
+  grid-row: 1;
+  grid-column: 1;
+  border-right: 0;
+}
+
+.local-debug-panel.is-standalone .run-history {
+  grid-row: 2;
+  grid-column: 1;
+  max-height: none;
+  min-height: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .debug-meta {
+  grid-row: 3;
+  grid-column: 1;
+  max-height: none;
+  min-height: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.local-debug-panel.is-standalone .debug-meta-body {
+  align-content: start;
+  gap: 6px;
+}
+
+.local-debug-panel.is-standalone .debug-meta span {
+  min-width: 0;
+  padding: 5px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--el-fill-color-extra-light);
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 6px;
+}
+
+.local-debug-panel.is-standalone .run-overview-scroll {
+  grid-row: 1;
+  grid-column: 1;
+  height: auto;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .run-overview-scroll :deep(.el-scrollbar__wrap) {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: hidden;
+}
+
+.local-debug-panel.is-standalone .run-overview-scroll :deep(.el-scrollbar__view) {
+  min-width: 0;
+  height: auto;
+}
+
+.local-debug-panel.is-standalone .run-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+  min-width: 0;
+  height: auto;
+  padding: 10px 12px;
+}
+
+.local-debug-panel.is-standalone .overview-item {
+  display: grid;
+  flex: initial;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 50px;
+  padding: 8px 10px;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--el-fill-color-blank), var(--el-fill-color-extra-light));
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+.local-debug-panel.is-standalone .overview-value {
+  color: var(--el-text-color-primary);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.local-debug-panel.is-standalone .overview-value.success {
+  color: var(--el-color-success);
+}
+
+.local-debug-panel.is-standalone .overview-value.warning {
+  color: var(--el-color-warning);
+}
+
+.local-debug-panel.is-standalone .overview-value.error {
+  color: var(--el-color-danger);
+}
+
+.local-debug-panel.is-standalone .overview-label {
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.local-debug-panel.is-standalone .event-filters {
+  grid-row: 2;
+  grid-column: 1;
+  align-self: stretch;
+  margin-top: 0;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.local-debug-panel.is-standalone .debug-sections {
+  grid-row: 3;
+  grid-column: 1;
+  min-height: 0;
+  padding: 12px;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll {
+  height: 100%;
+  min-height: 0;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll :deep(.debug-sections-wrap) {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.local-debug-panel.is-standalone .debug-sections-scroll :deep(.debug-sections-view) {
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  height: auto;
+}
+
+.local-debug-panel.is-standalone .debug-sections-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  grid-auto-rows: auto;
+  align-items: start;
+  gap: 12px;
+  width: calc(100% - 6px);
+  min-width: 0;
+  min-height: 100%;
+  height: auto;
+  padding: 0 6px 2px 0;
+}
+
+.local-debug-panel.is-standalone .debug-section,
+.local-debug-panel.is-standalone .debug-section:nth-child(1),
+.local-debug-panel.is-standalone .debug-section:nth-child(2),
+.local-debug-panel.is-standalone .debug-section:nth-child(3),
+.local-debug-panel.is-standalone .debug-section:nth-child(4),
+.local-debug-panel.is-standalone .debug-section:nth-child(5),
+.local-debug-panel.is-standalone .debug-section:nth-child(6) {
+  grid-row: auto;
+  grid-column: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 240px;
+  height: clamp(260px, 32vh, 420px);
+  max-height: none;
+  padding: 0;
+  margin-right: 0;
+  overflow: hidden;
+}
+
+.local-debug-panel.is-standalone .debug-section:first-child {
+  grid-column: 1 / -1;
+  min-height: 300px;
+  height: clamp(320px, 36vh, 520px);
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll,
+.local-debug-panel.is-standalone .debug-section:nth-child(1) .debug-section-scroll,
+.local-debug-panel.is-standalone .debug-section:nth-child(2) .debug-section-scroll,
+.local-debug-panel.is-standalone .debug-section:nth-child(n + 4) .debug-section-scroll {
+  flex: initial;
+  min-height: 0;
+  height: 100%;
+  max-height: none;
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll :deep(.el-scrollbar__wrap) {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.local-debug-panel.is-standalone .debug-section-scroll :deep(.el-scrollbar__view) {
+  width: 100%;
+  min-height: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-card,
+.local-debug-panel.is-standalone .structured-result,
+.local-debug-panel.is-standalone .result-summary,
+.local-debug-panel.is-standalone .result-row,
+.local-debug-panel.is-standalone .result-preview-scroll,
+.local-debug-panel.is-standalone .result-preview {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.local-debug-panel.is-standalone .debug-card p,
+.local-debug-panel.is-standalone .result-summary,
+.local-debug-panel.is-standalone .result-row small,
+.local-debug-panel.is-standalone .result-preview {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.local-debug-panel.is-standalone .debug-card-title {
+  min-width: 0;
+}
+
+.local-debug-panel.is-standalone .debug-card-title span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px), (max-aspect-ratio: 5/4) {
+  .local-debug-panel.is-standalone {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .debug-sidebar {
+    grid-row: 1;
+    grid-column: 1;
+    grid-template-rows: auto clamp(140px, 17vh, 240px);
+    grid-template-columns: minmax(260px, 0.95fr) minmax(320px, 1.05fr);
+    border-right: 0;
+    border-bottom: 1px solid var(--el-border-color-extra-light);
+  }
+
+  .local-debug-panel.is-standalone .debug-header {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  .local-debug-panel.is-standalone .run-history {
+    grid-row: 2;
+    grid-column: 1;
+    border-right: 1px solid var(--el-border-color-extra-light);
+    border-bottom: 0;
+  }
+
+  .local-debug-panel.is-standalone .debug-meta {
+    grid-row: 2;
+    grid-column: 2;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .local-debug-panel.is-standalone .debug-meta-body {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 6px;
+  }
+
+  .local-debug-panel.is-standalone .debug-main {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .local-debug-panel.is-standalone .event-filters,
+  .local-debug-panel.is-standalone .debug-card-actions {
+    justify-content: flex-start;
+  }
+
+  .local-debug-panel.is-standalone .filter-spacer {
+    display: none;
+  }
+
+  .local-debug-panel.is-standalone .debug-sections-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .local-debug-panel.is-standalone .debug-sidebar {
+    grid-template-rows: auto clamp(120px, 20vh, 200px) clamp(120px, 18vh, 180px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .run-history {
+    grid-row: 2;
+    grid-column: 1;
+    border-right: 0;
+    border-bottom: 1px solid var(--el-border-color-extra-light);
+  }
+
+  .local-debug-panel.is-standalone .debug-meta {
+    display: grid;
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .local-debug-panel.is-standalone .debug-meta-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .run-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .local-debug-panel.is-standalone .debug-sections {
+    padding: 10px;
+  }
+
+  .local-debug-panel.is-standalone .debug-sections-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .local-debug-panel.is-standalone .debug-section,
+  .local-debug-panel.is-standalone .debug-section:first-child {
+    min-height: 260px;
+    height: clamp(280px, 38vh, 420px);
+  }
 }
 </style>

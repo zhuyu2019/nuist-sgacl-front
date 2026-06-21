@@ -29,9 +29,11 @@
 
       <!-- 论文标题 -->
       <ElFormItem label="论文标题" prop="title">
-        <div class="flex gap-2">
-          <ElInput v-model="formData.title" :placeholder="titlePlaceholder" class="flex-1" />
-          <ElButton type="primary" :loading="parsing" @click="handleParse">解析论文</ElButton>
+        <div class="flex w-full gap-2">
+          <ElInput v-model="formData.title" :placeholder="titlePlaceholder" class="min-w-0 flex-1" />
+          <ElButton type="primary" :loading="parsing" class="shrink-0" @click="handleParse">
+            解析论文
+          </ElButton>
         </div>
       </ElFormItem>
 

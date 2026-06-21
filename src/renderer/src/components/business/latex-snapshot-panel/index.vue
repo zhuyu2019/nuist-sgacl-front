@@ -6,8 +6,20 @@
     title="快照历史"
     size="860px"
     :with-header="true"
+    :show-close="false"
     @closed="handleDrawerClosed"
   >
+    <template #header>
+      <div class="snapshot-drawer-header">
+        <span class="snapshot-drawer-title">快照历史</span>
+        <NuistIconButton
+          icon="ri:close-line"
+          class="snapshot-drawer-close"
+          @click="emit('update:visible', false)"
+        />
+      </div>
+    </template>
+
     <!-- ======== 列表视图 ======== -->
     <template v-if="view === 'list'">
       <!-- 加载状态 -->
@@ -967,29 +979,40 @@ onBeforeUnmount(() => {
 .latex-snapshot-drawer.el-drawer .el-drawer__header,
 .latex-snapshot-drawer .el-drawer__header {
   margin-bottom: 0;
-  padding: 12px 18px 8px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--nuist-gray-200);
 }
 
-.latex-snapshot-drawer.el-drawer .el-drawer__title,
-.latex-snapshot-drawer .el-drawer__title {
+.snapshot-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+}
+
+.snapshot-drawer-title {
   font-size: 15px;
   font-weight: 700;
   line-height: 24px;
   color: var(--nuist-gray-800);
 }
 
-.latex-snapshot-drawer.el-drawer .el-drawer__close-btn,
-.latex-snapshot-drawer .el-drawer__close-btn {
-  width: 28px;
-  height: 28px;
+.snapshot-drawer-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  transition: background-color 0.2s;
+  color: var(--nuist-gray-500);
+  transition:
+    color 0.2s,
+    background-color 0.2s;
 }
 
-.latex-snapshot-drawer.el-drawer .el-drawer__close-btn:hover,
-.latex-snapshot-drawer .el-drawer__close-btn:hover {
+.snapshot-drawer-close:hover {
   background: var(--el-fill-color-light);
+  color: var(--el-color-primary);
 }
 
 .latex-snapshot-drawer.el-drawer .el-drawer__body,

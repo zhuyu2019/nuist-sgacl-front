@@ -179,3 +179,50 @@ describe('MessageToolCallItem 自动选择失败提示', () => {
     expect(wrapper.text()).not.toContain('最终结论')
   })
 })
+
+describe('MessageToolCallItem 只读工具失败态', () => {
+  it('失败的读取文件保持紧凑行样式', () => {
+    const tool: ToolCallItem = {
+      id: 'call-read-file',
+      name: 'read_file',
+      arguments: { path: 'assets/binary-probe.bin' },
+      status: 'error',
+      result: JSON.stringify({ ok: false, error: '二进制文件无法按文本读取' }),
+      readOnly: true
+    }
+    const helpers = createHelpers()
+    const wrapper = mount(MessageToolCallItem, {
+      props: {
+        tool,
+        expanded: false,
+        helpers: {
+          ...helpers,
+          getToolSummary: () => '读取文件 assets/binary-probe.bin',
+          getToolMeta: () => '失败：二进制文件无法按文本读取 · 只读',
+          getToolStatusClass: () => 'is-error',
+          getToolStatusIcon: () => 'ri:error-warning-line',
+          getToolStatusText: () => '失败',
+          useCompactToolStatus: () => true,
+          isQuietTool: () => true,
+          canExpandTool: () => true
+        }
+      },
+      global: {
+        stubs: {
+          MarkdownRender: MarkdownStub,
+          NuistSvgIcon: IconStub,
+          NuistActionButton: ActionButtonStub,
+          ElTooltip: { template: '<span><slot /></span>' },
+          ElScrollbar: { template: '<div><slot /></div>' },
+          MessageNestedToolCalls: true,
+          MessageTerminalToolDetail: true
+        }
+      }
+    })
+
+    expect(wrapper.find('.tool-call-row.quiet').exists()).toBe(true)
+    expect(wrapper.find('.status-badge.compact.is-error').exists()).toBe(true)
+    expect(wrapper.find('.status-badge').text()).not.toContain('失败')
+    expect(wrapper.text()).toContain('失败：二进制文件无法按文本读取')
+  })
+})

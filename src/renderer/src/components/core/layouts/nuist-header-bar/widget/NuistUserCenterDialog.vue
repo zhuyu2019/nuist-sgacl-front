@@ -268,6 +268,7 @@ const presetColors = [
   '#64748b',
   '#ec4899'
 ]
+const apiBaseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://47.117.90.125:8090'
 
 const displayName = computed(() => {
   return userInfo.value.nickName || userInfo.value.realName || userInfo.value.userName || '-'
@@ -278,7 +279,7 @@ const getAvatarUrl = () => {
     if (userInfo.value.avatar.startsWith('http')) {
       return userInfo.value.avatar
     }
-    return `http://localhost:8090${userInfo.value.avatar}`
+    return `${apiBaseUrl}${userInfo.value.avatar}`
   }
   return '/files/system/avatar/default.png'
 }
@@ -342,7 +343,7 @@ const handleAvatarChange = async (event: Event) => {
   try {
     loading.value = true
     const res = await uploadAvatar(file)
-    avatarUrl.value = `http://localhost:8090${res.avatarUrl}`
+    avatarUrl.value = `${apiBaseUrl}${res.avatarUrl}`
     await loadUserInfo()
     ElMessage.success('头像上传成功')
   } catch (error) {

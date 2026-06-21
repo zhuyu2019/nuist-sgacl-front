@@ -3,8 +3,13 @@ import type { ToolPermissionMode } from '@/store/modules/aiSettings'
 export interface LocalAgentProviderInfo {
   name: string
   configured: boolean
+  profileId?: string
+  profileName?: string
   model?: string
   baseUrl?: string
+  contextLength?: number
+  reasoningContentMode?: string
+  supportedReasoningEfforts?: string[]
   saved?: boolean
   maskedApiKey?: string
 }

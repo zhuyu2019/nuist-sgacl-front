@@ -57,8 +57,8 @@
 
     <div class="key-summary">
       <div class="summary-item">
-        <span class="summary-label">默认 Key</span>
-        <strong>{{ defaultKeyLabel }}</strong>
+        <span class="summary-label">当前 Key</span>
+        <strong>{{ currentKeyLabel }}</strong>
       </div>
       <div class="summary-item">
         <span class="summary-label">可用 Key</span>
@@ -80,7 +80,7 @@ const props = defineProps<{
   restarting: boolean
   providerName: string
   providerMeta: string
-  defaultKeyLabel: string
+  currentKeyLabel: string
   availableKeyCount: number
 }>()
 

@@ -68,6 +68,30 @@ export function fetchGetTokenConversations(params?: {
 }) {
   return request.get<Api.AiManage.TokenConversationResponse>({
     url: '/api/ai/token-stats/conversations',
-    params
+    params: {
+      days: params?.days,
+      page: params?.current,
+      size: params?.size
+    }
+  })
+}
+
+export function fetchSyncTokenConsumption(params: {
+  source?: string
+  sourceRunId: string
+  sourceRound?: number
+  sourceConversationId?: string
+  sourceConversationTitle?: string
+  sourceKeyName?: string
+  model?: string
+  promptTokens?: number
+  completionTokens?: number
+  reasoningTokens?: number
+  totalTokens?: number
+  durationMs?: number
+}) {
+  return request.post<{ created: boolean; id: string }>({
+    url: '/api/ai/token-stats/sync',
+    data: params
   })
 }

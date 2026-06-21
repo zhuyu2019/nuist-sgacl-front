@@ -72,11 +72,6 @@
             </ElDropdownMenu>
           </template>
         </ElDropdown>
-        <ExecutionModeDropdown
-          class="header-mode-switch"
-          placement="bottom-end"
-          trigger="icon"
-        />
         <NuistIconButton icon="ri:settings-3-line" title="设置" @click="$emit('settings')" />
         <NuistIconButton
           icon="ri:close-line"
@@ -91,7 +86,6 @@
 
 <script setup lang="ts">
 import type { InputInstance } from 'element-plus'
-import ExecutionModeDropdown from './ExecutionModeDropdown.vue'
 
 defineOptions({ name: 'AiWorkspaceHeader' })
 
@@ -216,9 +210,6 @@ const handleExportConversation = (convId: string) => {
         margin-right: 4px;
       }
 
-      .header-mode-switch {
-        margin-left: 2px;
-      }
     }
   }
 }

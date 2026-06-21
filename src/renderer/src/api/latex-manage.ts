@@ -61,6 +61,35 @@ export function fetchGetLatexTemplateList() {
 }
 
 /**
+ * 创建 LaTeX 模板
+ */
+export function fetchCreateLatexTemplate(data: Api.LatexManage.LatexTemplateCreate) {
+  return request.post<{ id: string }>({
+    url: '/api/latex/template',
+    data
+  })
+}
+
+/**
+ * 更新 LaTeX 模板元数据
+ */
+export function fetchUpdateLatexTemplate(id: string, data: Api.LatexManage.LatexTemplateUpdate) {
+  return request.put({
+    url: `/api/latex/template/${id}`,
+    data
+  })
+}
+
+/**
+ * 删除 LaTeX 模板
+ */
+export function fetchDeleteLatexTemplate(id: string) {
+  return request.del({
+    url: `/api/latex/template/${id}`
+  })
+}
+
+/**
  * 获取 LaTeX 文件列表
  */
 export function fetchGetLatexFileList(projectId: string) {

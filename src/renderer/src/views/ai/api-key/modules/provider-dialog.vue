@@ -14,6 +14,17 @@
         <ElInput v-model="form.displayName" placeholder="如：OpenAI、DeepSeek、通义千问" />
       </ElFormItem>
 
+      <ElFormItem label="Provider Profile">
+        <ElSelect v-model="form.profileId" placeholder="请选择协议适配" style="width: 100%">
+          <ElOption
+            v-for="item in providerProfiles"
+            :key="item.id"
+            :label="item.displayName"
+            :value="item.id"
+          />
+        </ElSelect>
+      </ElFormItem>
+
       <ElFormItem label="API地址" prop="apiBaseUrl">
         <ElInput v-model="form.apiBaseUrl" placeholder="如：https://api.openai.com/v1" />
       </ElFormItem>
@@ -32,6 +43,7 @@
 
 <script setup lang="ts">
 import { fetchCreateProvider, fetchUpdateProvider } from '@/api/ai-chat'
+import { AGENT_PROVIDER_PROFILES, resolveAgentProviderProfile } from '@shared/agent-provider-profiles'
 import { ElMessage } from 'element-plus'
 
 defineOptions({ name: 'ProviderDialog' })
@@ -58,9 +70,12 @@ const formRef = ref()
 const form = reactive({
   name: '',
   displayName: '',
+  profileId: 'generic-openai-compatible',
   apiBaseUrl: '',
   isActive: 1
 })
+
+const providerProfiles = Object.values(AGENT_PROVIDER_PROFILES)
 
 const rules = {
   name: [{ required: true, message: '请输入提供商标识', trigger: 'blur' }],
@@ -73,6 +88,9 @@ const handleOpened = () => {
     form.displayName = props.rowData.displayName || ''
     form.apiBaseUrl = props.rowData.apiBaseUrl || ''
     form.isActive = props.rowData.isActive
+    form.profileId = props.rowData.profileId || 'generic-openai-compatible'
+  } else if (props.type === 'add') {
+    applyProfileDefaults()
   }
 
   nextTick(() => {
@@ -86,11 +104,38 @@ watch(
     if (!val) {
       form.name = ''
       form.displayName = ''
+      form.profileId = 'generic-openai-compatible'
       form.apiBaseUrl = ''
       form.isActive = 1
     }
   }
 )
+
+watch(
+  () => form.profileId,
+  (cur, prev) => {
+    if (cur && cur !== prev) {
+      applyProfileDefaults()
+    }
+  }
+)
+
+function applyProfileDefaults() {
+  const profile = resolveAgentProviderProfile({
+    profileId: form.profileId,
+    name: form.name,
+    baseUrl: form.apiBaseUrl
+  })
+  if (!form.name || form.name === 'openai' || providerProfiles.some((item) => item.id === form.name)) {
+    form.name = profile.id === 'generic-openai-compatible' ? 'openai' : profile.id
+  }
+  if (!form.displayName || providerProfiles.some((item) => item.displayName === form.displayName)) {
+    form.displayName = profile.displayName
+  }
+  if (!form.apiBaseUrl || providerProfiles.some((item) => item.defaultBaseUrl === form.apiBaseUrl)) {
+    form.apiBaseUrl = profile.defaultBaseUrl
+  }
+}
 
 const handleSubmit = async () => {
   if (!formRef.value) return
@@ -101,6 +146,7 @@ const handleSubmit = async () => {
     const params = {
       name: form.name,
       displayName: form.displayName || undefined,
+      profileId: form.profileId || undefined,
       apiBaseUrl: form.apiBaseUrl || undefined,
       isActive: form.isActive
     }

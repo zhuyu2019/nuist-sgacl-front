@@ -58,6 +58,16 @@ export const aiRoutes: AppRouteRecord = {
         icon: 'ri:terminal-window-line',
         keepAlive: true
       }
+    },
+    {
+      path: 'markstream-style-lab',
+      name: 'AiMarkstreamStyleLab',
+      component: '/ai/markstream-style-lab',
+      meta: {
+        title: 'Markdown 样式调试',
+        icon: 'ri:markdown-line',
+        keepAlive: true
+      }
     }
   ]
 }

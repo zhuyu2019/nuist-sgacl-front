@@ -187,22 +187,29 @@ const { columns: keyColumns, columnChecks: keyColumnChecks } = useTableColumns((
     label: '显示名称',
     minWidth: 140,
     align: 'center',
-    formatter: (row: ApiKeyItem) => row.displayName || row.model || '-'
+    formatter: (row: ApiKeyItem) => row.displayName || row.defaultModel || '-'
   },
   {
-    prop: 'model',
-    label: '模型',
+    prop: 'maskedApiKey',
+    label: 'Key',
+    minWidth: 140,
+    align: 'center',
+    formatter: (row: ApiKeyItem) => row.maskedApiKey || '-'
+  },
+  {
+    prop: 'defaultModel',
+    label: '默认模型',
     minWidth: 160,
     align: 'center',
-    formatter: (row: ApiKeyItem) => row.model || '-'
+    formatter: (row: ApiKeyItem) => row.defaultModel || '-'
   },
   {
-    prop: 'isDefault',
-    label: '状态',
-    width: 100,
+    prop: 'isDefaultKey',
+    label: '默认状态',
+    width: 110,
     align: 'center',
     formatter: (row: ApiKeyItem) => {
-      return row.isDefault === 1
+      return row.isDefaultKey === 1
         ? h(ElTag, { type: 'success' }, () => '默认')
         : h(ElTag, { type: 'info' }, () => '备用')
     }
@@ -230,7 +237,7 @@ const { columns: keyColumns, columnChecks: keyColumnChecks } = useTableColumns((
         })
       )
 
-      if (row.isDefault !== 1) {
+      if (row.isDefaultKey !== 1) {
         buttons.push(
           h(NuistButtonTable, {
             type: 'setDefault',

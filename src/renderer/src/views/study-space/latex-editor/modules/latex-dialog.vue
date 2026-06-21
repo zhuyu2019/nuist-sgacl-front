@@ -23,9 +23,9 @@
       </ElFormItem>
 
       <!-- 模板选择 -->
-      <ElFormItem v-if="dialogType === 'add'" label="模板" prop="templateName">
+      <ElFormItem v-if="dialogType === 'add'" label="模板" prop="templateId">
         <ElSelect
-          v-model="formData.templateName"
+          v-model="formData.templateId"
           placeholder="请选择模板"
           clearable
           :loading="templateLoading"
@@ -33,11 +33,11 @@
         >
           <ElOption
             v-for="tpl in templateOptions"
-            :key="tpl.name"
-            :label="tpl.title"
-            :value="tpl.name"
+            :key="tpl.id"
+            :label="tpl.name"
+            :value="tpl.id"
           >
-            <span>{{ tpl.title }}</span>
+            <span>{{ tpl.name }}</span>
             <span class="text-gray-400 text-xs ml-2">{{ tpl.description }}</span>
           </ElOption>
         </ElSelect>
@@ -89,7 +89,7 @@ const templateOptions = ref<Api.LatexManage.LatexTemplateItem[]>([])
 const formData = reactive({
   name: '',
   description: '',
-  templateName: ''
+  templateId: undefined as string | undefined
 })
 
 const rules: FormRules = {
@@ -106,12 +106,12 @@ const initFormData = () => {
   Object.assign(formData, {
     name: isEdit && row ? row.name || '' : '',
     description: isEdit && row ? row.description || '' : '',
-    templateName: isEdit && row ? row.templateName || '' : ''
+    templateId: undefined
   })
 }
 
 const loadTemplateOptions = async () => {
-  if (templateLoading.value || templateOptions.value.length > 0) return
+  if (templateLoading.value) return
   templateLoading.value = true
   try {
     templateOptions.value = await fetchGetLatexTemplateList()
@@ -139,6 +139,8 @@ watch(
       }
       await nextTick()
       formRef.value?.clearValidate()
+    } else {
+      templateOptions.value = []
     }
   },
   { immediate: true }
@@ -156,7 +158,7 @@ const handleSubmit = async () => {
       const params: Api.LatexManage.LatexProjectCreate = {
         name: formData.name,
         description: formData.description || undefined,
-        templateName: formData.templateName || undefined
+        templateId: formData.templateId || undefined
       }
       await fetchCreateLatexProject(params)
       ElMessage.success('创建成功')

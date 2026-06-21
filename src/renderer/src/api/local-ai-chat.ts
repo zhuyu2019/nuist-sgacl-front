@@ -17,6 +17,9 @@ export function fetchCreateLocalAiConversation(params: {
   contextType: string
   contextId?: string
   title?: string
+  mode?: 'chat' | 'project'
+  workspace?: string
+  workspaceName?: string
 }) {
   return window.api.createLocalAiConversation(getLocalUserId(), params)
 }
@@ -27,6 +30,13 @@ export function fetchDeleteLocalAiConversation(convId: string) {
 
 export function fetchUpdateLocalAiConversationTitle(convId: string, title: string) {
   return window.api.updateLocalAiConversationTitle(getLocalUserId(), convId, title)
+}
+
+export function fetchUpdateLocalAiConversationMeta(
+  convId: string,
+  payload: { mode?: 'chat' | 'project'; workspace?: string; workspaceName?: string }
+) {
+  return window.api.updateLocalAiConversationMeta(getLocalUserId(), convId, payload)
 }
 
 export function fetchLocalAiMessages(convId: string) {

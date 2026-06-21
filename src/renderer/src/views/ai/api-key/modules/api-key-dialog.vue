@@ -32,11 +32,19 @@
       </ElFormItem>
 
       <ElFormItem label="显示名称" prop="displayName">
-        <ElInput v-model="form.displayName" placeholder="不填默认使用模型名称" />
+        <ElInput v-model="form.displayName" placeholder="不填默认使用默认模型名称" />
       </ElFormItem>
 
-      <ElFormItem label="模型" prop="model">
-        <ElInput v-model="form.model" placeholder="请输入模型名称" />
+      <ElFormItem label="默认模型" prop="defaultModel">
+        <ElInput v-model="form.defaultModel" placeholder="可选；对话框中仍可切换实际模型" />
+      </ElFormItem>
+
+      <ElFormItem label="推理内容">
+        <ElSelect v-model="form.reasoningContentMode" style="width: 200px">
+          <ElOption label="自动兼容" value="auto" />
+          <ElOption label="回传 reasoning_content" value="include" />
+          <ElOption label="不回传" value="omit" />
+        </ElSelect>
       </ElFormItem>
 
       <ElFormItem label="能力支持">
@@ -52,7 +60,7 @@
         <ElInputNumber
           v-model="form.contextLength"
           :min="1024"
-          :max="1000000"
+          :max="1048576"
           :step="1024"
           placeholder="上下文长度"
           style="width: 200px"
@@ -61,7 +69,7 @@
       </ElFormItem>
 
       <ElFormItem label="设为默认">
-        <ElSwitch v-model="form.isDefault" />
+        <ElSwitch v-model="form.isDefaultKey" />
       </ElFormItem>
     </ElForm>
 
@@ -74,9 +82,16 @@
 
 <script setup lang="ts">
 import { fetchGetProviderList, fetchCreateApiKey, fetchUpdateApiKey } from '@/api/ai-chat'
+import {
+  inferAgentContextLength,
+  normalizeAgentReasoningContentMode,
+  resolveAgentProviderProfile
+} from '@shared/agent-provider-profiles'
 import { ElMessage } from 'element-plus'
 
 defineOptions({ name: 'ApiKeyDialog' })
+
+const KNOWN_DEFAULT_MODELS = ['gpt-4o-mini', 'deepseek-v4-pro', 'mimo-v2.5-pro']
 
 const props = defineProps<{
   visible: boolean
@@ -98,20 +113,19 @@ const dialogVisible = computed({
 const providerList = ref<Api.AiManage.ProviderItem[]>([])
 const submitting = ref(false)
 const formRef = ref()
-const DEFAULT_CONTEXT_LENGTH = 4096
-const DEEPSEEK_V4_CONTEXT_LENGTH = 1000000
 
 const form = reactive({
   providerId: undefined as string | undefined,
   apiKey: '',
   displayName: '',
-  model: '',
+  defaultModel: '',
+  reasoningContentMode: 'auto',
   supportImage: false,
   supportVideo: false,
   supportDocument: false,
   enableThinking: false,
-  contextLength: DEFAULT_CONTEXT_LENGTH,
-  isDefault: false
+  contextLength: 4096,
+  isDefaultKey: false
 })
 
 const rules = computed(() => ({
@@ -119,6 +133,19 @@ const rules = computed(() => ({
   apiKey:
     props.type === 'add' ? [{ required: true, message: '请输入API Key', trigger: 'blur' }] : []
 }))
+
+const selectedProvider = computed(() =>
+  providerList.value.find((item) => item.id === form.providerId)
+)
+
+const selectedProfile = computed(() =>
+  resolveAgentProviderProfile({
+    profileId: selectedProvider.value?.profileId,
+    name: selectedProvider.value?.name,
+    baseUrl: selectedProvider.value?.apiBaseUrl,
+    model: selectedProvider.value?.profileId ? undefined : form.defaultModel
+  })
+)
 
 const handleOpened = async () => {
   try {
@@ -131,15 +158,19 @@ const handleOpened = async () => {
   if (props.type === 'edit' && props.rowData) {
     form.providerId = props.rowData.providerId
     form.displayName = props.rowData.displayName || ''
-    form.model = props.rowData.model || ''
+    form.defaultModel = props.rowData.defaultModel || ''
+    form.reasoningContentMode = props.rowData.reasoningContentMode || 'auto'
     form.supportImage = props.rowData.supportImage === 1
     form.supportVideo = props.rowData.supportVideo === 1
     form.supportDocument = props.rowData.supportDocument === 1
     form.enableThinking = props.rowData.enableThinking === 1
-    form.contextLength = props.rowData.contextLength || DEFAULT_CONTEXT_LENGTH
-    form.isDefault = props.rowData.isDefault === 1
+    form.contextLength = props.rowData.contextLength || 4096
+    form.isDefaultKey = props.rowData.isDefaultKey === 1
   } else if (props.type === 'add' && props.providerId) {
     form.providerId = props.providerId
+    applyProfileDefaults(true)
+  } else if (props.type === 'add') {
+    applyProfileDefaults(true)
   }
 
   nextTick(() => {
@@ -154,25 +185,66 @@ watch(
       form.providerId = undefined
       form.apiKey = ''
       form.displayName = ''
-      form.model = ''
+      form.defaultModel = ''
+      form.reasoningContentMode = 'auto'
       form.supportImage = false
       form.supportVideo = false
       form.supportDocument = false
       form.enableThinking = false
-      form.contextLength = DEFAULT_CONTEXT_LENGTH
-      form.isDefault = false
+      form.contextLength = 4096
+      form.isDefaultKey = false
     }
   }
 )
 
 watch(
-  () => form.model,
-  (model) => {
-    if (/^deepseek-v4(?:-|$)/i.test(String(model || '').trim()) && form.contextLength < DEEPSEEK_V4_CONTEXT_LENGTH) {
-      form.contextLength = DEEPSEEK_V4_CONTEXT_LENGTH
-    }
+  () => form.providerId,
+  () => {
+    applyProfileDefaults(props.type === 'add', true)
   }
 )
+
+watch(
+  () => [form.defaultModel, selectedProvider.value?.profileId, selectedProvider.value?.apiBaseUrl],
+  () => {
+    applyProfileDefaults(false)
+  }
+)
+
+function applyProfileDefaults(fillModel: boolean, providerChanged = false) {
+  const profile = selectedProfile.value
+  const model = String(form.defaultModel || '').trim()
+  if ((fillModel && !model) || (props.type === 'add' && providerChanged && isKnownDefaultModel(model))) {
+    form.defaultModel = profile.defaultModel
+  }
+  if (!form.displayName || isKnownDefaultModel(form.displayName)) {
+    form.displayName = form.defaultModel
+  }
+  form.reasoningContentMode = normalizeAgentReasoningContentMode(
+    form.reasoningContentMode,
+    profile
+  )
+  if (
+    props.type === 'add' &&
+    (providerChanged || form.reasoningContentMode === 'auto')
+  ) {
+    form.reasoningContentMode = profile.defaultReasoningContentMode
+  }
+  if (props.type === 'add') {
+    form.enableThinking = profile.id !== 'generic-openai-compatible'
+  }
+  form.contextLength = inferAgentContextLength({
+    contextLength: form.contextLength,
+    profileId: selectedProvider.value?.profileId,
+    providerName: selectedProvider.value?.name,
+    baseUrl: selectedProvider.value?.apiBaseUrl,
+    model: form.defaultModel || profile.defaultModel
+  })
+}
+
+function isKnownDefaultModel(model: string): boolean {
+  return KNOWN_DEFAULT_MODELS.some((item) => item.toLowerCase() === model.toLowerCase())
+}
 
 const handleSubmit = async () => {
   if (!formRef.value) return
@@ -184,13 +256,14 @@ const handleSubmit = async () => {
       providerId: form.providerId!,
       apiKey: form.apiKey,
       displayName: form.displayName || undefined,
-      model: form.model || undefined,
+      defaultModel: form.defaultModel || undefined,
+      reasoningContentMode: form.reasoningContentMode || undefined,
       supportImage: form.supportImage ? 1 : 0,
       supportVideo: form.supportVideo ? 1 : 0,
       supportDocument: form.supportDocument ? 1 : 0,
       enableThinking: form.enableThinking ? 1 : 0,
       contextLength: form.contextLength,
-      isDefault: form.isDefault ? 1 : 0
+      isDefaultKey: form.isDefaultKey ? 1 : 0
     }
 
     if (props.type === 'add') {

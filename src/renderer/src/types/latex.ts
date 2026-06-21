@@ -54,8 +54,8 @@ declare namespace Api {
       name: string
       /** 项目描述 */
       description?: string
-      /** 模板名称 */
-      templateName?: string
+      /** 模板项目 ID */
+      templateId?: string
       /** 主文件相对路径 */
       mainFile?: string
     }
@@ -222,16 +222,34 @@ declare namespace Api {
       createdAt: string
     }
 
+    /** LaTeX 模板创建参数 */
+    interface LatexTemplateCreate {
+      /** 模板名称 */
+      name: string
+      /** 模板描述 */
+      description?: string
+    }
+
+    /** LaTeX 模板更新参数 */
+    interface LatexTemplateUpdate {
+      /** 模板名称 */
+      name?: string
+      /** 模板描述 */
+      description?: string
+    }
+
     /** LaTeX 模板列表项 */
     interface LatexTemplateItem {
-      /** 模板标识名 */
+      /** 模板 ID（项目 ID） */
+      id: string
+      /** 模板名称 */
       name: string
-      /** 模板标题 */
-      title: string
       /** 模板描述 */
-      description: string
-      /** 模板初始化文件数量 */
-      fileCount?: number
+      description?: string
+      /** 文件数量 */
+      fileCount: number
+      /** 创建时间 */
+      createdAt?: string
     }
 
     /** LaTeX 编译请求参数 */

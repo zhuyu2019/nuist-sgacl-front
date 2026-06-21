@@ -5,16 +5,25 @@ import {
   type ToolPermissionMode
 } from '@/store/modules/aiSettings'
 import { buildToolPermissionPrompt } from '@/utils/tool-permission'
+import { buildAssistantReplyStylePrompt } from '@/components/core/ai/nuist-ai-workspace/composables/infra/runtime-policy'
 
 interface LocalAgentRunRequest {
   message: string
+  apiKeyId?: string
+  model?: string
   history?: Array<{ role: 'system' | 'user' | 'assistant' | 'tool'; content: string }>
   temperature?: number | null
   systemPrompt?: string
+  toolPermissionMode?: ToolPermissionMode
+  terminalPermission?: 'ask' | 'trust' | 'disabled'
   runtimePolicy?: {
     mode?: 'full' | 'embedded'
+    assistantMode?: 'full' | 'embedded'
     executionMode?: AiExecutionMode
     toolPolicy?: 'none' | 'contextual' | 'full'
+    skillPolicy?: 'none' | 'contextual' | 'all'
+    skillOnly?: boolean
+    allowedSkills?: string[]
     allowedToolScopes?: string[]
     deniedToolScopes?: string[]
     requireUserConfirm?: boolean
@@ -75,6 +84,9 @@ interface LocalAgentCallbacks {
     raw?: unknown
     readOnly?: boolean
     parentCallId?: string
+    durationMs?: number
+    retryCount?: number
+    timedOut?: boolean
   }) => void
   onUsage?: (
     usage: Record<string, any>,
@@ -184,6 +196,38 @@ const planLocalTools = [
   'app_api_get'
 ]
 
+export const LOCAL_AGENT_RUN_PAYLOAD_LIMIT_BYTES = 900 * 1024
+export const LOCAL_AGENT_PAYLOAD_TOO_LARGE_MESSAGE =
+  '请求内容过大，请减少历史上下文、附件或长文本'
+
+export function getJsonPayloadBytes(payload: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(payload)).length
+}
+
+export function toJsonSafePayload<T>(payload: T): T {
+  return JSON.parse(JSON.stringify(payload)) as T
+}
+
+function normalizeAgentProxyError(result: { status?: number; error?: string } | null | undefined) {
+  if (result?.status === 400) return result.error || 'Agent 请求格式不正确，请检查输入内容'
+  if (result?.status === 401) return 'Agent 认证失败，请检查本地 Agent token 配置'
+  if (result?.status === 413) return LOCAL_AGENT_PAYLOAD_TOO_LARGE_MESSAGE
+  if (result?.status === 429) return 'Agent 请求过于频繁，请稍后再试'
+  return result?.error || '本地 Agent 调用失败'
+}
+
+function assertAgentProxySuccess<T>(result: {
+  success?: boolean
+  data?: T
+  error?: string
+  status?: number
+}): T {
+  if (!result?.success) {
+    throw new Error(normalizeAgentProxyError(result))
+  }
+  return result.data as T
+}
+
 function resolveLocalTools(mode: ToolPermissionMode, planMode: boolean): string[] {
   if (mode === 'off') return []
   if (planMode) return planLocalTools
@@ -200,13 +244,26 @@ function resolveRequestTools(
   request: LocalAgentRunRequest,
   mode: ToolPermissionMode,
   planMode: boolean,
-  executionMode: AiExecutionMode
+  executionMode: AiExecutionMode,
+  dynamicTools?: string[]
 ): string[] {
   if (executionMode === 'chat') return []
   if (Array.isArray(request.tools)) {
     return request.tools.map((item) => String(item || '').trim()).filter(Boolean)
   }
+  if (request.runtimePolicy?.toolPolicy === 'full' && dynamicTools?.length) return dynamicTools
   return resolveLocalTools(mode, planMode)
+}
+
+async function fetchAvailableToolNames(): Promise<string[]> {
+  try {
+    const tools = await window.api.agentTools()
+    return tools
+      .map((tool: any) => String(tool?.name || tool?.modelName || '').trim())
+      .filter(Boolean)
+  } catch {
+    return []
+  }
 }
 
 function resolveTerminalPermission(
@@ -223,11 +280,57 @@ function resolvePermissionPrompt(mode: ToolPermissionMode, planMode: boolean): s
   return buildToolPermissionPrompt(planMode, mode)
 }
 
+function readMetadataString(metadata: Record<string, any> | undefined, key: string): string {
+  const value = metadata?.[key]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function buildLatexContextPrompt(metadata: Record<string, any> | undefined): string {
+  if (readMetadataString(metadata, 'contextType') !== 'latex') return ''
+
+  const projectName = readMetadataString(metadata, 'projectName')
+  const currentFilePath = readMetadataString(metadata, 'currentFilePath')
+  const mainFile = readMetadataString(metadata, 'mainFile')
+  const compileTargetPath = readMetadataString(metadata, 'compileTargetPath')
+  const compileTargetKind = readMetadataString(metadata, 'compileTargetKind')
+  const compileStatus = readMetadataString(metadata, 'compileStatus')
+  const compileErrorSummary = readMetadataString(metadata, 'compileErrorSummary')
+  const compileTargetContentExcerpt = readMetadataString(metadata, 'compileTargetContentExcerpt')
+  const compileContentSource = readMetadataString(metadata, 'compileContentSource')
+  const compileErrorContext = readMetadataString(metadata, 'compileErrorContext')
+  const compileTargetContentTruncated = Boolean(metadata?.compileTargetContentTruncated)
+
+  const lines = [
+    '当前嵌入式 LaTeX 编辑器上下文：',
+    projectName ? `- 项目：${projectName}` : '',
+    currentFilePath ? `- 当前打开文件：${currentFilePath}` : '',
+    mainFile ? `- 项目主文件：${mainFile}` : '',
+    compileTargetPath ? `- 实际编译入口：${compileTargetPath}` : '',
+    compileTargetKind ? `- 编译入口来源：${compileTargetKind === 'main' ? '项目主文件' : compileTargetKind === 'current' ? '当前文件' : '未设置'}` : '',
+    compileStatus ? `- 最近编译状态：${compileStatus}` : '',
+    compileErrorSummary ? `- 最近编译错误摘要：\n${compileErrorSummary}` : '',
+    compileContentSource ? `- 编译入口内容来源：${compileContentSource === 'editor' ? '当前编辑器字符串' : compileContentSource === 'backend' ? '应用后端文件内容接口' : '暂不可用'}` : '',
+    compileErrorContext ? `- 错误位置附近源码片段：\n\`\`\`latex\n${compileErrorContext}\n\`\`\`` : '',
+    compileTargetContentExcerpt ? `- 编译入口源码摘录${compileTargetContentTruncated ? '（已截断）' : ''}：\n\`\`\`latex\n${compileTargetContentExcerpt}\n\`\`\`` : '',
+    'LaTeX 项目文件来自桌面应用编辑器或后端内容接口，不等同于 Agent 本地工作区文件。已有源码片段或错误上下文时，直接基于这些字符串和编译日志分析；不要调用文件系统工具或 lsp_diagnostics 去查找 main.tex、章节 tex 等同名文件。',
+    '用户要求检查编译或诊断时，优先使用“实际编译入口”和已提供源码；如果没有实际编译入口，再使用当前打开文件。不要因为缺少文件路径而反问用户，除非这些字段都为空。'
+  ].filter(Boolean)
+
+  return lines.length > 1 ? lines.join('\n') : ''
+}
+
 const batchReadOnlyPrompt =
   '对互不依赖的只读检索类操作，优先在同一轮里批量调用多个工具，而不是每轮只调用一个再回来继续思考。例如已知有多个候选文件要查看时，可一次性调用多个 read_file；已知有多个搜索条件或多个目录要检查时，可在同一轮组合 grep / glob / project_search / web_fetch / lsp_diagnostics。只有当后一个调用明确依赖前一个结果时，才拆成多轮串行调用。'
 
-function mergeSystemPrompt(basePrompt: string | undefined, permissionPrompt: string): string {
-  return [basePrompt, batchReadOnlyPrompt, permissionPrompt].filter(Boolean).join('\n\n')
+function mergeSystemPrompt(
+  basePrompt: string | undefined,
+  permissionPrompt: string,
+  replyStylePrompt: string,
+  includeToolGuidance = true
+): string {
+  return [basePrompt, includeToolGuidance ? batchReadOnlyPrompt : '', permissionPrompt, replyStylePrompt]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 export function parseSseBlocks(text: string): Array<{ type: string; data: any }> {
@@ -263,12 +366,20 @@ export function createLocalAgentEventReplayGuard(runId = '') {
     if (type === 'model.round.completed') {
       return `${type}:${data?.runId || runId}${round}`
     }
-    if (type === 'run.started' || type === 'run.completed' || type === 'run.failed' || type === 'run.cancelled') {
+    if (
+      type === 'run.started' ||
+      type === 'run.completed' ||
+      type === 'run.failed' ||
+      type === 'run.cancelled'
+    ) {
       return `${type}:${data?.runId || runId}`
     }
     if (type === 'tool.batch.started') {
       const callIds = Array.isArray(data?.calls)
-        ? data.calls.map((item: any) => item?.callId || item?.id || '').filter(Boolean).join(',')
+        ? data.calls
+            .map((item: any) => item?.callId || item?.id || '')
+            .filter(Boolean)
+            .join(',')
         : ''
       return `${type}:${data?.runId || runId}${round}:${callIds || fallbackIndex}`
     }
@@ -317,13 +428,13 @@ export function useLocalAgentStream() {
   const currentRunId = ref('')
   const aiSettings = useAiSettingsStore()
 
-  const ensureAgentReady = async () => {
+  const ensureAgentReady = async (apiKeyId?: string, model?: string) => {
     const status = await window.api.agentStart()
     if (!status.success) {
       throw new Error(status.lastError || '本地 Agent 启动失败')
     }
 
-    const provider = await window.api.agentConfigureSavedProvider()
+    const provider = await window.api.agentConfigureSavedProvider(apiKeyId, model)
     if (!provider?.configured) {
       throw new Error('本地 Agent 未配置模型，请先在 AI 设置中完成配置')
     }
@@ -352,81 +463,40 @@ export function useLocalAgentStream() {
     }
   }
 
-  const postApproval = async (baseUrl: string, approvalId: string, approved: boolean) => {
-    const action = approved ? 'approve' : 'reject'
-    const res = await fetch(`${baseUrl}/tool-approvals/${approvalId}/${action}`, {
-      method: 'POST'
-    })
-    const data = await res.json()
-    if (!res.ok || data.code !== 200) {
-      throw new Error(data.msg || '审批处理失败')
-    }
+  const postApproval = async (approvalId: string, approved: boolean) => {
+    assertAgentProxySuccess(await window.api.agentResolveApproval(approvalId, approved))
   }
 
   const resolveApproval = async (approvalId: string, approved: boolean) => {
-    const status = await window.api.agentHealth()
-    await postApproval(status.url, approvalId, approved)
+    await postApproval(approvalId, approved)
   }
 
-  const postAskResolve = async (
-    baseUrl: string,
-    askId: string,
-    answers: LocalToolAskAnswer[]
-  ) => {
-    const res = await fetch(`${baseUrl}/tool-asks/${encodeURIComponent(askId)}/resolve`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ answers })
-    })
-    const data = await res.json()
-    if (!res.ok || data.code !== 200) {
-      throw new Error(data.msg || '问询提交失败')
-    }
+  const postAskResolve = async (askId: string, answers: LocalToolAskAnswer[]) => {
+    assertAgentProxySuccess(await window.api.agentResolveAsk(askId, answers))
   }
 
   const resolveAsk = async (askId: string, answers: LocalToolAskAnswer[]) => {
-    const status = await window.api.agentHealth()
-    await postAskResolve(status.url, askId, answers)
+    await postAskResolve(askId, answers)
   }
 
   const fetchRunEvents = async (runId: string) => {
     const id = String(runId || '').trim()
     if (!id) return []
-    const status = await window.api.agentHealth()
-    if (!status.healthy) {
-      throw new Error('本地 Agent 未运行，无法补拉运行事件')
-    }
-    const res = await fetch(`${status.url}/runs/${encodeURIComponent(id)}/events?snapshot=1`, {
-      headers: { accept: 'text/event-stream' }
-    })
-    if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      throw new Error(`补拉运行事件失败：${res.status} ${text}`.trim())
-    }
-    const text = await res.text()
+    const text = assertAgentProxySuccess(await window.api.agentFetchRunEvents(id))
     return parseSseBlocks(text)
   }
 
   const consumeEvents = async (
-    baseUrl: string,
-    url: string,
     runId: string,
     conversationId: string | undefined,
     callbacks: LocalAgentCallbacks
   ) => {
-    const res = await fetch(url, {
-      headers: { accept: 'text/event-stream' }
-    })
-    if (!res.body) {
-      throw new Error('本地 Agent 事件流不可用')
-    }
-
-    const reader = res.body.getReader()
-    const decoder = new TextDecoder()
     let buffer = ''
     let terminalHandled = false
+    let streamError = ''
     const batchedToolCallIds = new Set<string>()
     const replayGuard = createLocalAgentEventReplayGuard(runId)
+    const streamId = `run-events-${runId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
     const processEvent = async (type: string, data: any, options: { snapshot?: boolean } = {}) => {
       if (!replayGuard.shouldAccept(type, data, options)) return false
@@ -538,7 +608,10 @@ export function useLocalAgentStream() {
           content: JSON.stringify(data.result, null, 2),
           raw: data.result,
           readOnly: data.readOnly,
-          parentCallId: data.parentCallId
+          parentCallId: data.parentCallId,
+          durationMs: data.durationMs,
+          retryCount: data.retryCount,
+          timedOut: data.timedOut
         })
         return false
       }
@@ -560,11 +633,11 @@ export function useLocalAgentStream() {
           return false
         }
         if (typeof callbackResult === 'boolean') {
-          await postApproval(baseUrl, approval.approvalId, callbackResult)
+          await postApproval(approval.approvalId, callbackResult)
           return false
         }
         const approved = await confirmApproval(approval)
-        await postApproval(baseUrl, approval.approvalId, approved)
+        await postApproval(approval.approvalId, approved)
         return false
       }
 
@@ -645,30 +718,69 @@ export function useLocalAgentStream() {
       return await processEvent(type, data)
     }
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (value) {
-        buffer += decoder.decode(value, { stream: true })
-      }
-
+    const processChunk = async (chunk: string) => {
+      buffer += chunk
       const blocks = buffer.split(/\r?\n\r?\n/)
       buffer = blocks.pop() || ''
-
       for (const block of blocks) {
         if (await processBlock(block)) {
-          return
+          await window.api.agentCloseRunEvents(streamId)
+          return true
         }
       }
-
-      if (done) break
+      return false
     }
+
+    await new Promise<void>((resolve, reject) => {
+      const disposers: Array<() => void> = []
+      let finished = false
+      let processing = Promise.resolve()
+      const cleanup = () => disposers.splice(0).forEach((dispose) => dispose())
+      const finish = () => {
+        if (finished) return
+        finished = true
+        cleanup()
+        resolve()
+      }
+      const fail = (error: unknown) => {
+        if (finished) return
+        finished = true
+        cleanup()
+        reject(error)
+      }
+      const enqueue = (task: () => Promise<void>) => {
+        processing = processing.then(task)
+        void processing.catch(fail)
+      }
+      disposers.push(
+        window.api.onAgentRunEventsChunk((payload) => {
+          if (payload.streamId !== streamId) return
+          enqueue(async () => {
+            if (await processChunk(payload.chunk)) finish()
+          })
+        }),
+        window.api.onAgentRunEventsDone((payload) => {
+          if (payload.streamId !== streamId) return
+          void processing.then(finish, fail)
+        }),
+        window.api.onAgentRunEventsError((payload) => {
+          if (payload.streamId !== streamId) return
+          streamError = normalizeAgentProxyError(payload)
+          void processing.then(finish, fail)
+        })
+      )
+      window.api.agentOpenRunEvents(runId, streamId).then((result) => {
+        if (!result.success) {
+          streamError = normalizeAgentProxyError(result)
+          void processing.then(finish, fail)
+        }
+      }, fail)
+    })
+
+    if (streamError) throw new Error(streamError)
 
     const tail = buffer.trim()
-    if (tail) {
-      if (await processBlock(tail)) {
-        return
-      }
-    }
+    if (tail && (await processBlock(tail))) return
 
     if (terminalHandled) return
 
@@ -687,58 +799,91 @@ export function useLocalAgentStream() {
     currentRunId.value = ''
 
     try {
-      const { baseUrl, provider } = await ensureAgentReady()
+      const requestModel = String(request.model || '').trim()
+      const { provider } = await ensureAgentReady(
+        request.apiKeyId,
+        requestModel || undefined
+      )
       const agentStatus = await window.api.agentHealth()
-      const toolPermissionMode = aiSettings.toolPermissionMode
+      const toolPermissionMode = request.toolPermissionMode || aiSettings.toolPermissionMode
       const executionMode = request.runtimePolicy?.executionMode || aiSettings.executionMode
       const planMode = executionMode === 'chat' ? false : aiSettings.planMode
-      const terminalPermission = resolveTerminalPermission(toolPermissionMode, planMode)
+      const terminalPermission =
+        request.terminalPermission || resolveTerminalPermission(toolPermissionMode, planMode)
+      const metadataWorkspace =
+        request.metadata && typeof request.metadata === 'object'
+          ? String(request.metadata.workspace || '').trim()
+          : ''
+      const workspace = executionMode === 'agent' ? metadataWorkspace : ''
       const runtimePolicy = {
         ...request.runtimePolicy,
+        mode: request.runtimePolicy?.mode || request.runtimePolicy?.assistantMode,
         executionMode,
-        toolPolicy: executionMode === 'chat' ? 'none' : request.runtimePolicy?.toolPolicy
+        toolPolicy: executionMode === 'chat' ? 'none' : request.runtimePolicy?.toolPolicy,
+        skillPolicy: executionMode === 'chat' ? 'none' : request.runtimePolicy?.skillPolicy,
+        skillOnly: executionMode === 'chat' ? false : request.runtimePolicy?.skillOnly
+      }
+      const dynamicTools =
+        executionMode === 'agent' &&
+        !Array.isArray(request.tools) &&
+        !planMode &&
+        toolPermissionMode !== 'off' &&
+        runtimePolicy.toolPolicy === 'full'
+          ? await fetchAvailableToolNames()
+          : []
+
+      const runPayload = {
+        conversationId: request.conversationId,
+        message: request.message,
+        apiKeyId: request.apiKeyId || undefined,
+        model: requestModel || provider.model || undefined,
+        history: request.history || [],
+        temperature: request.temperature ?? undefined,
+        contextLength: provider.contextLength,
+        reasoningEffort: aiSettings.reasoningEffort,
+        systemPrompt: mergeSystemPrompt(
+          request.systemPrompt,
+          executionMode === 'chat' ? '' : resolvePermissionPrompt(toolPermissionMode, planMode),
+          mergeSystemPrompt(
+            buildLatexContextPrompt(request.metadata),
+            '',
+            buildAssistantReplyStylePrompt(runtimePolicy),
+            false
+          ),
+          executionMode !== 'chat'
+        ),
+        tools: resolveRequestTools(
+          request,
+          toolPermissionMode,
+          planMode,
+          executionMode,
+          dynamicTools
+        ),
+        workspace: workspace || undefined,
+        sandboxWorkspace: agentStatus.workspaceDir || undefined,
+        planMode,
+        toolPermissionMode,
+        toolPermissionRules: aiSettings.toolPermissionRules,
+        terminalPermission: executionMode === 'chat' ? 'disabled' : terminalPermission,
+        terminalPermissionRules: aiSettings.terminalPermissionRules,
+        runtimePolicy,
+        metadata: request.metadata
       }
 
-      const createRes = await fetch(`${baseUrl}/runs`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          conversationId: request.conversationId,
-          message: request.message,
-          history: request.history || [],
-          temperature: request.temperature ?? undefined,
-          contextLength: provider.contextLength,
-          reasoningEffort: aiSettings.reasoningEffort,
-          systemPrompt: mergeSystemPrompt(
-            request.systemPrompt,
-            resolvePermissionPrompt(toolPermissionMode, planMode)
-          ),
-          tools: resolveRequestTools(request, toolPermissionMode, planMode, executionMode),
-          workspace: aiSettings.agentWorkspace || undefined,
-          sandboxWorkspace: agentStatus.workspaceDir || undefined,
-          planMode,
-          toolPermissionMode,
-          toolPermissionRules: aiSettings.toolPermissionRules,
-          terminalPermission: executionMode === 'chat' ? 'disabled' : terminalPermission,
-          terminalPermissionRules: aiSettings.terminalPermissionRules,
-          runtimePolicy,
-          metadata: request.metadata
-        })
-      })
-      const createData = await createRes.json()
-      const runId = createData.data?.runId
+      const ipcRunPayload = toJsonSafePayload(runPayload)
+
+      if (getJsonPayloadBytes(ipcRunPayload) > LOCAL_AGENT_RUN_PAYLOAD_LIMIT_BYTES) {
+        throw new Error(LOCAL_AGENT_PAYLOAD_TOO_LARGE_MESSAGE)
+      }
+
+      const createData = assertAgentProxySuccess(await window.api.agentCreateRun(ipcRunPayload))
+      const runId = createData?.runId
       if (!runId) {
-        throw new Error(createData.msg || '创建本地 Agent 任务失败')
+        throw new Error('创建本地 Agent 任务失败')
       }
       currentRunId.value = runId
 
-      await consumeEvents(
-        baseUrl,
-        `${baseUrl}/runs/${runId}/events`,
-        runId,
-        request.conversationId,
-        callbacks
-      )
+      await consumeEvents(runId, request.conversationId, callbacks)
     } catch (error) {
       callbacks.onError(error instanceof Error ? error.message : '本地 Agent 调用失败')
     } finally {

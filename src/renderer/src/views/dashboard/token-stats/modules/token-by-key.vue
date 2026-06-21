@@ -38,7 +38,7 @@
               <div class="text-xs text-g-400 flex gap-1.5 justify-end">
                 <span>↑{{ item.promptTokens.toLocaleString() }}</span>
                 <span v-if="item.reasoningTokens">💭{{ item.reasoningTokens.toLocaleString() }}</span>
-                <span>↓{{ item.completionTokens.toLocaleString() }}</span>
+                <span>↓{{ formatOutputTokens(item).toLocaleString() }}</span>
               </div>
             </div>
           </div>
@@ -67,6 +67,9 @@ const formatDuration = (ms: number) => {
   const rs = s % 60
   return `${m}分${rs}s`
 }
+
+const formatOutputTokens = (item: Api.AiManage.TokenByKeyItem) =>
+  Math.max(0, (item.completionTokens || 0) - (item.reasoningTokens || 0))
 
 const loadData = async () => {
   loading.value = true

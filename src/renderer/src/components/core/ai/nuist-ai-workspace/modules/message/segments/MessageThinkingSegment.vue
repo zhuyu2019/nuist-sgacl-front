@@ -5,6 +5,7 @@
       :title="title"
       :status="status"
       :expanded="expanded"
+      :active="current"
       @click="$emit('toggle')"
     >
       <template #meta>

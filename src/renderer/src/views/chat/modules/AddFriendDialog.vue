@@ -92,7 +92,13 @@ const dialogVisible = computed({
 const normalizeAvatar = (avatar?: string) => {
   if (!avatar) return ''
   if (avatar.startsWith('http')) return avatar
-  if (avatar.startsWith('/files/')) return `http://localhost:8090${avatar}`
+  if (avatar.startsWith('/files/')) {
+    const baseUrl =
+      import.meta.env.VITE_API_PROXY_URL ||
+      import.meta.env.VITE_API_URL ||
+      'http://47.117.90.125:8090'
+    return `${baseUrl}${avatar}`
+  }
   return avatar
 }
 

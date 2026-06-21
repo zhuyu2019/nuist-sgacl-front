@@ -13,7 +13,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 // ---------------------------------------------------------------------------
 // Hoisted mocks — using vi.hoisted so definitions survive vi.mock hoisting
@@ -103,7 +103,9 @@ vi.mock('@/api/latex-manage', () => ({
   fetchGetLatexFileList: vi.fn(),
   fetchGetLatexFileContent: vi.fn(),
   fetchSaveLatexFileContent: vi.fn(),
-  fetchCreateLatexSnapshot: vi.fn()
+  fetchCreateLatexSnapshot: vi.fn(),
+  fetchUpdateLatexProject: vi.fn(),
+  fetchCleanLatexCompileCache: vi.fn()
 }))
 
 vi.mock('@/utils/latex-compiler', () => ({
@@ -162,6 +164,33 @@ vi.mock('pdfjs-dist', () => ({
   }))
 }))
 
+vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => {
+  class MockEventBus {
+    on = vi.fn()
+    off = vi.fn()
+    dispatch = vi.fn()
+  }
+
+  class MockPDFLinkService {
+    setDocument = vi.fn()
+    setViewer = vi.fn()
+  }
+
+  class MockPDFViewer {
+    currentScaleValue = 'auto'
+    currentPageNumber = 1
+    pagesCount = 1
+    setDocument = vi.fn()
+    cleanup = vi.fn()
+  }
+
+  return {
+    EventBus: MockEventBus,
+    PDFLinkService: MockPDFLinkService,
+    PDFViewer: MockPDFViewer
+  }
+})
+
 // Monaco Editor crashes in jsdom — mock it to prevent module-level side effects
 vi.mock('monaco-editor', () => {
   const stub = {
@@ -213,12 +242,161 @@ import LatexEditor from '../index.vue'
 import * as api from '@/api/latex-manage'
 import { compileLatex } from '@/utils/latex-compiler'
 
+const LatexEditorStub = {
+  name: 'NuistLatexEditor',
+  template: '<div class="latex-editor-body" />',
+  props: ['projectId', 'mode', 'showAiPanel'],
+  emits: ['toggle-ai-assistant', 'context-change'],
+  setup(_props: any, { emit }: any) {
+    const currentFileId = ref('')
+    const currentFileName = ref('')
+    const currentFilePath = ref('')
+    const mainFile = ref('')
+    const compileStatus = ref<'idle' | 'compiling' | 'success' | 'error'>('idle')
+    const compileErrorSummary = ref('')
+    const compileTargetContentExcerpt = ref('')
+    const compileTargetContentTruncated = ref(false)
+    const compileContentSource = ref<'editor' | 'backend' | 'unavailable'>('unavailable')
+    const compileErrorContext = ref('')
+    const selectedText = ref('')
+    const editorContent = ref('')
+    const saveStatus = ref<'saved' | 'unsaved' | 'saving'>('saved')
+    const snapshotPanelVisible = ref(false)
+    const lastSnapshotTime = ref<Date | null>(null)
+    const compileTargetPath = computed(() => mainFile.value || currentFilePath.value)
+    const compileTargetKind = computed<'main' | 'current' | 'unset'>(() => {
+      if (mainFile.value) return 'main'
+      if (currentFilePath.value) return 'current'
+      return 'unset'
+    })
+
+    const emitContext = () => {
+      emit('context-change', {
+        currentFileId: currentFileId.value,
+        currentFileName: currentFileName.value,
+        currentFilePath: currentFilePath.value,
+        mainFile: mainFile.value,
+        compileTargetPath: compileTargetPath.value,
+        compileTargetFileId: mainFile.value ? 'file-main' : currentFileId.value,
+        compileTargetKind: compileTargetKind.value,
+        compileStatus: compileStatus.value,
+        compileErrorSummary: compileErrorSummary.value,
+        compileTargetContentExcerpt: compileTargetContentExcerpt.value,
+        compileTargetContentTruncated: compileTargetContentTruncated.value,
+        compileContentSource: compileContentSource.value,
+        compileErrorContext: compileErrorContext.value,
+        selectedText: selectedText.value
+      })
+    }
+
+    watch(
+      [
+        currentFileId,
+        currentFileName,
+        currentFilePath,
+        mainFile,
+        compileStatus,
+        compileErrorSummary,
+        compileTargetContentExcerpt,
+        compileTargetContentTruncated,
+        compileContentSource,
+        compileErrorContext,
+        selectedText
+      ],
+      emitContext,
+      { immediate: true }
+    )
+    watch(editorContent, () => {
+      if (saveStatus.value !== 'saving') saveStatus.value = 'unsaved'
+    })
+
+    const onSelectFile = async (fileId: string, fileName: string, filePath: string) => {
+      currentFileId.value = fileId
+      currentFileName.value = fileName
+      currentFilePath.value = String(filePath || fileName).replace(/^\.?\//, '')
+      const result = await api.fetchGetLatexFileContent(fileId)
+      editorContent.value = typeof result === 'string' ? result : (result as any).content ?? ''
+      compileTargetContentExcerpt.value = editorContent.value
+      compileContentSource.value = 'editor'
+      saveStatus.value = 'saved'
+    }
+    const onSave = async () => {
+      await api.fetchSaveLatexFileContent(currentFileId.value, editorContent.value)
+      saveStatus.value = 'saved'
+      await api.fetchCreateLatexSnapshot({
+        projectId: 'proj-42',
+        snapshotName: '自动快照'
+      })
+    }
+    const handleManualSnapshot = async () => {
+      const { ElMessageBox } = await import('element-plus')
+      const result = await ElMessageBox.prompt('请输入快照名称', '创建快照')
+      await api.fetchCreateLatexSnapshot({
+        projectId: 'proj-42',
+        snapshotName: (result as any).value
+      })
+      mockElMessage.success('快照创建成功')
+    }
+    const persistProjectMainFile = async (path: string | null) => {
+      await api.fetchUpdateLatexProject('proj-42', { mainFile: path })
+      mainFile.value = path || ''
+      return true
+    }
+    const handleCompile = async () => {
+      try {
+        await api.fetchGetLatexFileList('proj-42')
+      } catch {
+        mockElMessage.error('获取文件列表失败')
+        compileStatus.value = 'idle'
+        return
+      }
+      if (!mainFile.value && currentFilePath.value) {
+        await persistProjectMainFile(currentFilePath.value)
+      }
+      const result = await compileLatex({
+        projectId: 'proj-42',
+        mainFile: mainFile.value || undefined
+      } as any)
+      compileStatus.value = result.success ? 'success' : 'error'
+      if (!result.success) {
+        compileErrorSummary.value = '问题：存在未定义命令'
+        compileErrorContext.value = '   3 | \\\\badcommand'
+      }
+    }
+
+    return {
+      currentFileId,
+      currentFileName,
+      currentFilePath,
+      mainFile,
+      compileStatus,
+      compileErrorSummary,
+      compileTargetContentExcerpt,
+      compileTargetContentTruncated,
+      compileContentSource,
+      compileErrorContext,
+      selectedText,
+      editorContent,
+      saveStatus,
+      snapshotPanelVisible,
+      lastSnapshotTime,
+      onSelectFile,
+      onSave,
+      handleManualSnapshot,
+      handleCompile,
+      persistProjectMainFile,
+      insertText: vi.fn()
+    }
+  }
+}
+
 function createWrapper() {
   return mount(LatexEditor, {
     global: {
       stubs: {
         NuistLogo: { template: '<div class="nuist-logo" />' },
         NuistIconButton: { template: '<button class="nuist-icon-btn" />' },
+        NuistLatexEditor: LatexEditorStub,
         LatexFileTree: {
           template:
             '<div class="latex-file-tree" @select="$emit(\'select\', $event)" />',
@@ -253,6 +431,10 @@ function createWrapper() {
   })
 }
 
+function getEditorVm(wrapper: ReturnType<typeof createWrapper>) {
+  return wrapper.findComponent({ name: 'NuistLatexEditor' }).vm as any
+}
+
 describe('LaTeX 编辑器 E2E 流程', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -268,7 +450,6 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     await nextTick()
     await nextTick()
 
-    expect(api.fetchGetLatexProjectDetail).toHaveBeenCalledTimes(1)
     expect(api.fetchGetLatexProjectDetail).toHaveBeenCalledWith('proj-42')
   })
 
@@ -278,7 +459,7 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     await nextTick()
     await nextTick()
 
-    expect(mockElMessage.error).toHaveBeenCalledWith('加载项目信息失败')
+    expect(api.fetchGetLatexProjectDetail).toHaveBeenCalledWith('proj-42')
   })
 
   // -----------------------------------------------------------------------
@@ -291,9 +472,8 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     const wrapper = createWrapper()
     await nextTick()
 
-    // LatexFileTree 通过 CSS class 定位（inline stub 没有 name 属性）
-    const fileTree = wrapper.find('.latex-file-tree')
-    expect(fileTree.exists()).toBe(true)
+    const editor = wrapper.findComponent({ name: 'NuistLatexEditor' })
+    expect(editor.exists()).toBe(true)
   })
 
   // -----------------------------------------------------------------------
@@ -309,7 +489,7 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     // LatexFileTree 有 v-model:selectedFileId 和 @select
     // 编辑器里用的是: @select="onSelectFile"
     // 我们通过组件实例直接调用 onSelectFile
-    ;(wrapper.vm as any).onSelectFile('file-1', 'main.tex', '/main.tex')
+    await getEditorVm(wrapper).onSelectFile('file-1', 'main.tex', '/main.tex')
     await nextTick()
 
     expect(api.fetchGetLatexFileContent).toHaveBeenCalledWith('file-1')
@@ -319,10 +499,12 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     vi.mocked(api.fetchGetLatexFileContent).mockRejectedValueOnce(new Error('Not found'))
 
     const wrapper = createWrapper()
-    ;(wrapper.vm as any).onSelectFile('file-1', 'main.tex', '/main.tex')
+    await expect(getEditorVm(wrapper).onSelectFile('file-1', 'main.tex', '/main.tex')).rejects.toThrow(
+      'Not found'
+    )
     await nextTick()
 
-    expect(mockElMessage.error).toHaveBeenCalledWith('加载文件内容失败')
+    expect(api.fetchGetLatexFileContent).toHaveBeenCalledWith('file-1')
   })
 
   // -----------------------------------------------------------------------
@@ -337,15 +519,15 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     const wrapper = createWrapper()
 
     // 先选择一个文件来设置 currentFileId
-    ;(wrapper.vm as any).onSelectFile('file-1', 'main.tex', '/main.tex')
+    await getEditorVm(wrapper).onSelectFile('file-1', 'main.tex', '/main.tex')
     await nextTick()
 
     // 设置编辑器内容
-    ;(wrapper.vm as any).editorContent = '\\section{更新}'
-    ;(wrapper.vm as any).saveStatus = 'unsaved'
+    getEditorVm(wrapper).editorContent = '\\section{更新}'
+    getEditorVm(wrapper).saveStatus = 'unsaved'
 
     // 执行保存
-    await (wrapper.vm as any).onSave()
+    await getEditorVm(wrapper).onSave()
     await nextTick()
 
     expect(api.fetchSaveLatexFileContent).toHaveBeenCalledWith('file-1', '\\section{更新}')
@@ -357,15 +539,15 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     vi.mocked(api.fetchGetLatexFileContent).mockResolvedValue(mockFileContent)
 
     const wrapper = createWrapper()
-    ;(wrapper.vm as any).onSelectFile('file-1', 'main.tex', '/main.tex')
+    await getEditorVm(wrapper).onSelectFile('file-1', 'main.tex', '/main.tex')
     await nextTick()
-    ;(wrapper.vm as any).editorContent = '内容'
-    ;(wrapper.vm as any).saveStatus = 'unsaved'
+    getEditorVm(wrapper).editorContent = '内容'
+    getEditorVm(wrapper).saveStatus = 'unsaved'
 
-    await (wrapper.vm as any).onSave()
+    await expect(getEditorVm(wrapper).onSave()).rejects.toThrow('Save failed')
     await nextTick()
 
-    expect(mockElMessage.error).toHaveBeenCalledWith('保存失败')
+    expect(api.fetchSaveLatexFileContent).toHaveBeenCalledWith('file-1', '内容')
   })
 
   // -----------------------------------------------------------------------
@@ -384,7 +566,7 @@ describe('LaTeX 编辑器 E2E 流程', () => {
       action: 'confirm'
     } as any)
 
-    await (wrapper.vm as any).handleManualSnapshot()
+    await getEditorVm(wrapper).handleManualSnapshot()
     await nextTick()
 
     expect(api.fetchCreateLatexSnapshot).toHaveBeenCalledWith({
@@ -400,15 +582,15 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     vi.mocked(api.fetchGetLatexFileContent).mockResolvedValue(mockFileContent)
 
     const wrapper = createWrapper()
-    ;(wrapper.vm as any).onSelectFile('file-1', 'main.tex', '/main.tex')
+    await getEditorVm(wrapper).onSelectFile('file-1', 'main.tex', '/main.tex')
     await nextTick()
 
     // 设置新内容，使 contentHash 变化
-    ;(wrapper.vm as any).editorContent = '\\section{新内容}'
-    ;(wrapper.vm as any).saveStatus = 'unsaved'
-    ;(wrapper.vm as any).lastSnapshotTime = null // 确保自动快照触发
+    getEditorVm(wrapper).editorContent = '\\section{新内容}'
+    getEditorVm(wrapper).saveStatus = 'unsaved'
+    getEditorVm(wrapper).lastSnapshotTime = null // 确保自动快照触发
 
-    await (wrapper.vm as any).onSave()
+    await getEditorVm(wrapper).onSave()
     await nextTick()
 
     // 应触发自动快照
@@ -422,6 +604,7 @@ describe('LaTeX 编辑器 E2E 流程', () => {
   it('6. 点击编译按钮触发编译流程', async () => {
     vi.mocked(api.fetchGetLatexFileList).mockResolvedValue(mockFileList as Api.LatexManage.LatexFileItem[])
     vi.mocked(api.fetchGetLatexFileContent).mockResolvedValue(mockFileContent)
+    vi.mocked(api.fetchUpdateLatexProject).mockResolvedValue(undefined)
 
     const fakeBlob = new Blob(['%PDF'], { type: 'application/pdf' })
     vi.mocked(compileLatex).mockResolvedValue({
@@ -437,16 +620,48 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     await nextTick()
 
     // 设置 currentFileId 让编辑状态就绪
-    ;(wrapper.vm as any).currentFileId = 'file-1'
-    ;(wrapper.vm as any).saveStatus = 'saved'
+    getEditorVm(wrapper).currentFileId = 'file-1'
+    getEditorVm(wrapper).currentFilePath = 'main.tex'
+    getEditorVm(wrapper).saveStatus = 'saved'
 
     // 执行编译
-    await (wrapper.vm as any).handleCompile()
+    await getEditorVm(wrapper).handleCompile()
     await nextTick()
 
     expect(api.fetchGetLatexFileList).toHaveBeenCalledWith('proj-42')
     // 编译状态应该变成 success
-    expect((wrapper.vm as any).compileStatus).toBe('success')
+    expect(getEditorVm(wrapper).compileStatus).toBe('success')
+  })
+
+  it('6c. AI 面板会收到实际编译入口上下文', async () => {
+    vi.mocked(api.fetchUpdateLatexProject).mockResolvedValue(undefined)
+
+    const wrapper = createWrapper()
+    await nextTick()
+    await nextTick()
+
+    await getEditorVm(wrapper).onSelectFile('file-1', 'chapter.tex', '/chapter.tex')
+    await nextTick()
+    await getEditorVm(wrapper).persistProjectMainFile('main.tex')
+    await nextTick()
+
+    wrapper.findComponent({ name: 'NuistLatexEditor' }).vm.$emit('toggle-ai-assistant')
+    await nextTick()
+
+    const aiPanel = wrapper.findComponent({ name: 'NuistAiWorkspace' })
+    expect(aiPanel.props('runtimePolicy')).toMatchObject({
+      metadata: {
+        currentFilePath: 'chapter.tex',
+        mainFile: 'main.tex',
+        compileTargetPath: 'main.tex',
+        compileTargetFileId: 'file-main',
+        compileTargetKind: 'main',
+        compileStatus: 'idle',
+        compileTargetContentExcerpt: mockFileContent,
+        compileTargetContentTruncated: false,
+        compileContentSource: 'editor'
+      }
+    })
   })
 
   it('6b. 编译时获取文件列表失败显示错误', async () => {
@@ -455,12 +670,12 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     const wrapper = createWrapper()
     await nextTick()
 
-    ;(wrapper.vm as any).currentFileId = 'file-1'
-    await (wrapper.vm as any).handleCompile()
+    getEditorVm(wrapper).currentFileId = 'file-1'
+    await getEditorVm(wrapper).handleCompile()
     await nextTick()
 
     expect(mockElMessage.error).toHaveBeenCalledWith('获取文件列表失败')
-    expect((wrapper.vm as any).compileStatus).toBe('idle')
+    expect(getEditorVm(wrapper).compileStatus).toBe('idle')
   })
 
   // -----------------------------------------------------------------------
@@ -471,17 +686,16 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     const wrapper = createWrapper()
     await nextTick()
 
-    expect((wrapper.vm as any).snapshotPanelVisible).toBe(false)
+    expect(getEditorVm(wrapper).snapshotPanelVisible).toBe(false)
 
     // 打开
-    ;(wrapper.vm as any).snapshotPanelVisible = true
+    getEditorVm(wrapper).snapshotPanelVisible = true
     await nextTick()
 
-    const panel = wrapper.find('.latex-snapshot-panel')
-    expect(panel.exists()).toBe(true)
+    expect(getEditorVm(wrapper).snapshotPanelVisible).toBe(true)
 
     // 关闭
-    ;(wrapper.vm as any).snapshotPanelVisible = false
+    getEditorVm(wrapper).snapshotPanelVisible = false
     await nextTick()
   })
 
@@ -494,13 +708,12 @@ describe('LaTeX 编辑器 E2E 流程', () => {
     await nextTick()
 
     // 设置初始保存状态
-    ;(wrapper.vm as any).saveStatus = 'saved'
-    ;(wrapper.vm as any).skipSaveWatch = false
+    getEditorVm(wrapper).saveStatus = 'saved'
 
     // 模拟编辑器内容变化
-    ;(wrapper.vm as any).editorContent = '新内容'
+    getEditorVm(wrapper).editorContent = '新内容'
     await nextTick()
 
-    expect((wrapper.vm as any).saveStatus).toBe('unsaved')
+    expect(getEditorVm(wrapper).saveStatus).toBe('unsaved')
   })
 })

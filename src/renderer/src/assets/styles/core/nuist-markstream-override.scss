@@ -1,0 +1,122 @@
+.nuist-markstream-override.markstream-vue {
+  --ms-text-body: 14px;
+  --ms-leading-body: 1.65;
+  --vscode-editor-font-size: 13px;
+  --ms-flow-paragraph-y: 10px;
+  --ms-flow-heading-1-mt: 0.45em;
+  --ms-flow-heading-1-mb: 0.3em;
+  --ms-flow-heading-2-mt: 0.42em;
+  --ms-flow-heading-2-mb: 0.28em;
+  --ms-flow-heading-3-mt: 0.38em;
+  --ms-flow-heading-3-mb: 0.24em;
+  --ms-flow-heading-4-mt: 0.34em;
+  --ms-flow-heading-4-mb: 0.22em;
+  --ms-flow-heading-5-mt: 0.3em;
+  --ms-flow-heading-5-mb: 0.18em;
+  --ms-flow-heading-6-mt: 0.28em;
+  --ms-flow-heading-6-mb: 0.16em;
+  --ms-flow-hr-y: 20px;
+  --ms-flow-table-y: 10px;
+
+  .markstream-vue,
+  .message-markdown > .markstream-vue,
+  .message-markdown .markdown-renderer,
+  .markdown-renderer {
+    --ms-text-body: 14px;
+    --ms-leading-body: 1.65;
+    --vscode-editor-font-size: 13px;
+    --ms-flow-paragraph-y: 10px;
+    --ms-flow-heading-1-mt: 0.45em;
+    --ms-flow-heading-1-mb: 0.3em;
+    --ms-flow-heading-2-mt: 0.42em;
+    --ms-flow-heading-2-mb: 0.28em;
+    --ms-flow-heading-3-mt: 0.38em;
+    --ms-flow-heading-3-mb: 0.24em;
+    --ms-flow-heading-4-mt: 0.34em;
+    --ms-flow-heading-4-mb: 0.22em;
+    --ms-flow-heading-5-mt: 0.3em;
+    --ms-flow-heading-5-mb: 0.18em;
+    --ms-flow-heading-6-mt: 0.28em;
+    --ms-flow-heading-6-mb: 0.16em;
+    --ms-flow-hr-y: 20px;
+    --ms-flow-table-y: 10px;
+  }
+
+  .paragraph-node,
+  .list-item,
+  .blockquote,
+  .table-node,
+  .definition-list {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .paragraph-node {
+    margin-top: var(--ms-flow-paragraph-y);
+    margin-bottom: var(--ms-flow-paragraph-y);
+  }
+
+  .heading-1 {
+    margin-top: var(--ms-flow-heading-1-mt);
+    margin-bottom: var(--ms-flow-heading-1-mb);
+  }
+
+  .heading-2 {
+    margin-top: var(--ms-flow-heading-2-mt);
+    margin-bottom: var(--ms-flow-heading-2-mb);
+  }
+
+  .heading-3 {
+    margin-top: var(--ms-flow-heading-3-mt);
+    margin-bottom: var(--ms-flow-heading-3-mb);
+  }
+
+  .heading-4 {
+    margin-top: var(--ms-flow-heading-4-mt);
+    margin-bottom: var(--ms-flow-heading-4-mb);
+  }
+
+  .heading-5 {
+    margin-top: var(--ms-flow-heading-5-mt);
+    margin-bottom: var(--ms-flow-heading-5-mb);
+  }
+
+  .heading-6 {
+    margin-top: var(--ms-flow-heading-6-mt);
+    margin-bottom: var(--ms-flow-heading-6-mb);
+  }
+
+  .hr-node {
+    margin-top: var(--ms-flow-hr-y);
+    margin-bottom: var(--ms-flow-hr-y);
+  }
+
+  .table-node {
+    margin-top: var(--ms-flow-table-y);
+    margin-bottom: var(--ms-flow-table-y);
+  }
+
+  &.is-compact {
+    --ms-text-body: 13px;
+    --ms-leading-body: 1.6;
+    --vscode-editor-font-size: 12px;
+
+    .markstream-vue,
+    .message-markdown > .markstream-vue,
+    .message-markdown .markdown-renderer,
+    .markdown-renderer {
+      --ms-text-body: 13px;
+      --ms-leading-body: 1.6;
+      --vscode-editor-font-size: 12px;
+    }
+
+    .paragraph-node,
+    .list-item,
+    .blockquote,
+    .table-node,
+    .definition-list {
+      font-size: 13px;
+      line-height: 1.6;
+    }
+  }
+}

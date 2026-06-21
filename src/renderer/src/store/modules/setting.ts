@@ -444,7 +444,12 @@ export const useSettingStore = defineStore(
   {
     persist: {
       key: 'setting',
-      storage: localStorage
+      storage: localStorage,
+      afterHydrate: ({ store }) => {
+        if (store.tabStyle === 'tab-default') {
+          store.tabStyle = SETTING_DEFAULT_CONFIG.tabStyle
+        }
+      }
     }
   }
 )

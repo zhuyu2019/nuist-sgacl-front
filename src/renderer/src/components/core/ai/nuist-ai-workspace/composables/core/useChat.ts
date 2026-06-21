@@ -8,8 +8,10 @@ import {
   fetchLocalAiEvents,
   fetchLocalAiMessages,
   fetchSaveLocalAiEvents,
+  fetchUpdateLocalAiConversationMeta,
   fetchUpdateLocalAiConversationTitle
 } from '@/api/local-ai-chat'
+import { fetchSyncTokenConsumption } from '@/api/ai-chat'
 import {
   cleanupEmptyLocalAiConversations,
   isEmptyAiConversationEvents,
@@ -37,14 +39,17 @@ import {
 } from './chat-events'
 import { buildContextManagedHistory, buildEstimatedContextSnapshot } from '../infra/context-history'
 import { mergeContextSnapshot } from '../infra/run-usage'
+import { getMessageTokenUsage } from '../infra/message-usage'
 import {
   buildPromptWithSelection,
   normalizeSendOptions,
   resolveMaybe,
+  resolveConversationRuntimePolicy,
   resolveRuntimeMetadata,
   resolveRuntimePolicy,
   resolveRuntimeTools,
   type AiChatContextType,
+  type AiChatRuntimePolicy,
   type SendMessageOptions,
   type UseChatOptions
 } from '../infra/runtime-policy'
@@ -62,6 +67,7 @@ import {
   normalizeExitCode
 } from '../infra/tool-metadata'
 import { createTracePreview, synthesizeTraceEventsFromSegments } from '../infra/trace-events'
+import { getWorkspaceName, normalizeWorkspacePath } from '../infra/workspace-path'
 
 type ToolAskAnswer = {
   questionId: string
@@ -180,29 +186,44 @@ export function useChat(
     aiSettings
   })
 
-  const getRuntimePolicy = () => {
-    return resolveRuntimePolicy(contextType, {
-      ...resolveMaybe(options.runtimePolicy),
-      executionMode: aiSettings.executionMode
+  const findConversation = (conversationId = currentConvId.value) =>
+    conversations.value.find((item) => String(item?.id || '') === String(conversationId || ''))
+
+  const getEffectiveRuntimePolicy = (
+    conversation?: any,
+    draftWorkspace = ''
+  ): AiChatRuntimePolicy => {
+    return resolveConversationRuntimePolicy({
+      contextType,
+      runtimePolicy: resolveMaybe(options.runtimePolicy),
+      conversation,
+      draftWorkspace,
+      fallbackExecutionMode: aiSettings.executionMode
     })
   }
 
-  const getRuntimeTools = (ctxSettings: ReturnType<typeof aiSettings.getContextSettings>) => {
+  const getRuntimePolicy = (conversation?: any, draftWorkspace = '') => {
+    return resolveRuntimePolicy(contextType, getEffectiveRuntimePolicy(conversation, draftWorkspace))
+  }
+
+  const getRuntimeTools = (
+    ctxSettings: ReturnType<typeof aiSettings.getContextSettings>,
+    conversation?: any,
+    draftWorkspace = ''
+  ) => {
     return resolveRuntimeTools(
       contextType,
-      {
-        ...resolveMaybe(options.runtimePolicy),
-        executionMode: aiSettings.executionMode
-      },
+      getEffectiveRuntimePolicy(conversation, draftWorkspace),
       ctxSettings
     )
   }
 
-  const getRuntimeMetadata = (runtimeSelectedText?: string) => {
-    const runtimePolicy = {
-      ...resolveMaybe(options.runtimePolicy),
-      executionMode: aiSettings.executionMode
-    }
+  const getRuntimeMetadata = (
+    runtimeSelectedText?: string,
+    conversation?: any,
+    draftWorkspace = ''
+  ) => {
+    const runtimePolicy = getEffectiveRuntimePolicy(conversation, draftWorkspace)
     return resolveRuntimeMetadata({
       contextType,
       contextId,
@@ -215,10 +236,58 @@ export function useChat(
       accessToken: userStore.accessToken,
       runtimePolicy,
       metadata: {
-        executionMode: aiSettings.executionMode,
+        executionMode: runtimePolicy.executionMode,
         ...resolveMaybe(options.metadata)
       }
     })
+  }
+
+  const getConversationMeta = (options: { mode?: 'chat' | 'project'; workspace?: string } = {}) => {
+    const workspace = normalizeWorkspacePath(options.workspace || '')
+    const mode: 'chat' | 'project' = options.mode === 'project' && workspace ? 'project' : 'chat'
+    return {
+      mode,
+      ...(mode === 'project'
+        ? {
+            workspace,
+            workspaceName: getWorkspaceName(workspace)
+          }
+        : {})
+    }
+  }
+
+  const syncConversationProjectMeta = async (conversationId: string, workspace: string) => {
+    const normalizedWorkspace = normalizeWorkspacePath(workspace)
+    if (!conversationId || !normalizedWorkspace) return
+    const current = conversations.value.find((item) => item.id === conversationId)
+    if (
+      normalizeWorkspacePath(String(current?.workspace || '')) === normalizedWorkspace &&
+      current?.mode === 'project'
+    ) {
+      return
+    }
+    try {
+      const next = await fetchUpdateLocalAiConversationMeta(conversationId, {
+        mode: 'project',
+        workspace: normalizedWorkspace,
+        workspaceName: getWorkspaceName(normalizedWorkspace)
+      })
+      if (next) {
+        const index = conversations.value.findIndex((item) => item.id === conversationId)
+        if (index >= 0) {
+          conversations.value[index] = next
+        } else {
+          conversations.value = [next, ...conversations.value]
+        }
+        await refreshConversationList()
+      }
+    } catch (error) {
+      console.error('更新本地 AI 会话项目归属失败:', error)
+    }
+  }
+
+  const updateConversationProject = async (conversationId: string, workspace: string) => {
+    await syncConversationProjectMeta(conversationId, workspace)
   }
 
   const summarizeLocalEvents = (records: any[]) => {
@@ -383,6 +452,7 @@ export function useChat(
     if (currentConvId.value !== conversationId) return false
     await fetchDeleteLocalAiConversation(conversationId)
     conversationEventCache.delete(conversationId)
+    conversations.value = conversations.value.filter((item) => item.id !== conversationId)
     if (currentConvId.value === conversationId) {
       currentConvId.value = ''
       messages.value = []
@@ -390,6 +460,7 @@ export function useChat(
       localEventLog.value = []
       localSavedMessages.value = []
     }
+    await refreshConversationList()
     return true
   }
 
@@ -424,7 +495,7 @@ export function useChat(
     const selectSeq = ++selectConversationSeq
     if (convId !== currentConvId.value) {
       await cleanupCurrentEmptyConversation()
-      if (selectConversationSeq !== selectSeq) return
+      if (selectConversationSeq !== selectSeq && currentConvId.value) return
     }
     currentConvId.value = convId
     messages.value = []
@@ -447,6 +518,7 @@ export function useChat(
           localAgentEvents.value = projected.latestAgentEvents
           chatController.dispatch({ type: 'trace.sync' })
           void hydrateLatestRunTrace()
+          void syncPendingLocalAgentTokenStats()
           return
         }
         console.warn(
@@ -646,6 +718,7 @@ export function useChat(
       messages.value = grouped
       chatController.dispatch({ type: 'trace.sync' })
       void hydrateLatestRunTrace()
+      void syncPendingLocalAgentTokenStats()
     } catch (error) {
       console.error('获取消息失败:', error)
     } finally {
@@ -655,12 +728,16 @@ export function useChat(
     }
   }
 
-  const createConversation = async () => {
+  const createConversation = async (options: { mode?: 'chat' | 'project'; workspace?: string } = {}) => {
     try {
       selectConversationSeq++
       await cleanupCurrentEmptyConversation()
       await cleanupEmptyConversations()
-      const res: any = await fetchCreateLocalAiConversation({ contextType, contextId })
+      const res: any = await fetchCreateLocalAiConversation({
+        contextType,
+        contextId,
+        ...getConversationMeta(options)
+      })
       currentConvId.value = res.id
       messages.value = []
       latestTodos.value = []
@@ -674,6 +751,18 @@ export function useChat(
       console.error('创建会话失败:', error)
       return null
     }
+  }
+
+  const startNewConversation = async () => {
+    selectConversationSeq++
+    await cleanupCurrentEmptyConversation()
+    if (isGenerating.value || streamingId.value) return
+    currentConvId.value = ''
+    messages.value = []
+    latestTodos.value = []
+    localAgentEvents.value = []
+    localEventLog.value = []
+    localSavedMessages.value = []
   }
 
   const saveConversationLocal = async (
@@ -1011,6 +1100,59 @@ export function useChat(
     }
   }
 
+  const syncLocalAgentTokenStats = async (msg: any) => {
+    let runMeta = msg?.runMeta || {}
+    if (runMeta.executionMode !== 'agent') return
+    const runId = String(runMeta.runId || msg?.runId || '').trim()
+    if (!runId || runMeta.tokenStatsSynced) return
+    let usage = getMessageTokenUsage(msg, { includeChildAgentUsage: true })
+    if (!usage.totalTokens && (await hydrateRunTrace(msg.id, true))) {
+      runMeta = msg?.runMeta || runMeta
+      usage = getMessageTokenUsage(msg, { includeChildAgentUsage: true })
+    }
+    if (!usage.totalTokens) {
+      console.warn('跳过同步本地 Agent Token 统计：未获取到 Token 用量', { runId })
+      return
+    }
+    const provider = runMeta.provider || {}
+    const model = String(runMeta.model || provider.model || '').trim()
+    const keyName = [provider.profileName || provider.name || '本地 Agent', model]
+      .map((item) => String(item || '').trim())
+      .filter(Boolean)
+      .join(' ')
+    try {
+      await fetchSyncTokenConsumption({
+        source: 'local_agent',
+        sourceRunId: runId,
+        sourceRound: 0,
+        sourceConversationId: String(msg.conversationId || currentConvId.value || ''),
+        sourceConversationTitle:
+          conversations.value.find((item) => item.id === (msg.conversationId || currentConvId.value))?.title ||
+          '本地 Agent 会话',
+        sourceKeyName: keyName || '本地 Agent',
+        model: model || undefined,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        reasoningTokens: usage.reasoningTokens,
+        totalTokens: usage.totalTokens,
+        durationMs: Number(runMeta.durationMs ?? msg.duration_ms) || 0
+      })
+      msg.runMeta = {
+        ...runMeta,
+        tokenStatsSynced: true
+      }
+      await saveConversationLocal(msg.conversationId || currentConvId.value, 'token-stats-sync', {
+        refreshList: false
+      })
+    } catch (error) {
+      console.warn('同步本地 Agent Token 统计失败:', {
+        runId,
+        totalTokens: usage.totalTokens,
+        error
+      })
+    }
+  }
+
   const getMessageRunId = (msg: any) => {
     const direct = String(msg?.runMeta?.runId || msg?.runId || '').trim()
     if (direct) return direct
@@ -1136,6 +1278,26 @@ export function useChat(
 
   const hydrateLatestRunTrace = async () => {
     await hydrateRunTrace()
+  }
+
+  const syncPendingLocalAgentTokenStats = async () => {
+    const conversationId = currentConvId.value
+    if (!conversationId) return
+    const candidates = messages.value.filter((msg) => {
+      const runMeta = msg?.runMeta || {}
+      const runId = String(runMeta.runId || msg?.runId || '').trim()
+      return (
+        msg?.role === 'assistant' &&
+        runMeta.executionMode === 'agent' &&
+        runId &&
+        !runMeta.tokenStatsSynced &&
+        (runMeta.status === 'completed' || String(msg.content || '').trim())
+      )
+    })
+    for (const msg of candidates) {
+      if (currentConvId.value !== conversationId) return
+      await syncLocalAgentTokenStats(msg)
+    }
   }
 
   const recoverStreamingRun = async (manual = false) => {
@@ -1582,6 +1744,50 @@ export function useChat(
     }
   }
 
+  const deleteProjectConversations = async (workspace: string) => {
+    const workspaceKey = normalizeWorkspacePath(workspace).toLowerCase()
+    if (!workspaceKey) return true
+    const matchedIds = Array.from(
+      new Set(
+        conversations.value
+          .filter(
+            (item) =>
+              normalizeWorkspacePath(String(item?.workspace || '')).toLowerCase() === workspaceKey
+          )
+          .map((item) => String(item?.id || '').trim())
+          .filter(Boolean)
+      )
+    )
+
+    if (!matchedIds.length) return true
+
+    try {
+      await Promise.all(
+        matchedIds.map(async (conversationId) => {
+          await fetchDeleteLocalAiConversation(conversationId)
+          conversationEventCache.delete(conversationId)
+        })
+      )
+      if (matchedIds.includes(currentConvId.value)) {
+        selectConversationSeq++
+        currentConvId.value = ''
+        messages.value = []
+        latestTodos.value = []
+        localAgentEvents.value = []
+        localEventLog.value = []
+        localSavedMessages.value = []
+      }
+      conversations.value = conversations.value.filter(
+        (item) => !matchedIds.includes(String(item?.id || ''))
+      )
+      await loadConversations(true)
+      return true
+    } catch (error) {
+      console.error('删除项目会话失败:', error)
+      return false
+    }
+  }
+
   const renameConversation = async (convId: string, title: string) => {
     try {
       await fetchUpdateLocalAiConversationTitle(convId, title)
@@ -1599,11 +1805,25 @@ export function useChat(
         : resolveMaybe(options.selectedText)
     const prompt = buildPromptWithSelection(text, runtimeSelectedText)
     let convId = currentConvId.value
+    let createdConversation: any = null
     if (!convId) {
-      const conv = await createConversation()
+      const workspace =
+        contextType === 'global' && aiSettings.executionMode === 'agent'
+          ? normalizeWorkspacePath(aiSettings.agentWorkspace)
+          : ''
+      const conv = await createConversation(
+        workspace ? { mode: 'project', workspace } : { mode: 'chat' }
+      )
       if (!conv) return
+      createdConversation = conv
       convId = conv.id
     }
+    const currentConversation = findConversation(convId) || createdConversation
+    const effectiveWorkspace = normalizeWorkspacePath(String(currentConversation?.workspace || ''))
+    const effectiveRuntimePolicy = getEffectiveRuntimePolicy(
+      currentConversation,
+      effectiveWorkspace
+    )
 
     const ctxSettings = aiSettings.getContextSettings(contextType)
     const { history: localAgentHistory, stats: historyStats } = buildContextManagedHistory(
@@ -1630,11 +1850,12 @@ export function useChat(
     const shouldGenerateTitle =
       getConversationMessageCount(convId) === 0 && shouldAutoRenameConversation(convId)
 
+    const userDisplayContent = prompt || text
     const userMsg: any = {
       id: 'user-' + Date.now(),
       conversationId: convId,
       role: 'user',
-      content: text,
+      content: userDisplayContent,
       createdAt: new Date().toISOString()
     }
     messages.value = [...messages.value, userMsg]
@@ -1643,7 +1864,7 @@ export function useChat(
       'user.message',
       {
         messageId: userMsg.id,
-        content: text,
+        content: userDisplayContent,
         createdAt: userMsg.createdAt
       },
       { awaitPersist: true, refreshList: true }
@@ -1656,8 +1877,13 @@ export function useChat(
     }
 
     const msgId = Date.now().toString()
+    const activeModel = String(
+      aiSettings.activeApiKeyId ? aiSettings.activeModelByKey[aiSettings.activeApiKeyId] : ''
+    ).trim()
     const assistantRunMeta = {
-      executionMode: aiSettings.executionMode,
+      executionMode: effectiveRuntimePolicy.executionMode,
+      apiKeyId: aiSettings.activeApiKeyId,
+      model: activeModel || undefined,
       reasoningEffort: aiSettings.reasoningEffort,
       maxHistoryRounds: ctxSettings.maxHistoryRounds,
       historyMessages: historyStats.messages,
@@ -1765,6 +1991,8 @@ export function useChat(
       {
         conversationId: convId,
         message: prompt,
+        apiKeyId: aiSettings.activeApiKeyId || undefined,
+        model: activeModel || undefined,
         history: localAgentHistory,
         contextType,
         contextId,
@@ -1777,7 +2005,7 @@ export function useChat(
         proxyUrl: aiSettings.proxyUrl,
         proxyTools: aiSettings.proxyTools,
         agentKeys: aiSettings.agentKeys,
-        tools: getRuntimeTools(ctxSettings),
+        tools: getRuntimeTools(ctxSettings, currentConversation, effectiveWorkspace),
         enabledAgents: ctxSettings.toolsEnabled ? ctxSettings.enabledAgents : [],
         agentTools: ctxSettings.toolsEnabled ? ctxSettings.agentTools : {},
         ragEnabled: ctxSettings.ragEnabled,
@@ -1785,8 +2013,11 @@ export function useChat(
         ragKnowledgeMode: ctxSettings.ragKnowledgeMode,
         ragTopK: ctxSettings.ragTopK,
         ragMinScore: ctxSettings.ragMinScore,
-        runtimePolicy: getRuntimePolicy(),
-        metadata: getRuntimeMetadata(runtimeSelectedText)
+        runtimePolicy: getRuntimePolicy(currentConversation, effectiveWorkspace),
+        metadata: {
+          ...getRuntimeMetadata(runtimeSelectedText, currentConversation, effectiveWorkspace),
+          workspace: effectiveWorkspace || undefined
+        }
       },
       {
         onChunk: (chunk) => {
@@ -1822,6 +2053,10 @@ export function useChat(
             chatController.dispatch(action)
           }
           await appendAssistantAction(action, { awaitPersist: true, refreshList: true })
+          const completedMessage = messages.value.find((item) => item.id === msgId)
+          if (completedMessage) {
+            await syncLocalAgentTokenStats(completedMessage)
+          }
           streamingId.value = ''
           resetStreamHealth()
         },
@@ -1849,6 +2084,12 @@ export function useChat(
           markStreamActivity()
           if (event.type === 'model.delta' || event.type === 'model.reasoning.delta') {
             return
+          }
+          if (event.type === 'run.metadata' && effectiveWorkspace) {
+            void syncConversationProjectMeta(
+              convId,
+              String(event.data?.workspace || effectiveWorkspace)
+            )
           }
           flushPendingAnswerChunk()
           chatController.dispatch({ type: 'trace.event', event })
@@ -2042,8 +2283,11 @@ export function useChat(
     loadConversations,
     selectConversation,
     createConversation,
+    startNewConversation,
     deleteConversation,
+    deleteProjectConversations,
     renameConversation,
+    updateConversationProject,
     sendMessage,
     stopGeneration,
     resolveToolApproval,
@@ -2053,6 +2297,7 @@ export function useChat(
     refreshLocalSavedMessages: refreshDebugTrace,
     recoverStreamingRun,
     hydrateRunTrace,
-    cleanupCurrentEmptyConversation
+    cleanupCurrentEmptyConversation,
+    getEffectiveRuntimePolicy
   }
 }

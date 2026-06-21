@@ -57,7 +57,8 @@ export function usePdfRender() {
     renderGeneration++
 
     const { initPdfDocument, totalPages } = usePdfViewer()
-    await initPdfDocument(source)
+    const doc = await initPdfDocument(source)
+    if (!doc || !pdfContainer.value) return
 
     pdfContainer.value.innerHTML = ''
     createAllPageContainers(totalPages.value, pdfContainer.value)
@@ -148,10 +149,8 @@ export function usePdfRender() {
     canvas.style.width = `${w}px`
     canvas.style.height = `${h}px`
 
-    view.width = w
-    view.height = h
-
     await page.render({
+      canvas,
       canvasContext: context,
       viewport: view
     }).promise

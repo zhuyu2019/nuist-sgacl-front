@@ -355,6 +355,24 @@ const canApplyItem = (_item: DiffItem) => canApplyDiff.value
 const getApplyBlockedMessageText = () =>
   getToolPermissionBlockedMessage(aiSettings.planMode, aiSettings.toolPermissionMode)
 
+const normalizeAgentProxyError = (result: { status?: number; error?: string } | null | undefined) => {
+  if (result?.status === 400) return result.error || 'Agent 请求格式不正确，请检查输入内容'
+  if (result?.status === 401) return 'Agent 认证失败，请检查本地 Agent token 配置'
+  if (result?.status === 413) return '请求内容过大，请减少历史上下文、附件或长文本'
+  if (result?.status === 429) return 'Agent 请求过于频繁，请稍后再试'
+  return result?.error || '本地 Agent 调用失败'
+}
+
+const assertAgentProxyResult = <T,>(result: {
+  success?: boolean
+  data?: T
+  error?: string
+  status?: number
+}) => {
+  if (!result?.success) throw new Error(normalizeAgentProxyError(result))
+  return result.data as T
+}
+
 const ensureApplyAllowed = async (items: DiffItem[]) => {
   const blockedMessage = getApplyBlockedMessageText()
   if (blockedMessage) {
@@ -416,13 +434,11 @@ const callFileEdit = async (item: DiffItem, confirmed: boolean) => {
     throw new Error('缺少 oldText，无法安全应用 Diff')
   }
 
-  const baseUrl = await getAgentBaseUrl()
+  await getAgentBaseUrl()
   const agentStatus = await window.api.agentHealth()
   const toolName = isMultiEdit ? 'multi_edit' : 'edit_file'
-  const res = await fetch(`${baseUrl}/tools/${encodeURIComponent(toolName)}/call`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
+  const payload = assertAgentProxyResult<Record<string, any>>(
+    (await window.api.agentCallTool(toolName, {
       path: item.path,
       ...(isMultiEdit
         ? { edits: item.edits }
@@ -436,13 +452,12 @@ const callFileEdit = async (item: DiffItem, confirmed: boolean) => {
       planMode: aiSettings.planMode,
       toolPermissionMode: aiSettings.toolPermissionMode,
       confirmed
-    })
-  })
-  const payload = await res.json()
-  if (!res.ok || payload.code !== 200 || payload.data?.ok === false) {
-    throw new Error(payload.msg || payload.data?.error || '应用 Diff 失败')
+    })) as { success?: boolean; data?: Record<string, any>; error?: string; status?: number }
+  )
+  if (payload?.ok === false) {
+    throw new Error(payload.error || '应用 Diff 失败')
   }
-  return payload.data
+  return payload
 }
 
 const applyDiff = async (item: DiffItem, confirmed = false) => {

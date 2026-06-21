@@ -37,6 +37,7 @@
       <NuistLatexEditor
         ref="editorRef"
         :project-id="projectId"
+        :mode="editorMode"
         class="latex-editor-body"
         :style="{ width: showAiPanel ? 100 - aiPanelWidth + '%' : '100%' }"
         :show-ai-panel="showAiPanel"
@@ -75,6 +76,9 @@ defineOptions({ name: 'LatexEditorPage' })
 
 const route = useRoute()
 const projectId = computed(() => (route.query.projectId as string) || '')
+const editorMode = computed<'project' | 'template'>(() =>
+  route.query.mode === 'template' ? 'template' : 'project'
+)
 const convIdParam = computed(() => (route.query.convId as string) || '')
 const messageIdParam = computed(() => (route.query.messageId as string) || '')
 
@@ -95,6 +99,16 @@ interface LatexEditorContext {
   currentFileId: string
   currentFileName: string
   currentFilePath: string
+  mainFile: string
+  compileTargetPath: string
+  compileTargetFileId: string
+  compileTargetKind: 'main' | 'current' | 'unset'
+  compileStatus: 'idle' | 'compiling' | 'success' | 'error'
+  compileErrorSummary: string
+  compileTargetContentExcerpt: string
+  compileTargetContentTruncated: boolean
+  compileContentSource: 'editor' | 'backend' | 'unavailable'
+  compileErrorContext: string
   selectedText: string
 }
 
@@ -102,6 +116,16 @@ const latexEditorContext = ref<LatexEditorContext>({
   currentFileId: '',
   currentFileName: '',
   currentFilePath: '',
+  mainFile: '',
+  compileTargetPath: '',
+  compileTargetFileId: '',
+  compileTargetKind: 'unset',
+  compileStatus: 'idle',
+  compileErrorSummary: '',
+  compileTargetContentExcerpt: '',
+  compileTargetContentTruncated: false,
+  compileContentSource: 'unavailable',
+  compileErrorContext: '',
   selectedText: ''
 })
 
@@ -113,15 +137,28 @@ const latexAssistantTitle = computed(() => {
 const latexAssistantRuntimePolicy = computed<AiRuntimePolicy>(() => ({
   assistantMode: 'embedded',
   toolPolicy: 'contextual',
-  allowedToolScopes: ['latex', 'diagnostics', 'backend', 'agent'],
-  deniedToolScopes: ['terminal', 'project', 'task'],
+  skillPolicy: 'contextual',
+  skillOnly: true,
+  allowedSkills: ['nuist-latex-assistant', 'nuist-notebook'],
+  allowedToolScopes: ['latex', 'diagnostics', 'backend', 'agent', 'ask'],
+  deniedToolScopes: ['terminal', 'filesystem', 'project', 'task'],
   requireUserConfirm: true,
   metadata: {
     projectId: projectId.value,
     projectName: projectName.value,
     currentFileId: latexEditorContext.value.currentFileId,
     currentFileName: latexEditorContext.value.currentFileName,
-    currentFilePath: latexEditorContext.value.currentFilePath
+    currentFilePath: latexEditorContext.value.currentFilePath,
+    mainFile: latexEditorContext.value.mainFile,
+    compileTargetPath: latexEditorContext.value.compileTargetPath,
+    compileTargetFileId: latexEditorContext.value.compileTargetFileId,
+    compileTargetKind: latexEditorContext.value.compileTargetKind,
+    compileStatus: latexEditorContext.value.compileStatus,
+    compileErrorSummary: latexEditorContext.value.compileErrorSummary,
+    compileTargetContentExcerpt: latexEditorContext.value.compileTargetContentExcerpt,
+    compileTargetContentTruncated: latexEditorContext.value.compileTargetContentTruncated,
+    compileContentSource: latexEditorContext.value.compileContentSource,
+    compileErrorContext: latexEditorContext.value.compileErrorContext
   }
 }))
 

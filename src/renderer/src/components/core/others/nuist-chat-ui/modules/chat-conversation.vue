@@ -818,7 +818,13 @@ const importShareBlock = async (block: Api.Chat.RichMessageBlock) => {
 const normalizeFileUrl = (url: string) => {
   if (!url) return ''
   if (url.startsWith('http') || url.startsWith('blob:')) return url
-  if (url.startsWith('/files/')) return `http://localhost:8090${url}`
+  if (url.startsWith('/files/')) {
+    const baseUrl =
+      import.meta.env.VITE_API_PROXY_URL ||
+      import.meta.env.VITE_API_URL ||
+      'http://47.117.90.125:8090'
+    return `${baseUrl}${url}`
+  }
   return url
 }
 
@@ -826,7 +832,10 @@ const getDownloadUrl = (url?: string) => {
   if (!url) return ''
   if (url.startsWith('http')) return url
   if (url.startsWith('/files/')) {
-    const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
+    const baseUrl =
+      import.meta.env.VITE_API_PROXY_URL ||
+      import.meta.env.VITE_API_URL ||
+      window.location.origin
     return `${baseUrl}${url}`
   }
   return url

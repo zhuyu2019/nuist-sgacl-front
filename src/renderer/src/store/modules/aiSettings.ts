@@ -47,7 +47,7 @@ export type LegacyToolPermissionMode =
   | 'deny'
 export type AiExecutionMode = 'chat' | 'agent'
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
-export type ActiveReasoningEffort = 'high' | 'max'
+export type ActiveReasoningEffort = 'low' | 'medium' | 'high' | 'max'
 
 export function normalizeToolPermissionMode(mode: LegacyToolPermissionMode): ToolPermissionMode {
   if (mode === 'readonly' || mode === 'workspace' || mode === 'plan') return 'ask'
@@ -97,6 +97,8 @@ export const useAiSettingsStore = defineStore(
     const proxyUrl = ref('http://127.0.0.1:7890')
     const proxyTools = ref<string[]>([])
     const agentKeys = ref<Record<string, string>>({})
+    const activeApiKeyId = ref('')
+    const activeModelByKey = ref<Record<string, string>>({})
     const showLocalDebugPanel = ref(false)
     const executionMode = ref<AiExecutionMode>('agent')
     const toolPermissionMode = ref<ToolPermissionMode>('ask')
@@ -164,6 +166,37 @@ export const useAiSettingsStore = defineStore(
       agentKeys.value = { ...keys }
     }
 
+    function setActiveApiKeyId(keyId: string) {
+      activeApiKeyId.value = String(keyId || '').trim()
+    }
+
+    function setActiveModelForKey(keyId: string, model: string) {
+      const normalizedKeyId = String(keyId || '').trim()
+      const normalizedModel = String(model || '').trim()
+      if (!normalizedKeyId) return
+      if (!normalizedModel) {
+        const next = { ...activeModelByKey.value }
+        delete next[normalizedKeyId]
+        activeModelByKey.value = next
+        return
+      }
+      activeModelByKey.value = {
+        ...activeModelByKey.value,
+        [normalizedKeyId]: normalizedModel
+      }
+    }
+
+    function pruneActiveModels(validKeyIds: string[]) {
+      const valid = new Set(validKeyIds.map((item) => String(item || '').trim()).filter(Boolean))
+      const next: Record<string, string> = {}
+      for (const [keyId, model] of Object.entries(activeModelByKey.value)) {
+        if (valid.has(keyId) && String(model || '').trim()) {
+          next[keyId] = String(model).trim()
+        }
+      }
+      activeModelByKey.value = next
+    }
+
     function setShowLocalDebugPanel(visible: boolean) {
       showLocalDebugPanel.value = visible
     }
@@ -221,6 +254,7 @@ export const useAiSettingsStore = defineStore(
 
     function normalizeReasoningEffort(level: ReasoningEffort): ActiveReasoningEffort {
       if (level === 'max' || level === 'xhigh') return 'max'
+      if (level === 'low' || level === 'medium' || level === 'high') return level
       return 'high'
     }
 
@@ -228,13 +262,44 @@ export const useAiSettingsStore = defineStore(
       reasoningEffort.value = normalizeReasoningEffort(level)
     }
 
+    function upsertAgentWorkspaceHistory(workspace: string) {
+      const value = workspace.trim()
+      if (!value) return
+      const key = normalizeWorkspaceKey(value)
+      const next = [
+        value,
+        ...agentWorkspaceHistory.value.filter((item) => normalizeWorkspaceKey(item) !== key)
+      ]
+      agentWorkspaceHistory.value = next.slice(0, 8)
+    }
+
     function setAgentWorkspace(workspace: string) {
       const value = workspace.trim()
       agentWorkspace.value = value
-      if (!value) return
+    }
 
-      const next = [value, ...agentWorkspaceHistory.value.filter((item) => item !== value)]
-      agentWorkspaceHistory.value = next.slice(0, 8)
+    function addAgentWorkspaceHistory(workspace: string) {
+      const value = workspace.trim()
+      if (!value) return
+      const key = normalizeWorkspaceKey(value)
+      const exists = agentWorkspaceHistory.value.some((item) => normalizeWorkspaceKey(item) === key)
+      if (exists) return
+      agentWorkspaceHistory.value = [value, ...agentWorkspaceHistory.value].slice(0, 8)
+    }
+
+    function pinAgentWorkspaceHistory(workspace: string) {
+      upsertAgentWorkspaceHistory(workspace)
+    }
+
+    function removeAgentWorkspaceHistory(workspace: string) {
+      const key = normalizeWorkspaceKey(workspace)
+      if (!key) return
+      agentWorkspaceHistory.value = agentWorkspaceHistory.value.filter(
+        (item) => normalizeWorkspaceKey(item) !== key
+      )
+      if (normalizeWorkspaceKey(agentWorkspace.value) === key) {
+        agentWorkspace.value = ''
+      }
     }
 
     watch(
@@ -265,6 +330,8 @@ export const useAiSettingsStore = defineStore(
       proxyUrl,
       proxyTools,
       agentKeys,
+      activeApiKeyId,
+      activeModelByKey,
       showLocalDebugPanel,
       executionMode,
       planMode,
@@ -280,6 +347,9 @@ export const useAiSettingsStore = defineStore(
       setProxy,
       setAgentKey,
       setAgentKeys,
+      setActiveApiKeyId,
+      setActiveModelForKey,
+      pruneActiveModels,
       setShowLocalDebugPanel,
       setExecutionMode,
       setToolPermissionMode,
@@ -288,7 +358,10 @@ export const useAiSettingsStore = defineStore(
       addToolPermissionRule,
       removeToolPermissionRule,
       setReasoningEffort,
-      setAgentWorkspace
+      setAgentWorkspace,
+      addAgentWorkspaceHistory,
+      pinAgentWorkspaceHistory,
+      removeAgentWorkspaceHistory
     }
   },
   {
@@ -305,4 +378,12 @@ function normalizeRule(rule: string): string {
 
 function uniqueRules(rules: string[]): string[] {
   return Array.from(new Set(rules.map(normalizeRule).filter(Boolean)))
+}
+
+function normalizeWorkspaceKey(workspace: string): string {
+  return String(workspace || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+    .toLowerCase()
 }

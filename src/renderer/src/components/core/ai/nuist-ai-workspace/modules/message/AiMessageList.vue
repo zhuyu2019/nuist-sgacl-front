@@ -1,7 +1,7 @@
 <template>
   <ElScrollbar
     ref="scrollbarRef"
-    class="ai-message-list markstream-vue"
+    class="ai-message-list markstream-vue nuist-markstream-override"
     view-class="ai-message-scroll-view"
     :class="{ compact }"
     @scroll="handleScrollbarScroll"
@@ -106,6 +106,7 @@
                     :status="getToolTimelineStatus(msg.id, seg)"
                     :duration="seg.toolDuration ? `${seg.toolDuration.toFixed(1)}s` : ''"
                     :expanded="isToolGroupExpanded(msg.id, seg)"
+                    :active="isToolSegmentRunning(seg)"
                     :helpers="toolRenderHelpers"
                     :is-tool-expanded="(tc) => isToolExpanded(msg.id, tc)"
                     :custom-id="customId"
@@ -140,7 +141,30 @@
                 />
               </template>
             </div>
-            <div v-else class="message-text">{{ msg.content }}</div>
+            <div
+              v-else
+              class="message-text-wrap"
+              :class="{
+                'is-collapsed': shouldClampUserMessage(msg),
+                'is-expanded': isUserMessageExpanded(msg.id)
+              }"
+            >
+              <div
+                class="message-text"
+                :class="{ 'is-clamped': shouldClampUserMessage(msg) }"
+                :data-user-message-text-id="msg.id"
+              >
+                {{ msg.content }}
+              </div>
+              <button
+                v-if="shouldShowUserMessageToggle(msg)"
+                type="button"
+                class="message-expand-btn"
+                @click="toggleUserMessageExpanded(msg.id)"
+              >
+                {{ isUserMessageExpanded(msg.id) ? '收起' : '展开' }}
+              </button>
+            </div>
           </div>
           <div
             v-if="
@@ -260,6 +284,7 @@
 <script setup lang="ts">
 import 'markstream-vue/index.css'
 import './styles/ai-message-markdown-theme.scss'
+import '@styles/core/nuist-markstream-override.scss'
 import NuistSvgIcon from '@/components/core/base/nuist-svg-icon/index.vue'
 import NuistActionButton from '@/components/core/widget/nuist-action-button/index.vue'
 import AiProgressiveMarkdown from './markdown/AiProgressiveMarkdown.vue'
@@ -714,6 +739,12 @@ const cleanupMessageCaches = () => {
     const messageId = key.split(':')[0]
     if (!activeIds.has(messageId)) userTouchedTimelineState.delete(key)
   }
+  for (const key of Object.keys(userMessageExpandedState)) {
+    if (!activeIds.has(key)) delete userMessageExpandedState[key]
+  }
+  for (const key of Object.keys(userMessageOverflowState)) {
+    if (!activeIds.has(key)) delete userMessageOverflowState[key]
+  }
 }
 
 const getMessageFooterUsage = (message: MessageItem) => getMessageTokenUsage(message)
@@ -747,6 +778,8 @@ const MESSAGE_VIRTUALIZE_THRESHOLD = 160
 const MESSAGE_VIRTUAL_OVERSCAN = 8
 const MESSAGE_MIN_ESTIMATED_HEIGHT = 96
 const MESSAGE_MAX_ESTIMATED_HEIGHT = 420
+const USER_MESSAGE_COLLAPSE_LINES = 3
+const USER_MESSAGE_COLLAPSE_CHAR_THRESHOLD = 120
 
 const userAvatar = computed(() => userStore.info?.avatar || defaultUserAvatar)
 
@@ -827,6 +860,8 @@ const renderedMessages = computed(() =>
 
 const virtualTopSpacer = computed(() => virtualWindow.value.top)
 const virtualBottomSpacer = computed(() => virtualWindow.value.bottom)
+const userMessageExpandedState = reactive<Record<string, boolean>>({})
+const userMessageOverflowState = reactive<Record<string, boolean>>({})
 
 const recentTimelineExpandedMessageIds = computed(() => {
   if (props.messages.length <= TIMELINE_AUTO_COLLAPSE_THRESHOLD) return null
@@ -874,6 +909,69 @@ const MESSAGE_ACTION_META: Record<MessageActionType, MessageActionItem> = {
   compileCheck: { key: 'compileCheck', label: '编译检查', icon: 'ri:bug-line', type: 'warning' },
   quote: { key: 'quote', label: '引用追问', icon: 'ri:chat-quote-line' },
   editResend: { key: 'editResend', label: '编辑后重发', icon: 'ri:edit-line' }
+}
+
+const getUserMessageText = (message: MessageItem): string => String(message.content || '')
+
+const mayNeedUserMessageCollapse = (message: MessageItem): boolean => {
+  if (message.role !== 'user') return false
+  const text = getUserMessageText(message)
+  if (!text.trim()) return false
+  return (
+    text.split(/\r?\n/).length > USER_MESSAGE_COLLAPSE_LINES ||
+    text.length > USER_MESSAGE_COLLAPSE_CHAR_THRESHOLD
+  )
+}
+
+const isUserMessageExpanded = (messageId: string): boolean =>
+  Boolean(userMessageExpandedState[messageId])
+
+const shouldShowUserMessageToggle = (message: MessageItem): boolean =>
+  message.role === 'user' && Boolean(userMessageOverflowState[message.id])
+
+const shouldClampUserMessage = (message: MessageItem): boolean =>
+  shouldShowUserMessageToggle(message) && !isUserMessageExpanded(message.id)
+
+const toggleUserMessageExpanded = (messageId: string) => {
+  userMessageExpandedState[messageId] = !isUserMessageExpanded(messageId)
+  nextTick(() => {
+    scheduleScrollbarUpdate()
+    refreshUserMessageOverflowState()
+  })
+}
+
+const refreshUserMessageOverflowState = () => {
+  nextTick(() => {
+    const wrap = getScrollWrap()
+    if (!wrap) return
+    const activeIds = new Set(props.messages.map((message) => message.id))
+    wrap.querySelectorAll<HTMLElement>('[data-user-message-text-id]').forEach((el) => {
+      const messageId = el.dataset.userMessageTextId || ''
+      const message = props.messages.find((item) => item.id === messageId)
+      if (!message || message.role !== 'user') return
+      const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight) || 22
+      const maxCollapsedHeight = lineHeight * USER_MESSAGE_COLLAPSE_LINES + 1
+      const width = el.getBoundingClientRect().width
+      const clone = el.cloneNode(true) as HTMLElement
+      clone.classList.remove('is-clamped')
+      clone.removeAttribute('data-user-message-text-id')
+      clone.style.position = 'absolute'
+      clone.style.visibility = 'hidden'
+      clone.style.pointerEvents = 'none'
+      clone.style.inset = '0 auto auto -9999px'
+      clone.style.width = `${width}px`
+      clone.style.maxHeight = 'none'
+      clone.style.overflow = 'visible'
+      el.parentElement?.appendChild(clone)
+      const fullHeight = clone.scrollHeight
+      clone.remove()
+      userMessageOverflowState[messageId] =
+        mayNeedUserMessageCollapse(message) && fullHeight > maxCollapsedHeight
+    })
+    for (const key of Object.keys(userMessageOverflowState)) {
+      if (!activeIds.has(key)) delete userMessageOverflowState[key]
+    }
+  })
 }
 
 const toActions = (keys: MessageActionType[]): MessageActionItem[] =>
@@ -1153,6 +1251,10 @@ const getToolSegmentStatusText = (seg: Segment): string => {
   if (calls.some((call) => call.status === 'rejected')) return '已拒绝'
   if (calls.every((call) => isToolSettled(call))) return '完成'
   return '执行中'
+}
+
+const isToolSegmentRunning = (seg: Segment): boolean => {
+  return getToolSegmentStatusCalls(seg).some((call) => isToolRunning(call))
 }
 
 const getLastVisibleToolCall = (seg: Segment): ToolCallItem | undefined => {
@@ -1595,7 +1697,9 @@ const getToolStatusClass = (tc: ToolCallItem): string => {
 }
 
 const useCompactToolStatus = (tc: ToolCallItem): boolean => {
-  return isQuietTool(tc) && (tc.status === 'done' || tc.result !== undefined)
+  return (
+    isQuietTool(tc) && (tc.status === 'done' || tc.status === 'error' || tc.result !== undefined)
+  )
 }
 
 const parseToolResult = (tc: ToolCallItem): Record<string, any> | null => {
@@ -1663,11 +1767,23 @@ const canExpandTool = (tc: ToolCallItem): boolean => {
   )
 }
 
+const quietToolNames = new Set([
+  'read_file',
+  'file_stat',
+  'ls',
+  'file_search',
+  'project_tree',
+  'glob',
+  'grep',
+  'project_search'
+])
+
+const isQuietToolName = (name: unknown): boolean => quietToolNames.has(normalizeToolName(name))
+
 const isQuietTool = (tc: ToolCallItem): boolean => {
   if (
     tc.status === 'approval_required' ||
     tc.status === 'ask_required' ||
-    tc.status === 'error' ||
     tc.status === 'rejected'
   ) {
     return false
@@ -1676,16 +1792,7 @@ const isQuietTool = (tc: ToolCallItem): boolean => {
   const name = normalizeToolName(tc.name)
   if (name === 'ask' || isTaskToolName(name)) return false
   if (isTerminalFamilyToolCall(tc)) return false
-  return [
-    'read_file',
-    'file_stat',
-    'ls',
-    'file_search',
-    'project_tree',
-    'glob',
-    'grep',
-    'project_search'
-  ].includes(name)
+  return isQuietToolName(name)
 }
 
 const getToolPreviewDiffLines = (tc: ToolCallItem): string[] => {
@@ -1814,6 +1921,12 @@ const getToolMeta = (tc: ToolCallItem): string => {
   const parts: string[] = []
   const previewMeta = getToolPreviewMeta(tc)
   if (previewMeta && !parts.includes(previewMeta)) parts.push(previewMeta)
+  if (typeof tc.durationMs === 'number' && Number.isFinite(tc.durationMs)) {
+    const seconds = tc.durationMs / 1000
+    parts.push(seconds < 1 ? `${Math.round(tc.durationMs)}ms` : `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`)
+  }
+  if (typeof tc.retryCount === 'number' && tc.retryCount > 0) parts.push(`重试 ${tc.retryCount} 次`)
+  if (tc.timedOut === true) parts.push('超时')
   if (tc.name === 'edit_file' || tc.name === 'multi_edit') {
     const fileEditMeta = getFileEditStatusMeta(tc)
     if (fileEditMeta) parts.push(fileEditMeta)
@@ -1824,6 +1937,10 @@ const getToolMeta = (tc: ToolCallItem): string => {
   if (typeof result?.totalLines === 'number') parts.push(`${result.totalLines} 行`)
   if (Array.isArray(result?.entries)) parts.push(`${result.entries.length} 项`)
   if (Array.isArray(result?.matches)) parts.push(`${result.matches.length} 条匹配`)
+  if ((tc.status === 'error' || result?.ok === false) && isQuietToolName(tc.name)) {
+    const error = getToolResultError(tc)
+    if (error) parts.push(`失败：${truncate(error, 36)}`)
+  }
   if (getNestedToolCalls(tc).length) parts.push(`${getNestedToolCalls(tc).length} 个子调用`)
   const autoSelectionPanel = getTaskAutoSelectionPanel(tc)
   if (autoSelectionPanel) parts.push(autoSelectionPanel.failureLabel)
@@ -1974,6 +2091,7 @@ const refreshContentResizeObserver = () => {
       scheduleScrollbarUpdate()
       scheduleStickToBottom()
       updateVirtualViewport()
+      refreshUserMessageOverflowState()
     })
   }
 
@@ -2017,26 +2135,28 @@ const scrollToMessage = (messageId?: string) => {
     }
 
     requestAnimationFrame(() => {
-      nextTick(() => requestAnimationFrame(() => {
-        scheduleScrollbarUpdate()
-        const target = Array.from(wrap.querySelectorAll<HTMLElement>('.message-item')).find(
-          (el) => el.dataset.messageId === messageId
-        )
-        if (!target) return
+      nextTick(() =>
+        requestAnimationFrame(() => {
+          scheduleScrollbarUpdate()
+          const target = Array.from(wrap.querySelectorAll<HTMLElement>('.message-item')).find(
+            (el) => el.dataset.messageId === messageId
+          )
+          if (!target) return
 
-        const targetTop = target.offsetTop
-        const top = Math.max(0, targetTop - wrap.clientHeight * 0.22)
-        wrap.scrollTo({ top, behavior: 'smooth' })
-        focusedMessageId.value = messageId
+          const targetTop = target.offsetTop
+          const top = Math.max(0, targetTop - wrap.clientHeight * 0.22)
+          wrap.scrollTo({ top, behavior: 'smooth' })
+          focusedMessageId.value = messageId
 
-        if (focusTimer) clearTimeout(focusTimer)
-        focusTimer = setTimeout(() => {
-          if (focusedMessageId.value === messageId) {
-            focusedMessageId.value = ''
-          }
-          focusTimer = null
-        }, 1800)
-      }))
+          if (focusTimer) clearTimeout(focusTimer)
+          focusTimer = setTimeout(() => {
+            if (focusedMessageId.value === messageId) {
+              focusedMessageId.value = ''
+            }
+            focusTimer = null
+          }, 1800)
+        })
+      )
     })
   })
 }
@@ -2143,6 +2263,7 @@ watch(
     nextTick(() => {
       updateVirtualViewport()
       refreshContentResizeObserver()
+      refreshUserMessageOverflowState()
     }),
   { flush: 'post', immediate: true }
 )
@@ -2150,6 +2271,16 @@ watch(
 watch(() => props.messages.map((message) => message.id).join('|'), cleanupMessageCaches, {
   flush: 'post'
 })
+
+watch(
+  () =>
+    props.messages
+      .filter((message) => message.role === 'user')
+      .map((message) => `${message.id}:${String(message.content || '').length}`)
+      .join('|'),
+  () => refreshUserMessageOverflowState(),
+  { flush: 'post', immediate: true }
+)
 
 watch(
   () => props.messages.length,
@@ -2439,6 +2570,37 @@ onUnmounted(() => {
           line-height: 1.6;
           white-space: pre-wrap;
           word-break: break-word;
+        }
+
+        .message-text-wrap {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 6px;
+          min-width: 0;
+        }
+
+        .message-text.is-clamped {
+          display: -webkit-box;
+          overflow: hidden;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 3;
+        }
+
+        .message-expand-btn {
+          align-self: flex-end;
+          height: 22px;
+          padding: 0;
+          border: 0;
+          background: transparent;
+          color: var(--el-color-primary);
+          cursor: pointer;
+          font-size: 12px;
+          line-height: 22px;
+
+          &:hover {
+            color: var(--el-color-primary-dark-2);
+          }
         }
 
         .loading-text {

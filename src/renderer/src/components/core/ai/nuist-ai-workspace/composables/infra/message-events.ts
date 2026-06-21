@@ -38,6 +38,9 @@ export interface ToolCallEventItem {
   jobId?: string
   background?: boolean
   duration?: number
+  durationMs?: number
+  retryCount?: number
+  timedOut?: boolean
   _expanded?: boolean
 }
 

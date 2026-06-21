@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   type AiExecutionMode,
   isPlanModeSelection,
   normalizeToolPermissionMode,
-  resolveToolPermissionSelection
+  resolveToolPermissionSelection,
+  useAiSettingsStore
 } from './aiSettings'
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
 
 describe('AI 设置权限模式', () => {
   it('兼容旧权限值并迁移到当前模式', () => {
@@ -33,5 +39,39 @@ describe('AI 设置权限模式', () => {
     const modes: AiExecutionMode[] = ['chat', 'agent']
 
     expect(modes).toEqual(['chat', 'agent'])
+  })
+})
+
+describe('AI 工作区项目历史', () => {
+  it('设置当前工作区不改变项目历史顺序', () => {
+    const store = useAiSettingsStore()
+
+    store.addAgentWorkspaceHistory('E:/project/alpha')
+    store.addAgentWorkspaceHistory('E:/project/beta')
+    store.setAgentWorkspace('E:/project/alpha')
+
+    expect(store.agentWorkspace).toBe('E:/project/alpha')
+    expect(store.agentWorkspaceHistory).toEqual(['E:/project/beta', 'E:/project/alpha'])
+  })
+
+  it('显式置顶项目才会移动历史顺序', () => {
+    const store = useAiSettingsStore()
+
+    store.addAgentWorkspaceHistory('E:/project/alpha')
+    store.addAgentWorkspaceHistory('E:/project/beta')
+    store.pinAgentWorkspaceHistory('E:/project/alpha')
+
+    expect(store.agentWorkspaceHistory).toEqual(['E:/project/alpha', 'E:/project/beta'])
+  })
+
+  it('删除项目历史时同步清空当前工作区', () => {
+    const store = useAiSettingsStore()
+
+    store.addAgentWorkspaceHistory('E:/project/alpha')
+    store.setAgentWorkspace('E:\\project\\alpha')
+    store.removeAgentWorkspaceHistory('E:/project/alpha')
+
+    expect(store.agentWorkspace).toBe('')
+    expect(store.agentWorkspaceHistory).toEqual([])
   })
 })

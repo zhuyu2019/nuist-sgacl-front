@@ -1369,6 +1369,9 @@ export function createChatController(bindings: ChatControllerBindings) {
       const resultPatch = {
         result: action.result.content,
         raw: action.result.raw,
+        durationMs: action.result.durationMs,
+        retryCount: action.result.retryCount,
+        timedOut: action.result.timedOut,
         agentResult: taskRaw && typeof taskRaw.answer === 'string' ? taskRaw.answer : undefined,
         jobId: taskRaw && typeof taskRaw.jobId === 'string' ? taskRaw.jobId : undefined,
         background: taskRaw ? taskRaw.background === true : undefined,

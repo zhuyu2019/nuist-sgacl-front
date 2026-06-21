@@ -23,6 +23,14 @@
           <ElOption label="拖拽模式" value="pan" />
         </ElSelect>
       </ElFormItem>
+      <ElFormItem label="护眼模式">
+        <ElSwitch
+          v-model="eyeCareMode"
+          active-text="开启"
+          inactive-text="关闭"
+          @change="onEyeCareModeChange"
+        />
+      </ElFormItem>
       <ElFormItem label="最大实例数">
         <ElSelect v-model="maxInstances" class="w-full" @change="onMaxChange">
           <ElOption label="不限" :value="0" />
@@ -52,6 +60,7 @@ const windowSettings = useWindowSettingsStore()
 
 const defaultScale = ref(windowSettings.pdfDefaultScale)
 const cursorMode = ref<PdfCursorMode>(windowSettings.pdfDefaultCursorMode)
+const eyeCareMode = ref(windowSettings.pdfEyeCareMode)
 const maxInstances = ref(windowSettings.pdfReaderMaxInstances)
 
 const onScaleChange = (val: number) => {
@@ -60,6 +69,10 @@ const onScaleChange = (val: number) => {
 
 const onCursorModeChange = (val: PdfCursorMode) => {
   windowSettings.setPdfDefaultCursorMode(val)
+}
+
+const onEyeCareModeChange = (val: string | number | boolean) => {
+  windowSettings.setPdfEyeCareMode(Boolean(val))
 }
 
 const onMaxChange = (val: number) => {

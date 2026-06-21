@@ -19,7 +19,9 @@ export type WindowType =
   | 'download'
   | 'noteEditor'
   | 'aiAssistant'
+  | 'aiDebug'
   | 'latexEditor'
+  | 'sshTool'
   | 'chat'
 
 export interface WindowConfig {
@@ -71,11 +73,20 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     single: false
   },
   aiAssistant: {
-    width: 2200,
-    height: 1500,
+    width: 1430,
+    height: 893,
     minWidth: 1280,
     resizable: true,
     route: '/ai-assistant',
+    single: true
+  },
+  aiDebug: {
+    width: 1500,
+    height: 880,
+    minWidth: 860,
+    minHeight: 680,
+    resizable: true,
+    route: '/ai-debug',
     single: true
   },
   latexEditor: {
@@ -85,6 +96,15 @@ export const windowConfigs: Record<WindowType, WindowConfig> = {
     resizable: true,
     route: '/latex-editor',
     single: false
+  },
+  sshTool: {
+    width: 1950,
+    height: 1080,
+    minWidth: 1950,
+    minHeight: 640,
+    resizable: true,
+    route: '/ssh-tool',
+    single: true
   },
   chat: {
     width: 1350,

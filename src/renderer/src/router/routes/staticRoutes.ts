@@ -36,6 +36,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     meta: { title: 'AI 助手', isHideTab: true }
   },
   {
+    path: '/ai-debug',
+    name: 'AiDebug',
+    component: () => import('@views/ai-debug/index.vue'),
+    meta: { title: 'AI 调试窗口', isHideTab: true }
+  },
+  {
     path: '/chat',
     name: 'Chat',
     component: () => import('@views/chat/index.vue'),
@@ -46,6 +52,12 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     name: 'LatexEditor',
     component: () => import('@views/latex-editor/index.vue'),
     meta: { title: 'LaTeX编辑器', isHideTab: true }
+  },
+  {
+    path: '/ssh-tool',
+    name: 'SshTool',
+    component: () => import('@views/ssh-tool/index.vue'),
+    meta: { title: 'SSH 工具', isHideTab: true }
   },
   {
     path: '/tiptap-editor-test',

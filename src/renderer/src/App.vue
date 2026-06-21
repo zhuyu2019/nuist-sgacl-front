@@ -108,6 +108,7 @@ const isMainWindowRoute = () => {
     !path.startsWith('/download') &&
     !path.startsWith('/chat') &&
     !path.startsWith('/ai-assistant') &&
+    !path.startsWith('/ai-debug') &&
     !path.startsWith('/latex-editor')
   )
 }

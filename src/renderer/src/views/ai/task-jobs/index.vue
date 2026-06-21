@@ -1,386 +1,343 @@
 <template>
   <div class="task-jobs-page nuist-full-height">
-    <section class="task-toolbar">
-      <div class="toolbar-left">
-        <div class="status-pill">
-          <NuistSvgIcon icon="ri:list-check-3" />
-          <span>后台子 Agent 任务</span>
-        </div>
-        <div class="summary-text">
-          <span>全部 {{ jobs.length }}</span>
-          <span>运行 {{ statusCounts.running + statusCounts.pending }}</span>
-          <span>完成 {{ statusCounts.completed }}</span>
-          <span>异常 {{ statusCounts.failed + statusCounts.cancelled }}</span>
-        </div>
-      </div>
-      <div class="toolbar-actions">
-        <ElInput
-          v-model="searchText"
-          class="search-input"
-          clearable
-          placeholder="搜索任务"
-          :prefix-icon="Search"
-        />
-        <ElSegmented v-model="statusFilter" :options="statusFilterOptions" />
-        <ElButton :icon="Refresh" :loading="loading" @click="loadJobs">刷新</ElButton>
-      </div>
-    </section>
+    <ElCard class="nuist-table-card h-full flex flex-col !mt-0">
+      <NuistTableHeader :loading="loading" layout="refresh" @refresh="loadJobs">
+        <template #left>
+          <div class="toolbar-left">
+            <div class="status-pill">
+              <NuistSvgIcon icon="ri:list-check-3" />
+              <span>后台子 Agent 任务</span>
+            </div>
+            <div class="summary-text">
+              <span>全部 {{ jobs.length }}</span>
+              <span>运行 {{ statusCounts.running + statusCounts.pending }}</span>
+              <span>完成 {{ statusCounts.completed }}</span>
+              <span>异常 {{ statusCounts.failed + statusCounts.cancelled }}</span>
+            </div>
+          </div>
+        </template>
+        <template #right>
+          <ElInput
+            v-model="searchText"
+            class="search-input"
+            clearable
+            placeholder="搜索任务"
+            :prefix-icon="Search"
+          />
+          <ElSegmented v-model="statusFilter" :options="statusFilterOptions" />
+        </template>
+      </NuistTableHeader>
 
-    <section class="task-content">
-      <ElTable
-        v-loading="loading"
+      <NuistTable
+        :loading="loading"
         :data="filteredJobs"
-        height="100%"
+        :columns="columns"
+        :show-table-header="false"
         row-key="jobId"
         @row-click="selectJob"
-      >
-        <ElTableColumn label="任务" min-width="260">
-          <template #default="{ row }">
-            <div class="job-title">
-              <strong>{{ row.description || row.agentType || row.jobId }}</strong>
-              <small>{{ row.jobId }} · {{ row.taskId }}</small>
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="状态" width="110">
-          <template #default="{ row }">
-            <ElTag size="small" :type="statusTagType(row.status)">
-              {{ statusLabel(row.status) }}
-            </ElTag>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="Agent" width="130">
-          <template #default="{ row }">
-            <span>{{ row.agentType || 'general' }}</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="会话" min-width="220">
-          <template #default="{ row }">
-            <div class="id-stack">
-              <span>{{ row.sessionId }}</span>
-              <small>{{ row.parentSessionId || '-' }}</small>
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="耗时" width="110">
-          <template #default="{ row }">
-            {{ formatDuration(row.durationMs) }}
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="更新时间" width="170">
-          <template #default="{ row }">
-            {{ formatTime(row.updatedAt) }}
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="操作" width="190" fixed="right">
-          <template #default="{ row }">
-            <div class="row-actions">
-              <ElTooltip content="查看详情">
-                <ElButton :icon="View" circle @click.stop="selectJob(row)" />
-              </ElTooltip>
-              <ElTooltip content="等待结果">
-                <ElButton
-                  :icon="Clock"
-                  circle
-                  :loading="actionJobId === row.jobId && actionKind === 'wait'"
-                  @click.stop="waitJob(row)"
-                />
-              </ElTooltip>
-              <ElTooltip content="取消任务">
-                <ElButton
-                  :icon="Close"
-                  circle
-                  type="danger"
-                  :disabled="!canCancel(row)"
-                  :loading="actionJobId === row.jobId && actionKind === 'cancel'"
-                  @click.stop="cancelJob(row)"
-                />
-              </ElTooltip>
-            </div>
-          </template>
-        </ElTableColumn>
-      </ElTable>
-    </section>
+      />
 
-    <ElDrawer v-model="detailVisible" size="640px" title="任务详情">
-      <template v-if="selectedJob">
-        <div class="detail-section">
-          <div class="detail-row">
-            <span>任务</span>
-            <strong>{{ selectedJob.jobId }}</strong>
-          </div>
-          <div class="detail-row">
-            <span>状态</span>
-            <ElTag size="small" :type="statusTagType(selectedJob.status)">
-              {{ statusLabel(selectedJob.status) }}
-            </ElTag>
-          </div>
-          <div class="detail-row">
-            <span>Agent</span>
-            <strong>{{ selectedJob.agentType || 'general' }}</strong>
-          </div>
-          <div class="detail-row">
-            <span>子会话</span>
-            <code>{{ selectedJob.sessionId }}</code>
-          </div>
-          <div class="detail-row">
-            <span>父会话</span>
-            <code>{{ selectedJob.parentSessionId || '-' }}</code>
-          </div>
-          <div class="detail-row">
-            <span>上下文</span>
-            <strong>{{ selectedJob.contextMode || 'isolated' }}</strong>
-          </div>
-          <div class="detail-row">
-            <span>同步</span>
-            <strong>{{ lastSessionSyncedLabel }}</strong>
-          </div>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-heading">
-            <div>
-              <div class="panel-title">会话关系</div>
-              <div class="history-summary">
-                <span>同父子会话 {{ siblingConversations.length }}</span>
-                <span>同父任务 {{ relatedParentJobs.length }}</span>
-              </div>
+      <ElDrawer v-model="detailVisible" size="640px" title="任务详情">
+        <template v-if="selectedJob">
+          <div class="detail-section">
+            <div class="detail-row">
+              <span>任务</span>
+              <strong>{{ selectedJob.jobId }}</strong>
             </div>
-            <ElButton
-              size="small"
-              :icon="Refresh"
-              :loading="conversationLoading"
-              :disabled="!selectedJob.sessionId && !selectedJob.parentSessionId"
-              @click="loadConversations(selectedJob)"
-            >
-              刷新
-            </ElButton>
+            <div class="detail-row">
+              <span>状态</span>
+              <ElTag size="small" :type="statusTagType(selectedJob.status)">
+                {{ statusLabel(selectedJob.status) }}
+              </ElTag>
+            </div>
+            <div class="detail-row">
+              <span>Agent</span>
+              <strong>{{ selectedJob.agentType || 'general' }}</strong>
+            </div>
+            <div class="detail-row">
+              <span>子会话</span>
+              <code>{{ selectedJob.sessionId }}</code>
+            </div>
+            <div class="detail-row">
+              <span>父会话</span>
+              <code>{{ selectedJob.parentSessionId || '-' }}</code>
+            </div>
+            <div class="detail-row">
+              <span>上下文</span>
+              <strong>{{ selectedJob.contextMode || 'isolated' }}</strong>
+            </div>
+            <div class="detail-row">
+              <span>同步</span>
+              <strong>{{ lastSessionSyncedLabel }}</strong>
+            </div>
           </div>
 
-          <ElAlert
-            v-if="conversationError"
-            class="history-alert"
-            type="warning"
-            :closable="false"
-            :title="conversationError"
-            show-icon
-          />
-          <ElSkeleton v-else-if="conversationLoading" :rows="5" animated />
-          <ElAlert
-            v-else-if="!selectedJob.sessionId"
-            type="info"
-            :closable="false"
-            title="该任务没有 sessionId，无法定位子会话关系"
-            show-icon
-          />
-          <div v-else class="relation-panel">
-            <div class="relation-grid">
-              <div class="relation-node">
-                <div class="relation-node-head">
-                  <span>父会话</span>
-                  <ElTag size="small" type="info">parent</ElTag>
+          <div class="detail-section">
+            <div class="panel-heading">
+              <div>
+                <div class="panel-title">会话关系</div>
+                <div class="history-summary">
+                  <span>同父子会话 {{ siblingConversations.length }}</span>
+                  <span>同父任务 {{ relatedParentJobs.length }}</span>
                 </div>
-                <strong>{{ parentConversationTitle }}</strong>
-                <code>{{ relationParentId || '-' }}</code>
-                <p>{{ parentConversationPreview }}</p>
               </div>
-              <div class="relation-node relation-node-current">
-                <div class="relation-node-head">
-                  <span>当前子会话</span>
-                  <ElTag v-if="currentConversation?.status" size="small" :type="statusTagType(currentConversation.status)">
-                    {{ statusLabel(currentConversation.status) }}
-                  </ElTag>
-                  <ElTag v-else size="small" :type="statusTagType(selectedJob.status)">
-                    {{ statusLabel(selectedJob.status) }}
-                  </ElTag>
-                </div>
-                <strong>{{ currentConversationTitle }}</strong>
-                <code>{{ selectedJob.sessionId }}</code>
-                <p>{{ currentConversationPreview }}</p>
-              </div>
+              <ElButton
+                size="small"
+                :icon="Refresh"
+                :loading="conversationLoading"
+                :disabled="!selectedJob.sessionId && !selectedJob.parentSessionId"
+                @click="loadConversations(selectedJob)"
+              >
+                刷新
+              </ElButton>
             </div>
 
             <ElAlert
-              v-if="selectedJob.sessionId && !currentConversation && conversations.length > 0"
+              v-if="conversationError"
               class="history-alert"
-              type="info"
+              type="warning"
               :closable="false"
-              title="会话列表中未找到当前子会话，仍按 task job 字段展示关系"
+              :title="conversationError"
               show-icon
             />
+            <ElSkeleton v-else-if="conversationLoading" :rows="5" animated />
             <ElAlert
-              v-if="!relationParentId"
-              class="history-alert"
+              v-else-if="!selectedJob.sessionId"
               type="info"
               :closable="false"
-              title="该任务缺少 parentSessionId，无法汇总同父子任务"
+              title="该任务没有 sessionId，无法定位子会话关系"
               show-icon
             />
-
-            <div class="relation-list-block">
-              <div class="relation-list-title">同父子会话</div>
-              <ElEmpty
-                v-if="relationParentId && siblingConversations.length === 0"
-                description="暂无同父子会话"
-                :image-size="64"
-              />
-              <div v-else class="relation-list">
-                <div
-                  v-for="session in siblingConversations"
-                  :key="session.id"
-                  class="relation-list-item"
-                  :class="{ 'is-current': session.id === selectedJob.sessionId }"
-                >
-                  <div class="relation-item-main">
-                    <strong>{{ conversationTitle(session) }}</strong>
-                    <small>{{ session.id }} · {{ formatTime(session.updatedAt) }}</small>
-                    <p>{{ conversationPreview(session) }}</p>
+            <div v-else class="relation-panel">
+              <div class="relation-grid">
+                <div class="relation-node">
+                  <div class="relation-node-head">
+                    <span>父会话</span>
+                    <ElTag size="small" type="info">parent</ElTag>
                   </div>
-                  <ElTag v-if="session.status" size="small" :type="statusTagType(session.status)">
-                    {{ statusLabel(session.status) }}
-                  </ElTag>
+                  <strong>{{ parentConversationTitle }}</strong>
+                  <code>{{ relationParentId || '-' }}</code>
+                  <p>{{ parentConversationPreview }}</p>
+                </div>
+                <div class="relation-node relation-node-current">
+                  <div class="relation-node-head">
+                    <span>当前子会话</span>
+                    <ElTag
+                      v-if="currentConversation?.status"
+                      size="small"
+                      :type="statusTagType(currentConversation.status)"
+                    >
+                      {{ statusLabel(currentConversation.status) }}
+                    </ElTag>
+                    <ElTag v-else size="small" :type="statusTagType(selectedJob.status)">
+                      {{ statusLabel(selectedJob.status) }}
+                    </ElTag>
+                  </div>
+                  <strong>{{ currentConversationTitle }}</strong>
+                  <code>{{ selectedJob.sessionId }}</code>
+                  <p>{{ currentConversationPreview }}</p>
+                </div>
+              </div>
+
+              <ElAlert
+                v-if="selectedJob.sessionId && !currentConversation && conversations.length > 0"
+                class="history-alert"
+                type="info"
+                :closable="false"
+                title="会话列表中未找到当前子会话，仍按 task job 字段展示关系"
+                show-icon
+              />
+              <ElAlert
+                v-if="!relationParentId"
+                class="history-alert"
+                type="info"
+                :closable="false"
+                title="该任务缺少 parentSessionId，无法汇总同父子任务"
+                show-icon
+              />
+
+              <div class="relation-list-block">
+                <div class="relation-list-title">同父子会话</div>
+                <ElEmpty
+                  v-if="relationParentId && siblingConversations.length === 0"
+                  description="暂无同父子会话"
+                  :image-size="64"
+                />
+                <div v-else class="relation-list">
+                  <div
+                    v-for="session in siblingConversations"
+                    :key="session.id"
+                    class="relation-list-item"
+                    :class="{ 'is-current': session.id === selectedJob.sessionId }"
+                  >
+                    <div class="relation-item-main">
+                      <strong>{{ conversationTitle(session) }}</strong>
+                      <small>{{ session.id }} · {{ formatTime(session.updatedAt) }}</small>
+                      <p>{{ conversationPreview(session) }}</p>
+                    </div>
+                    <ElTag v-if="session.status" size="small" :type="statusTagType(session.status)">
+                      {{ statusLabel(session.status) }}
+                    </ElTag>
+                  </div>
+                </div>
+              </div>
+
+              <div class="relation-list-block">
+                <div class="relation-list-title">同父任务</div>
+                <ElEmpty
+                  v-if="relationParentId && relatedParentJobs.length === 0"
+                  description="暂无同父任务"
+                  :image-size="64"
+                />
+                <div v-else class="relation-list">
+                  <button
+                    v-for="job in relatedParentJobs"
+                    :key="job.jobId"
+                    type="button"
+                    class="relation-list-item relation-job-item"
+                    :class="{ 'is-current': job.jobId === selectedJob.jobId }"
+                    @click="selectJob(job)"
+                  >
+                    <div class="relation-item-main">
+                      <strong>{{ job.description || job.agentType || job.jobId }}</strong>
+                      <small>{{ job.jobId }} · {{ job.sessionId || '-' }}</small>
+                      <p>{{ job.promptPreview || job.summary || '-' }}</p>
+                    </div>
+                    <ElTag size="small" :type="statusTagType(job.status)">
+                      {{ statusLabel(job.status) }}
+                    </ElTag>
+                  </button>
                 </div>
               </div>
             </div>
+          </div>
 
-            <div class="relation-list-block">
-              <div class="relation-list-title">同父任务</div>
-              <ElEmpty
-                v-if="relationParentId && relatedParentJobs.length === 0"
-                description="暂无同父任务"
-                :image-size="64"
-              />
-              <div v-else class="relation-list">
-                <button
-                  v-for="job in relatedParentJobs"
-                  :key="job.jobId"
-                  type="button"
-                  class="relation-list-item relation-job-item"
-                  :class="{ 'is-current': job.jobId === selectedJob.jobId }"
-                  @click="selectJob(job)"
-                >
-                  <div class="relation-item-main">
-                    <strong>{{ job.description || job.agentType || job.jobId }}</strong>
-                    <small>{{ job.jobId }} · {{ job.sessionId || '-' }}</small>
-                    <p>{{ job.promptPreview || job.summary || '-' }}</p>
-                  </div>
-                  <ElTag size="small" :type="statusTagType(job.status)">
-                    {{ statusLabel(job.status) }}
+          <div class="detail-section">
+            <div class="panel-title">Prompt</div>
+            <pre>{{ selectedJob.promptPreview }}</pre>
+          </div>
+
+          <div class="detail-section">
+            <div class="panel-title">结果</div>
+            <pre>{{
+              selectedJob.result ||
+              selectedJob.answer ||
+              selectedJob.error ||
+              selectedJob.cancelReason ||
+              '-'
+            }}</pre>
+          </div>
+
+          <div class="detail-section">
+            <div class="panel-title">工具</div>
+            <div class="tag-list">
+              <ElTag
+                v-for="tool in selectedJob.effectiveTools || selectedJob.tools || []"
+                :key="tool"
+                size="small"
+              >
+                {{ tool }}
+              </ElTag>
+              <span
+                v-if="!(selectedJob.effectiveTools || selectedJob.tools || []).length"
+                class="muted"
+                >无工具记录</span
+              >
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="panel-heading">
+              <div>
+                <div class="panel-title">恢复入口</div>
+                <div class="history-summary">
+                  <span>复制后粘贴到父会话，由父 Agent 调用 task 恢复</span>
+                </div>
+              </div>
+              <ElButton
+                size="small"
+                type="primary"
+                :icon="CopyDocument"
+                :disabled="!canBuildResumePrompt(selectedJob)"
+                @click="copyResumePrompt(selectedJob)"
+              >
+                复制
+              </ElButton>
+            </div>
+            <ElAlert
+              v-if="!canBuildResumePrompt(selectedJob)"
+              type="info"
+              :closable="false"
+              title="该任务缺少 taskId 或 sessionId，无法生成恢复提示"
+              show-icon
+            />
+            <pre v-else>{{ buildResumePrompt(selectedJob) }}</pre>
+          </div>
+
+          <div class="detail-section">
+            <div class="panel-heading">
+              <div>
+                <div class="panel-title">子会话历史</div>
+                <div class="history-summary">
+                  <span>消息 {{ sessionHistorySummary.total }}</span>
+                  <span>用户 {{ sessionHistorySummary.user }}</span>
+                  <span>助手 {{ sessionHistorySummary.assistant }}</span>
+                  <span>工具 {{ sessionHistorySummary.tool }}</span>
+                </div>
+              </div>
+              <ElButton
+                size="small"
+                :icon="Refresh"
+                :loading="historyLoading"
+                :disabled="!selectedJob.sessionId"
+                @click="loadSessionHistory(selectedJob)"
+              >
+                刷新
+              </ElButton>
+            </div>
+
+            <ElAlert
+              v-if="historyError"
+              class="history-alert"
+              type="warning"
+              :closable="false"
+              :title="historyError"
+              show-icon
+            />
+            <ElSkeleton v-else-if="historyLoading" :rows="4" animated />
+            <ElEmpty
+              v-else-if="!selectedJob.sessionId || sessionHistory.length === 0"
+              :description="selectedJob.sessionId ? '暂无子会话历史' : '该任务没有 sessionId'"
+              :image-size="72"
+            />
+            <div v-else class="history-list">
+              <div v-for="item in recentSessionMessages" :key="item.id" class="history-item">
+                <div class="history-item-head">
+                  <ElTag size="small" :type="roleTagType(item.role)">
+                    {{ roleLabel(item.role) }}
                   </ElTag>
-                </button>
+                  <span v-if="item.name" class="history-name">{{ item.name }}</span>
+                  <span class="history-index">#{{ item.index + 1 }}</span>
+                </div>
+                <p>{{ item.preview }}</p>
+              </div>
+              <div v-if="sessionHistory.length > recentSessionMessages.length" class="history-more">
+                仅展示最近 {{ recentSessionMessages.length }} 条，完整历史共
+                {{ sessionHistory.length }} 条。
               </div>
             </div>
           </div>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-title">Prompt</div>
-          <pre>{{ selectedJob.promptPreview }}</pre>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-title">结果</div>
-          <pre>{{ selectedJob.result || selectedJob.answer || selectedJob.error || selectedJob.cancelReason || '-' }}</pre>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-title">工具</div>
-          <div class="tag-list">
-            <ElTag v-for="tool in selectedJob.effectiveTools || selectedJob.tools || []" :key="tool" size="small">
-              {{ tool }}
-            </ElTag>
-            <span v-if="!(selectedJob.effectiveTools || selectedJob.tools || []).length" class="muted">无工具记录</span>
-          </div>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-heading">
-            <div>
-              <div class="panel-title">恢复入口</div>
-              <div class="history-summary">
-                <span>复制后粘贴到父会话，由父 Agent 调用 task 恢复</span>
-              </div>
-            </div>
-            <ElButton
-              size="small"
-              type="primary"
-              :icon="CopyDocument"
-              :disabled="!canBuildResumePrompt(selectedJob)"
-              @click="copyResumePrompt(selectedJob)"
-            >
-              复制
-            </ElButton>
-          </div>
-          <ElAlert
-            v-if="!canBuildResumePrompt(selectedJob)"
-            type="info"
-            :closable="false"
-            title="该任务缺少 taskId 或 sessionId，无法生成恢复提示"
-            show-icon
-          />
-          <pre v-else>{{ buildResumePrompt(selectedJob) }}</pre>
-        </div>
-
-        <div class="detail-section">
-          <div class="panel-heading">
-            <div>
-              <div class="panel-title">子会话历史</div>
-              <div class="history-summary">
-                <span>消息 {{ sessionHistorySummary.total }}</span>
-                <span>用户 {{ sessionHistorySummary.user }}</span>
-                <span>助手 {{ sessionHistorySummary.assistant }}</span>
-                <span>工具 {{ sessionHistorySummary.tool }}</span>
-              </div>
-            </div>
-            <ElButton
-              size="small"
-              :icon="Refresh"
-              :loading="historyLoading"
-              :disabled="!selectedJob.sessionId"
-              @click="loadSessionHistory(selectedJob)"
-            >
-              刷新
-            </ElButton>
-          </div>
-
-          <ElAlert
-            v-if="historyError"
-            class="history-alert"
-            type="warning"
-            :closable="false"
-            :title="historyError"
-            show-icon
-          />
-          <ElSkeleton v-else-if="historyLoading" :rows="4" animated />
-          <ElEmpty
-            v-else-if="!selectedJob.sessionId || sessionHistory.length === 0"
-            :description="selectedJob.sessionId ? '暂无子会话历史' : '该任务没有 sessionId'"
-            :image-size="72"
-          />
-          <div v-else class="history-list">
-            <div v-for="item in recentSessionMessages" :key="item.id" class="history-item">
-              <div class="history-item-head">
-                <ElTag size="small" :type="roleTagType(item.role)">
-                  {{ roleLabel(item.role) }}
-                </ElTag>
-                <span v-if="item.name" class="history-name">{{ item.name }}</span>
-                <span class="history-index">#{{ item.index + 1 }}</span>
-              </div>
-              <p>{{ item.preview }}</p>
-            </div>
-            <div v-if="sessionHistory.length > recentSessionMessages.length" class="history-more">
-              仅展示最近 {{ recentSessionMessages.length }} 条，完整历史共 {{ sessionHistory.length }} 条。
-            </div>
-          </div>
-        </div>
-      </template>
-    </ElDrawer>
+        </template>
+      </ElDrawer>
+    </ElCard>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Clock, Close, CopyDocument, Refresh, Search, View } from '@element-plus/icons-vue'
+import { CopyDocument, Refresh, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import NuistButtonTable from '@/components/core/forms/nuist-button-table/index.vue'
+import type { ColumnOption } from '@/types'
 
 defineOptions({ name: 'AiTaskJobs' })
 
@@ -491,6 +448,83 @@ const statusFilterOptions = [
   { label: '取消', value: 'cancelled' }
 ]
 
+const columns = computed<ColumnOption[]>(() => [
+  {
+    prop: 'job',
+    label: '任务',
+    minWidth: 260,
+    formatter: (row: TaskJobItem) =>
+      h('div', { class: 'job-title' }, [
+        h('strong', {}, row.description || row.agentType || row.jobId),
+        h('small', {}, `${row.jobId} · ${row.taskId}`)
+      ])
+  },
+  {
+    prop: 'status',
+    label: '状态',
+    width: 110,
+    formatter: (row: TaskJobItem) =>
+      h(ElTag, { size: 'small', type: statusTagType(row.status) }, () => statusLabel(row.status))
+  },
+  {
+    prop: 'agentType',
+    label: 'Agent',
+    width: 130,
+    formatter: (row: TaskJobItem) => h('span', {}, row.agentType || 'general')
+  },
+  {
+    prop: 'session',
+    label: '会话',
+    minWidth: 220,
+    formatter: (row: TaskJobItem) =>
+      h('div', { class: 'id-stack' }, [
+        h('span', {}, row.sessionId),
+        h('small', {}, row.parentSessionId || '-')
+      ])
+  },
+  {
+    prop: 'durationMs',
+    label: '耗时',
+    width: 110,
+    formatter: (row: TaskJobItem) => h('span', {}, formatDuration(row.durationMs))
+  },
+  {
+    prop: 'updatedAt',
+    label: '更新时间',
+    width: 170,
+    formatter: (row: TaskJobItem) => h('span', {}, formatTime(row.updatedAt))
+  },
+  {
+    prop: 'operation',
+    label: '操作',
+    width: 190,
+    fixed: 'right',
+    formatter: (row: TaskJobItem) =>
+      h('div', { class: 'row-actions' }, [
+        h(NuistButtonTable, {
+          type: 'view',
+          tooltip: '查看详情',
+          onClick: () => selectJob(row)
+        }),
+        h(NuistButtonTable, {
+          icon: 'ri:time-line',
+          buttonBgColor: 'rgba(230, 162, 60, 0.12)',
+          iconColor: '#E6A23C',
+          tooltip: '等待结果',
+          loading: actionJobId.value === row.jobId && actionKind.value === 'wait',
+          onClick: () => waitJob(row)
+        }),
+        h(NuistButtonTable, {
+          type: 'delete',
+          tooltip: '取消任务',
+          disabled: !canCancel(row),
+          loading: actionJobId.value === row.jobId && actionKind.value === 'cancel',
+          onClick: () => cancelJob(row)
+        })
+      ])
+  }
+])
+
 const filteredJobs = computed(() => {
   const keyword = searchText.value.trim().toLowerCase()
   return jobs.value.filter((job) => {
@@ -504,7 +538,11 @@ const filteredJobs = computed(() => {
       job.agentType,
       job.description,
       job.promptPreview
-    ].some((value) => String(value || '').toLowerCase().includes(keyword))
+    ].some((value) =>
+      String(value || '')
+        .toLowerCase()
+        .includes(keyword)
+    )
   })
 })
 
@@ -514,7 +552,10 @@ const statusCounts = computed(() => {
       acc[job.status] += 1
       return acc
     },
-    { pending: 0, running: 0, completed: 0, failed: 0, cancelled: 0 } as Record<RealTaskJobStatus, number>
+    { pending: 0, running: 0, completed: 0, failed: 0, cancelled: 0 } as Record<
+      RealTaskJobStatus,
+      number
+    >
   )
 })
 
@@ -571,7 +612,9 @@ const siblingConversations = computed(() => {
   if (!parentId) return []
   return conversations.value
     .filter((item) => item.parentId === parentId)
-    .sort((left, right) => String(right.updatedAt || '').localeCompare(String(left.updatedAt || '')))
+    .sort((left, right) =>
+      String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
+    )
 })
 
 const relatedParentJobs = computed(() => {
@@ -579,7 +622,9 @@ const relatedParentJobs = computed(() => {
   if (!parentId) return []
   return jobs.value
     .filter((job) => taskJobParentId(job) === parentId)
-    .sort((left, right) => String(right.updatedAt || '').localeCompare(String(left.updatedAt || '')))
+    .sort((left, right) =>
+      String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
+    )
 })
 
 const parentConversationTitle = computed(() => {
@@ -591,7 +636,9 @@ const parentConversationTitle = computed(() => {
 const parentConversationPreview = computed(() => {
   const parent = parentConversation.value
   if (parent) return conversationPreview(parent)
-  return relationParentId.value ? '会话列表未返回该父会话，可能已清理或不在当前数据目录。' : '该任务未记录 parentSessionId。'
+  return relationParentId.value
+    ? '会话列表未返回该父会话，可能已清理或不在当前数据目录。'
+    : '该任务未记录 parentSessionId。'
 })
 
 const currentConversationTitle = computed(() => {
@@ -603,7 +650,9 @@ const currentConversationTitle = computed(() => {
 const currentConversationPreview = computed(() => {
   const current = currentConversation.value
   if (current) return conversationPreview(current)
-  return selectedJob.value?.promptPreview || selectedJob.value?.summary || '会话列表未返回当前子会话。'
+  return (
+    selectedJob.value?.promptPreview || selectedJob.value?.summary || '会话列表未返回当前子会话。'
+  )
 })
 
 onMounted(() => {
@@ -623,7 +672,8 @@ async function loadJobs() {
       String(right.updatedAt || '').localeCompare(String(left.updatedAt || ''))
     )
     if (selectedJob.value) {
-      const nextSelectedJob = jobs.value.find((job) => job.jobId === selectedJob.value?.jobId) || selectedJob.value
+      const nextSelectedJob =
+        jobs.value.find((job) => job.jobId === selectedJob.value?.jobId) || selectedJob.value
       selectedJob.value = nextSelectedJob
       void loadConversations(nextSelectedJob)
     }
@@ -651,9 +701,10 @@ async function cancelJob(job: TaskJobItem) {
   actionJobId.value = job.jobId
   actionKind.value = 'cancel'
   try {
-    const result = (await window.api.agentCancelTaskJob(job.jobId, '用户通过桌面端任务面板取消')) as
-      | TaskJobActionResult
-      | null
+    const result = (await window.api.agentCancelTaskJob(
+      job.jobId,
+      '用户通过桌面端任务面板取消'
+    )) as TaskJobActionResult | null
     if (result?.job) {
       upsertJob(result.job)
       selectedJob.value = result.job
@@ -674,7 +725,10 @@ async function waitJob(job: TaskJobItem) {
   actionJobId.value = job.jobId
   actionKind.value = 'wait'
   try {
-    const result = (await window.api.agentWaitTaskJob(job.jobId, 1500)) as TaskJobActionResult | null
+    const result = (await window.api.agentWaitTaskJob(
+      job.jobId,
+      1500
+    )) as TaskJobActionResult | null
     if (result?.job) {
       upsertJob(result.job)
       selectedJob.value = result.job
@@ -920,30 +974,20 @@ function formatTime(value?: string): string {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--el-bg-color-page);
+  overflow: hidden;
+
+  :deep(.el-card__body) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
 }
 
-.task-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
-}
-
-.toolbar-left,
-.toolbar-actions {
+.toolbar-left {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.toolbar-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 .status-pill {
@@ -967,12 +1011,6 @@ function formatTime(value?: string): string {
 
 .search-input {
   width: 220px;
-}
-
-.task-content {
-  flex: 1;
-  min-height: 0;
-  padding: 12px 16px 16px;
 }
 
 .job-title,

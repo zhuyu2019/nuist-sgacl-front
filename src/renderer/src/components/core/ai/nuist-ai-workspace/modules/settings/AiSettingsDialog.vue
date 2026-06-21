@@ -23,7 +23,7 @@
             :restarting="agentRestarting"
             :provider-name="providerName"
             :provider-meta="providerMeta"
-            :default-key-label="defaultKeyLabel"
+            :current-key-label="currentKeyLabel"
             :available-key-count="availableKeys.length"
             @refresh="loadLocalAgentConfig"
             @restart-agent="restartLocalAgent"
@@ -55,7 +55,7 @@
             :active="drawerVisible"
           />
 
-          <DebugSettingsSection v-model="showLocalDebugPanel" />
+          <DebugSettingsSection @open="openAiDebugWindow" />
 
           <section class="settings-section advanced-section">
             <div class="section-title-row">
@@ -266,7 +266,6 @@ const form = reactive({ name: '', avatar: '' })
 const avatarPreview = computed(() => form.avatar || aiDefaultAvatar)
 
 const sortOrder = ref(store.sortOrder)
-const showLocalDebugPanel = ref(store.showLocalDebugPanel)
 const localTemperature = ref(1)
 const maxHistoryRounds = ref(0)
 const proxyEnabled = ref(false)
@@ -320,14 +319,24 @@ const providerMeta = computed(() => {
   return `${model} · ${baseUrl}`
 })
 
-const defaultKey = computed(
-  () => availableKeys.value.find((item) => item.isDefault === 1) || availableKeys.value[0]
-)
+const currentKey = computed(() => {
+  if (store.activeApiKeyId) {
+    const active = availableKeys.value.find((item) => item.id === store.activeApiKeyId)
+    if (active) return active
+  }
+  return availableKeys.value.find((item) => item.isDefaultKey === 1) || availableKeys.value[0]
+})
 
-const defaultKeyLabel = computed(() => {
-  const key = defaultKey.value
+const currentModel = computed(() => {
+  const keyId = currentKey.value?.id
+  if (!keyId) return ''
+  return String(store.activeModelByKey[keyId] || currentKey.value?.defaultModel || '').trim()
+})
+
+const currentKeyLabel = computed(() => {
+  const key = currentKey.value
   if (!key) return '暂无'
-  return key.displayName || key.model || key.providerName || '未命名 Key'
+  return key.displayName || key.defaultModel || key.providerName || '未命名 Key'
 })
 
 const currentPermissionLabel = computed(() =>
@@ -390,7 +399,6 @@ watch(drawerVisible, (val) => {
     form.name = settings.name
     form.avatar = settings.avatar
     sortOrder.value = store.sortOrder
-    showLocalDebugPanel.value = store.showLocalDebugPanel
     localTemperature.value = settings.temperature ?? 1
     maxHistoryRounds.value = settings.maxHistoryRounds
     proxyEnabled.value = store.proxyEnabled
@@ -404,6 +412,13 @@ watch(drawerVisible, (val) => {
     ragMinScore.value = settings.ragMinScore ?? 0.65
   }
 })
+
+watch(
+  () => [store.activeApiKeyId, store.activeModelByKey[store.activeApiKeyId || '']],
+  () => {
+    if (drawerVisible.value) void loadLocalAgentConfig()
+  }
+)
 
 function normalizeIcon(icon: string) {
   return icon?.endsWith('-line') ? icon : icon || 'tools-line'
@@ -425,6 +440,8 @@ async function loadKnowledgeList() {
 }
 
 async function loadLocalAgentConfig() {
+  await loadAvailableKeys()
+
   try {
     const health = await window.api.agentHealth()
     if (health.healthy) {
@@ -433,7 +450,7 @@ async function loadLocalAgentConfig() {
       const started = await window.api.agentStart()
       agentServiceStatus.value = { ...started, healthy: started.success }
       if (started.success) {
-        await window.api.agentConfigureSavedProvider()
+        await configureCurrentProvider()
         agentServiceStatus.value = await window.api.agentHealth()
       }
     }
@@ -442,7 +459,7 @@ async function loadLocalAgentConfig() {
   }
 
   try {
-    providerStatus.value = await window.api.agentProvider()
+    providerStatus.value = await configureCurrentProvider()
   } catch {
     providerStatus.value = null
   }
@@ -453,18 +470,28 @@ async function loadLocalAgentConfig() {
     toolList.value = []
   }
 
+}
+
+async function loadAvailableKeys() {
   try {
     const res = await window.api.agentListApiKeys({ current: 1, size: 500 })
     availableKeys.value = (res.records || []).map((item) => ({
       id: item.id,
       providerName: item.providerName || '',
       displayName: item.displayName,
-      model: item.model || '',
-      isDefault: item.isDefault
+      defaultModel: item.defaultModel || '',
+      isDefaultKey: item.isDefaultKey
     }))
   } catch {
     availableKeys.value = []
   }
+}
+
+async function configureCurrentProvider() {
+  return await window.api.agentConfigureSavedProvider(
+    currentKey.value?.id || store.activeApiKeyId || undefined,
+    currentModel.value || undefined
+  )
 }
 
 async function loadSkillList() {
@@ -487,7 +514,7 @@ async function restartLocalAgent() {
       ElMessage.error(status.lastError || '本地 Agent 重启失败')
       return
     }
-    await window.api.agentConfigureSavedProvider()
+    await configureCurrentProvider()
     await loadLocalAgentConfig()
     ElMessage.success('本地 Agent 已重启')
   } catch (error) {
@@ -500,6 +527,10 @@ async function restartLocalAgent() {
 function openApiKeyPage() {
   drawerVisible.value = false
   window.api?.navigateMain('/ai/api-key')
+}
+
+function openAiDebugWindow() {
+  window.api?.openAiDebugWindow?.()
 }
 
 const handleAvatarFile = async (file: File) => {
@@ -531,7 +562,6 @@ const handleSave = async () => {
     })
   }
   store.setSortOrder(sortOrder.value)
-  store.setShowLocalDebugPanel(showLocalDebugPanel.value)
   store.setProxy(proxyEnabled.value, proxyUrl.value, proxyTools.value)
   drawerVisible.value = false
 }

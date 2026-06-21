@@ -55,9 +55,13 @@ interface AgentServiceStatus {
 interface AgentProviderInfo {
   name: string
   configured: boolean
+  profileId?: string
+  profileName?: string
   model?: string
   baseUrl?: string
   contextLength?: number
+  reasoningContentMode?: string
+  supportedReasoningEfforts?: string[]
   saved?: boolean
   maskedApiKey?: string
 }
@@ -288,11 +292,26 @@ interface AgentMemoryOverview {
   index: string
 }
 
+interface AgentProxyResult<T = unknown> {
+  success: boolean
+  data?: T
+  error?: string
+  status?: number
+}
+
+interface AgentCreateRunResult {
+  runId?: string
+  [key: string]: unknown
+}
+
 interface LocalAiConversation {
   id: string
   title: string
   contextType: string
   contextId?: string
+  mode?: 'chat' | 'project'
+  workspace?: string
+  workspaceName?: string
   createdAt: string
   updatedAt: string
 }
@@ -314,6 +333,243 @@ interface LocalAiEvent {
   type: string
   data: unknown
   createdAt: string
+}
+
+interface SshConnectionConfig {
+  name?: string
+  host: string
+  port?: number
+  username: string
+  password?: string
+  privateKey?: string
+  passphrase?: string
+  timeout?: number
+  cols?: number
+  rows?: number
+}
+
+interface SshSessionInfo {
+  sessionId: string
+  name: string
+  host: string
+  port: number
+  username: string
+}
+
+interface SshAgentSessionInfo extends SshSessionInfo {
+  connected: boolean
+}
+
+interface SshActionResult {
+  success: boolean
+  error?: string
+}
+
+interface SshCommandExecResult {
+  success: boolean
+  command: string
+  stdout: string
+  stderr: string
+  output: string
+  exitCode: number | null
+  signal: string | null
+  durationMs: number
+  timedOut: boolean
+  outputTruncated: boolean
+}
+
+interface SshFileEntry {
+  name: string
+  path: string
+  size: number
+  modifyTime: number
+  mode: string
+  isDirectory: boolean
+  isSymbolicLink: boolean
+}
+
+interface SshDirectoryListResult {
+  path: string
+  files: SshFileEntry[]
+}
+
+interface SshFileTransferResult {
+  name: string
+  size: number
+  dataBase64: string
+}
+
+interface SshFileReadResult {
+  path: string
+  size: number
+  content: string
+  encoding: 'utf8'
+  truncated: boolean
+}
+
+interface SshConnectionRecord {
+  id: string
+  name: string
+  host: string
+  port: number
+  username: string
+  password?: string
+  privateKey?: string
+  passphrase?: string
+  timeout: number
+  saved: boolean
+  createdAt: string
+  updatedAt: string
+  lastConnectedAt?: string
+}
+
+interface SshMonitorProcess {
+  pid: number
+  name: string
+  username: string
+  cpuPercent: number
+  memoryPercent: number
+  memoryRss: number
+  status: string
+  startTime: string
+  elapsedTime: string
+  command: string
+}
+
+interface SshMonitorSnapshot {
+  timestamp: number
+  uptime: string
+  cpu: {
+    usagePercent: number
+    cores: number
+    load1: number
+    load5: number
+    load15: number
+  }
+  memory: {
+    total: number
+    used: number
+    free: number
+    available: number
+    usedPercent: number
+  }
+  disk: {
+    total: number
+    used: number
+    free: number
+    usedPercent: number
+    readBytes: number
+    writeBytes: number
+  }
+  network: {
+    rxBytes: number
+    txBytes: number
+  }
+  processes: SshMonitorProcess[]
+}
+
+type SshPortForwardType = 'local' | 'remote'
+type SshPortForwardStatus = 'running' | 'stopped' | 'error'
+
+interface SshPortForwardInput {
+  name?: string
+  type: SshPortForwardType
+  bindAddr?: string
+  bindPort: number
+  remoteHost?: string
+  remotePort: number
+}
+
+interface SshPortForward extends Required<SshPortForwardInput> {
+  id: string
+  sessionId: string
+  status: SshPortForwardStatus
+  error?: string
+  createdAt: number
+  activeConns: number
+  totalConns: number
+  bytesSent: number
+  bytesRecv: number
+}
+
+interface SshFirewallRule {
+  index: number
+  chain: string
+  target: string
+  protocol: string
+  source: string
+  dest: string
+  port: string
+  comment: string
+  raw: string
+}
+
+interface SshFirewallInfo {
+  type: 'iptables' | 'firewalld' | 'ufw' | 'unknown'
+  status: 'active' | 'inactive' | 'unknown' | 'error'
+  rules: SshFirewallRule[]
+  rawOutput: string
+  chains: string[]
+}
+
+interface SshFirewallRuleInput {
+  chain?: string
+  target?: string
+  protocol?: string
+  port?: string
+  source?: string
+  comment?: string
+}
+
+interface SshFirewallDeleteInput {
+  chain?: string
+  index: number
+  port?: string
+  protocol?: string
+}
+
+interface SshFirewallCommandResult {
+  output: string
+}
+
+interface SshGuardianProcess {
+  id: string
+  name: string
+  command: string
+  workDir: string
+  status: 'running' | 'stopped' | 'failed' | 'unknown'
+  pid: number
+  autoRestart: boolean
+  logPath: string
+  createdAt: number
+  restarts: number
+}
+
+interface SshGuardianInput {
+  name: string
+  command: string
+  workDir?: string
+  autoRestart?: boolean
+}
+
+interface SshDataEvent {
+  sessionId: string
+  data: string
+}
+
+interface SshErrorEvent {
+  sessionId: string
+  error: string
+}
+
+interface SshClosedEvent {
+  sessionId: string
+  reason: string
+}
+
+interface SshPortForwardStatusEvent {
+  sessionId: string
+  forwards: SshPortForward[]
 }
 
 interface Api {
@@ -344,12 +600,86 @@ interface Api {
     convId?: string
     messageId?: string
   }) => void
-  openLatexEditor: (params: { projectId: string }) => void
+  openLatexEditor: (params: { projectId: string; mode?: string }) => void
+  openSshTool: () => void
+  sshTestConnection: (config: SshConnectionConfig) => Promise<SshActionResult>
+  sshConnect: (config: SshConnectionConfig) => Promise<SshSessionInfo>
+  sshWrite: (sessionId: string, data: string) => Promise<SshActionResult>
+  sshResize: (sessionId: string, cols: number, rows: number) => Promise<SshActionResult>
+  sshListDirectory: (sessionId: string, remotePath: string) => Promise<SshDirectoryListResult>
+  sshUploadFile: (payload: {
+    sessionId: string
+    remotePath: string
+    dataBase64: string
+  }) => Promise<SshActionResult>
+  sshDownloadFile: (sessionId: string, remotePath: string) => Promise<SshFileTransferResult>
+  sshDeletePath: (sessionId: string, remotePath: string) => Promise<SshActionResult>
+  sshRenamePath: (sessionId: string, oldPath: string, newPath: string) => Promise<SshActionResult>
+  sshCreateDirectory: (sessionId: string, remotePath: string) => Promise<SshActionResult>
+  sshGetMonitorSnapshot: (sessionId: string) => Promise<SshMonitorSnapshot>
+  sshExecCommand: (
+    sessionId: string,
+    command: string,
+    timeoutMs?: number
+  ) => Promise<SshCommandExecResult>
+  sshExecCommandVisible: (
+    sessionId: string,
+    command: string,
+    timeoutMs?: number
+  ) => Promise<SshCommandExecResult>
+  sshGetSessionInfo: (sessionId: string) => Promise<SshAgentSessionInfo>
+  sshReadTextFile: (
+    sessionId: string,
+    remotePath: string,
+    maxBytes?: number
+  ) => Promise<SshFileReadResult>
+  sshKillProcess: (sessionId: string, pid: number) => Promise<SshActionResult>
+  sshSendProcessSignal: (sessionId: string, pid: number, signal: string) => Promise<SshActionResult>
+  sshGetFirewallInfo: (sessionId: string) => Promise<SshFirewallInfo>
+  sshAddFirewallRule: (sessionId: string, input: SshFirewallRuleInput) => Promise<SshActionResult>
+  sshDeleteFirewallRule: (
+    sessionId: string,
+    input: SshFirewallDeleteInput
+  ) => Promise<SshActionResult>
+  sshToggleFirewall: (sessionId: string, enable: boolean) => Promise<SshActionResult>
+  sshRunFirewallCommand: (sessionId: string, command: string) => Promise<SshFirewallCommandResult>
+  sshListGuardians: (sessionId: string) => Promise<SshGuardianProcess[]>
+  sshCreateGuardian: (sessionId: string, input: SshGuardianInput) => Promise<SshActionResult>
+  sshStartGuardian: (sessionId: string, name: string) => Promise<SshActionResult>
+  sshStopGuardian: (sessionId: string, name: string) => Promise<SshActionResult>
+  sshRestartGuardian: (sessionId: string, name: string) => Promise<SshActionResult>
+  sshDeleteGuardian: (sessionId: string, name: string) => Promise<SshActionResult>
+  sshGetGuardianLogs: (sessionId: string, name: string, lines?: number) => Promise<string>
+  sshListPortForwards: (sessionId: string) => Promise<SshPortForward[]>
+  sshAddPortForward: (sessionId: string, input: SshPortForwardInput) => Promise<SshPortForward>
+  sshStartPortForward: (sessionId: string, forwardId: string) => Promise<SshActionResult>
+  sshStopPortForward: (sessionId: string, forwardId: string) => Promise<SshActionResult>
+  sshRemovePortForward: (sessionId: string, forwardId: string) => Promise<SshActionResult>
+  sshListConnections: () => Promise<SshConnectionRecord[]>
+  sshSaveConnection: (idOrConfig: string | SshConnectionConfig) => Promise<SshConnectionRecord>
+  sshUpdateConnection: (record: SshConnectionRecord) => Promise<SshConnectionRecord>
+  sshDeleteConnection: (id: string) => Promise<boolean>
+  sshDisconnect: (sessionId: string) => Promise<SshActionResult>
+  onSshData: (callback: (payload: SshDataEvent) => void) => void
+  onSshError: (callback: (payload: SshErrorEvent) => void) => void
+  onSshClosed: (callback: (payload: SshClosedEvent) => void) => void
+  onSshPortForwardStatus: (callback: (payload: SshPortForwardStatusEvent) => void) => void
+  removeSshPortForwardListeners: () => void
+  removeSshListeners: () => void
   updateMaxInstances: (type: string, count: number) => void
   openDownloadWindow: (url?: string, name?: string) => void
   getPathForFile: (file: File) => string
   openAiAssistant: (convId?: string) => void
   openAiAssistantWithOptions: (params: { convId?: string; messageId?: string }) => void
+  openAiDebugWindow: () => void
+  getAiDebugWindowState: () => Promise<boolean>
+  publishAiDebugSnapshot: (snapshot: unknown) => void
+  getAiDebugSnapshot: () => Promise<unknown | null>
+  onAiDebugSnapshot: (callback: (snapshot: unknown) => void) => void
+  onAiDebugWindowState: (callback: (visible: boolean) => void) => void
+  requestAiDebugAction: (action: unknown) => void
+  onAiDebugAction: (callback: (action: unknown) => void) => void
+  removeAiDebugListeners: () => void
   onAiAssistantOpenParams: (callback: (params: Record<string, string>) => void) => void
   removeAiAssistantOpenParamsListeners: () => void
   openChat: (params?: { targetId?: string; targetName?: string; share?: unknown }) => void
@@ -451,16 +781,45 @@ interface Api {
   agentHealth: () => Promise<AgentServiceStatus & { healthy: boolean }>
   agentOpenPath: (filePath: string) => Promise<boolean>
   agentProvider: () => Promise<AgentProviderInfo | null>
-  agentProviderBalance: () => Promise<AgentProviderBalanceInfo>
+  agentProviderBalance: (apiKeyId?: string) => Promise<AgentProviderBalanceInfo>
   agentConfigureProvider: (config: {
+    profileId?: string
     name?: string
     apiKey?: string
     baseUrl?: string
     model?: string
+    contextLength?: number
+    reasoningContentMode?: string
   }) => Promise<AgentProviderInfo | null>
-  agentConfigureSavedProvider: () => Promise<AgentProviderInfo | null>
+  agentConfigureSavedProvider: (
+    apiKeyId?: string,
+    model?: string
+  ) => Promise<AgentProviderInfo | null>
   agentClearProviderConfig: () => Promise<boolean>
   agentTools: () => Promise<AgentToolItem[]>
+  agentCreateRun: (payload: Record<string, unknown>) => Promise<AgentProxyResult<AgentCreateRunResult>>
+  agentFetchRunEvents: (runId: string) => Promise<AgentProxyResult<string>>
+  agentOpenRunEvents: (
+    runId: string,
+    streamId: string
+  ) => Promise<AgentProxyResult<{ streamId: string }>>
+  agentCloseRunEvents: (streamId: string) => Promise<boolean>
+  onAgentRunEventsChunk: (
+    callback: (payload: { streamId: string; chunk: string }) => void
+  ) => () => void
+  onAgentRunEventsDone: (callback: (payload: { streamId: string }) => void) => () => void
+  onAgentRunEventsError: (
+    callback: (payload: { streamId: string; error: string; status?: number }) => void
+  ) => () => void
+  removeAgentRunEventsListeners: () => void
+  agentResolveApproval: (approvalId: string, approved: boolean) => Promise<AgentProxyResult>
+  agentResolveAsk: (
+    askId: string,
+    answers: Array<{ questionId: string; selected: string[] }>
+  ) => Promise<AgentProxyResult>
+  agentCallTool: (name: string, args: Record<string, unknown>) => Promise<AgentProxyResult>
+  agentMcpStatus: () => Promise<AgentProxyResult<Record<string, unknown>>>
+  agentCancelRun: (runId: string) => Promise<AgentProxyResult>
   agentSkills: (workspace?: string) => Promise<AgentSkillItem[]>
   agentSkill: (name: string, workspace?: string) => Promise<AgentSkillDocument | null>
   agentAgents: (workspace?: string) => Promise<AgentDefinitionListResult>
@@ -541,12 +900,24 @@ interface Api {
   ) => Promise<{ records: LocalAiConversation[]; total: number }>
   createLocalAiConversation: (
     userId: string,
-    payload: { contextType: string; contextId?: string; title?: string }
+    payload: {
+      contextType: string
+      contextId?: string
+      title?: string
+      mode?: 'chat' | 'project'
+      workspace?: string
+      workspaceName?: string
+    }
   ) => Promise<LocalAiConversation>
   updateLocalAiConversationTitle: (
     userId: string,
     conversationId: string,
     title: string
+  ) => Promise<LocalAiConversation | null>
+  updateLocalAiConversationMeta: (
+    userId: string,
+    conversationId: string,
+    payload: { mode?: 'chat' | 'project'; workspace?: string; workspaceName?: string }
   ) => Promise<LocalAiConversation | null>
   deleteLocalAiConversation: (userId: string, conversationId: string) => Promise<boolean>
   listLocalAiMessages: (

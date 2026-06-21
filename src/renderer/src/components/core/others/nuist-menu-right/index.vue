@@ -33,6 +33,7 @@
               v-else
               class="menu-item submenu relative flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
               :style="menuItemStyle"
+              @mouseenter="updateSubmenuPlacement($event, item.children, 1)"
             >
               <div class="submenu-title flex-c w-full">
                 <NuistSvgIcon
@@ -51,11 +52,13 @@
               </div>
               <ul
                 class="submenu-list nuist-card-xs absolute left-full top-0 z-[2001] hidden w-max min-w-max list-none !shadow-xl"
+                :class="submenuPlacementClass(1)"
                 :style="submenuListStyle"
               >
                 <li
                   v-for="child in item.children"
                   :key="child.key"
+                  v-show="!child.children"
                   class="menu-item relative mx-1.5 flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
                   :class="{ 'is-disabled': child.disabled, 'has-line': child.showLine }"
                   :style="menuItemStyle"
@@ -70,6 +73,55 @@
                     class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
                     >{{ child.label }}</span
                   >
+                </li>
+                <li
+                  v-for="child in item.children"
+                  :key="`${child.key}-submenu`"
+                  v-show="child.children"
+                  class="menu-item submenu relative mx-1.5 flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
+                  :class="{ 'is-disabled': child.disabled, 'has-line': child.showLine }"
+                  :style="menuItemStyle"
+                  @mouseenter="updateSubmenuPlacement($event, child.children, 2)"
+                >
+                  <div class="submenu-title flex-c w-full">
+                    <NuistSvgIcon
+                      v-if="child.icon"
+                      class="menu-icon mr-1 shrink-0"
+                      :icon="child.icon"
+                    />
+                    <span
+                      class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                      >{{ child.label }}</span
+                    >
+                    <NuistSvgIcon
+                      icon="ri:arrow-right-s-line"
+                      class="submenu-arrow ml-auto mr-0 transition-transform duration-150"
+                    />
+                  </div>
+                  <ul
+                    class="submenu-list nuist-card-xs absolute left-full top-0 z-[2002] hidden w-max min-w-max list-none !shadow-xl"
+                    :class="submenuPlacementClass(2)"
+                    :style="submenuListStyle"
+                  >
+                    <li
+                      v-for="grandchild in child.children"
+                      :key="grandchild.key"
+                      class="menu-item relative mx-1.5 flex-c c-p select-none rounded transition-colors duration-150 hover:bg-g-200"
+                      :class="{ 'is-disabled': grandchild.disabled, 'has-line': grandchild.showLine }"
+                      :style="menuItemStyle"
+                      @click="handleMenuClick(grandchild)"
+                    >
+                      <NuistSvgIcon
+                        v-if="grandchild.icon"
+                        class="menu-icon mr-1 shrink-0"
+                        :icon="grandchild.icon"
+                      />
+                      <span
+                        class="menu-label flex-1 overflow-hidden text-ellipsis whitespace-nowrap"
+                        >{{ grandchild.label }}</span
+                      >
+                    </li>
+                  </ul>
                 </li>
               </ul>
             </li>
@@ -140,6 +192,13 @@ const emit = defineEmits<{
 
 const visible = ref(false)
 const position = ref({ x: 0, y: 0 })
+const submenuPlacement = ref<{
+  level1: { horizontal: 'left' | 'right'; vertical: 'down' | 'up' }
+  level2: { horizontal: 'left' | 'right'; vertical: 'down' | 'up' }
+}>({
+  level1: { horizontal: 'right', vertical: 'down' },
+  level2: { horizontal: 'right', vertical: 'down' }
+})
 
 // 用于清理定时器和事件监听器
 let showTimer: number | null = null
@@ -151,7 +210,7 @@ const menuStyle = computed(
     position: 'fixed' as const,
     left: `${position.value.x}px`,
     top: `${position.value.y}px`,
-    zIndex: 2000,
+    zIndex: 2600,
     width: `${props.menuWidth}px`
   })
 )
@@ -183,17 +242,106 @@ const submenuListStyle = computed(
 
 // 计算菜单高度（用于边界检测）
 const calculateMenuHeight = (): number => {
-  let totalHeight = props.menuPadding * 2 // 上下内边距
+  return calculateListHeight(props.menuItems)
+}
 
-  props.menuItems.forEach((item) => {
+const calculateListHeight = (items: MenuItemType[]): number => {
+  let totalHeight = props.menuPadding * 2
+
+  items.forEach((item) => {
     totalHeight += props.itemHeight
     if (item.showLine) {
-      totalHeight += 10 // 分割线额外高度
+      totalHeight += 10
     }
   })
 
   return totalHeight
 }
+
+const calculateMaxSubmenuHeight = (items: MenuItemType[] = props.menuItems): number => {
+  let maxHeight = 0
+  items.forEach((item) => {
+    if (!item.children?.length) return
+    maxHeight = Math.max(
+      maxHeight,
+      calculateListHeight(item.children),
+      calculateMaxSubmenuHeight(item.children)
+    )
+  })
+  return maxHeight
+}
+
+const calculateInitialSubmenuPlacement = (menuPosition: { x: number; y: number }) => {
+  const screenWidth = window.innerWidth
+  const screenHeight = window.innerHeight
+  const leftBoundary = props.boundaryDistance
+  const rightBoundary = screenWidth - props.boundaryDistance
+  const bottomBoundary = screenHeight - props.boundaryDistance
+  const menuHeight = calculateMenuHeight()
+  const menuX = menuPosition.x
+  const firstRightX = menuX + props.menuWidth
+  const canFirstOpenRight = firstRightX + props.submenuWidth <= rightBoundary
+  const canFirstOpenLeft = menuX - props.submenuWidth >= leftBoundary
+  const level1 = canFirstOpenRight || !canFirstOpenLeft ? 'right' : 'left'
+
+  const firstSubmenuX = level1 === 'right' ? firstRightX : menuX - props.submenuWidth
+  const secondRightX = firstSubmenuX + props.submenuWidth
+  const canSecondOpenRight = secondRightX + props.submenuWidth <= rightBoundary
+  const canSecondOpenLeft = firstSubmenuX - props.submenuWidth >= leftBoundary
+  const level2 = canSecondOpenRight
+    ? 'right'
+    : canSecondOpenLeft
+      ? 'left'
+      : rightBoundary - secondRightX >= firstSubmenuX - leftBoundary
+        ? 'right'
+        : 'left'
+
+  const maxSubmenuHeight = calculateMaxSubmenuHeight()
+  const canOpenDown = menuPosition.y + maxSubmenuHeight <= bottomBoundary
+  const canOpenUp = menuPosition.y + menuHeight - maxSubmenuHeight >= props.boundaryDistance
+  const vertical = canOpenDown || !canOpenUp ? 'down' : 'up'
+
+  submenuPlacement.value = {
+    level1: { horizontal: level1, vertical },
+    level2: { horizontal: level2, vertical }
+  }
+}
+
+const updateSubmenuPlacement = (
+  event: MouseEvent,
+  children: MenuItemType[] | undefined,
+  level: 1 | 2
+) => {
+  if (!children?.length) return
+
+  const target = event.currentTarget as HTMLElement | null
+  if (!target) return
+
+  const rect = target.getBoundingClientRect()
+  const submenuHeight = calculateListHeight(children)
+  const leftBoundary = props.boundaryDistance
+  const rightBoundary = window.innerWidth - props.boundaryDistance
+  const bottomBoundary = window.innerHeight - props.boundaryDistance
+  const canOpenRight = rect.right + props.submenuWidth <= rightBoundary
+  const canOpenLeft = rect.left - props.submenuWidth >= leftBoundary
+  const horizontal = canOpenRight || !canOpenLeft ? 'right' : 'left'
+  const canOpenDown = rect.top + submenuHeight <= bottomBoundary
+  const canOpenUp = rect.bottom - submenuHeight >= props.boundaryDistance
+  const vertical = canOpenDown || !canOpenUp ? 'down' : 'up'
+  const key = level === 1 ? 'level1' : 'level2'
+
+  submenuPlacement.value = {
+    ...submenuPlacement.value,
+    [key]: { horizontal, vertical }
+  }
+}
+
+const submenuPlacementClass = (level: 1 | 2) => ({
+  'open-left': submenuPlacement.value[level === 1 ? 'level1' : 'level2'].horizontal === 'left',
+  'open-right': submenuPlacement.value[level === 1 ? 'level1' : 'level2'].horizontal === 'right',
+  'open-up': submenuPlacement.value[level === 1 ? 'level1' : 'level2'].vertical === 'up',
+  'open-down': submenuPlacement.value[level === 1 ? 'level1' : 'level2'].vertical === 'down'
+})
 
 // 优化的位置计算函数
 const calculatePosition = (e: MouseEvent) => {
@@ -281,7 +429,9 @@ const show = (e: MouseEvent) => {
   }
 
   // 计算位置
-  position.value = calculatePosition(e)
+  const nextPosition = calculatePosition(e)
+  position.value = nextPosition
+  calculateInitialSubmenuPlacement(nextPosition)
   visible.value = true
 
   emit('show')
@@ -355,12 +505,30 @@ defineExpose({
   --border-radius: v-bind('props.borderRadius + "px"');
 }
 
+.context-menu {
+  overflow: visible;
+}
+
+.menu-list {
+  position: relative;
+  overflow: visible;
+}
+
 .menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
   color: var(--nuist-gray-800);
   font-family: var(--nuist-font-sans);
   font-size: 13px;
   font-weight: 400;
   line-height: 1;
+}
+
+.submenu-title {
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 
 .menu-icon,
@@ -414,11 +582,46 @@ defineExpose({
   color: var(--el-text-color-disabled) !important;
 }
 
-.menu-item.submenu:hover .submenu-list {
+.menu-item.submenu:hover > .submenu-list {
   display: block;
 }
 
-.menu-item.submenu:hover .submenu-title .submenu-arrow {
+.submenu-list {
+  position: absolute;
+  z-index: 2601;
+  display: none;
+  width: max-content;
+  min-width: v-bind('props.submenuWidth + "px"');
+  margin: 0;
+  overflow: visible;
+  list-style: none;
+}
+
+.submenu-list .submenu-list {
+  z-index: 2602;
+}
+
+.submenu-list.open-right {
+  right: auto;
+  left: 100%;
+}
+
+.submenu-list.open-left {
+  right: 100%;
+  left: auto;
+}
+
+.submenu-list.open-down {
+  top: 0;
+  bottom: auto;
+}
+
+.submenu-list.open-up {
+  top: auto;
+  bottom: 0;
+}
+
+.menu-item.submenu:hover > .submenu-title .submenu-arrow {
   transform: rotate(90deg);
 }
 

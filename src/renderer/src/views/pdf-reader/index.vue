@@ -1,5 +1,5 @@
 <template>
-  <div class="pdf-reader-page">
+  <div class="pdf-reader-page" :class="{ 'is-eye-care': windowSettings.pdfEyeCareMode }">
     <div class="pdf-reader-header">
       <div class="header-left">
         <NuistLogo :size="32" />
@@ -84,6 +84,7 @@ import {
 import mittBus from '@/utils/sys/mittBus'
 import { useWindowSettingsStore } from '@/store/modules/windowSettings'
 import { useStudyTimer } from '@/hooks/useStudyTimer'
+import { resolveBackendUrl } from '@/utils/backend-url'
 
 defineOptions({ name: 'PdfReader' })
 
@@ -105,8 +106,7 @@ const relativeUrl = computed(() => {
 
 const fullUrl = computed(() => {
   if (!relativeUrl.value) return ''
-  const baseUrl = import.meta.env.VITE_API_PROXY_URL || window.location.origin
-  return relativeUrl.value.startsWith('http') ? relativeUrl.value : baseUrl + relativeUrl.value
+  return resolveBackendUrl(relativeUrl.value)
 })
 
 const pdfAssistantMetadata = computed(() => ({
@@ -118,7 +118,10 @@ const pdfAssistantMetadata = computed(() => ({
 const pdfAssistantRuntimePolicy = computed<AiRuntimePolicy>(() => ({
   assistantMode: 'embedded',
   toolPolicy: 'contextual',
-  allowedToolScopes: ['pdf', 'note', 'backend', 'agent'],
+  skillPolicy: 'contextual',
+  skillOnly: true,
+  allowedSkills: ['nuist-pdf-assistant', 'nuist-notebook'],
+  allowedToolScopes: ['pdf', 'note', 'backend', 'agent', 'ask'],
   deniedToolScopes: ['terminal', 'filesystem', 'project', 'task'],
   requireUserConfirm: true,
   metadata: pdfAssistantMetadata.value
@@ -357,5 +360,26 @@ onUnmounted(() => {
 
 .is-pinned {
   color: var(--el-color-primary) !important;
+}
+
+.is-eye-care {
+  background: #edf3df;
+
+  :deep(.pdf-viewer-wrapper) {
+    background: #dfe9cf !important;
+  }
+
+  :deep(.pdf-container .page) {
+    background: #f7f4df !important;
+    box-shadow: 0 8px 24px rgba(78, 96, 52, 0.18) !important;
+  }
+
+  :deep(.pdf-container canvas) {
+    filter: sepia(0.18) saturate(0.88) brightness(0.96) contrast(0.94);
+  }
+
+  :deep(.pdf-container .textLayer) {
+    mix-blend-mode: multiply;
+  }
 }
 </style>

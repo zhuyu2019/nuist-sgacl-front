@@ -6,10 +6,71 @@ import Components from 'unplugin-vue-components/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import ElementPlus from 'unplugin-element-plus/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
-import { readFileSync } from 'fs'
+import type { Plugin } from 'vite'
+import { cpSync, existsSync, readFileSync, rmSync } from 'fs'
+import path from 'path'
+import { createRequire } from 'module'
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'))
 const appVersion = pkg.version
+const require = createRequire(import.meta.url)
+
+function copyPdfjsAssets(): Plugin {
+  const pdfjsAssetNames = ['cmaps', 'iccs', 'standard_fonts', 'wasm']
+  const sourceRoot = path.dirname(require.resolve('pdfjs-dist/package.json'))
+  let outputRoot = ''
+
+  return {
+    name: 'nuist-copy-pdfjs-assets',
+    configResolved(config) {
+      outputRoot = path.resolve(config.root, config.build.outDir, 'pdfjs')
+    },
+    configureServer(server) {
+      server.middlewares.use('/pdfjs', (request, response, next) => {
+        const requestUrl = request.url?.split('?')[0] || ''
+        const relativePath = decodeURIComponent(requestUrl).replace(/^\/+/, '')
+        const safePath = path.normalize(relativePath)
+        if (safePath.startsWith('..') || path.isAbsolute(safePath)) {
+          response.statusCode = 403
+          response.end()
+          return
+        }
+
+        const filePath = path.join(sourceRoot, safePath)
+        if (!existsSync(filePath)) {
+          next()
+          return
+        }
+
+        response.setHeader('Access-Control-Allow-Origin', '*')
+        response.setHeader('Content-Type', getPdfjsAssetContentType(filePath))
+        response.end(readFileSync(filePath))
+      })
+    },
+    closeBundle() {
+      if (!outputRoot) return
+      rmSync(outputRoot, { recursive: true, force: true })
+      for (const assetName of pdfjsAssetNames) {
+        const source = path.join(sourceRoot, assetName)
+        const target = path.join(outputRoot, assetName)
+        if (existsSync(source)) {
+          cpSync(source, target, { recursive: true })
+        }
+      }
+    }
+  }
+}
+
+function getPdfjsAssetContentType(filePath: string): string {
+  if (filePath.endsWith('.wasm')) return 'application/wasm'
+  if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) return 'text/javascript; charset=utf-8'
+  if (filePath.endsWith('.bcmap')) return 'application/octet-stream'
+  if (filePath.endsWith('.icc')) return 'application/vnd.iccprofile'
+  if (filePath.endsWith('.ttf')) return 'font/ttf'
+  if (filePath.endsWith('.pfb')) return 'application/octet-stream'
+  if (filePath.endsWith('.html')) return 'text/html; charset=utf-8'
+  return 'application/octet-stream'
+}
 
 // Element Plus 缁勪欢鏍峰紡鍒楄〃
 const elComponentStyles = [
@@ -133,7 +194,8 @@ export default defineConfig(({ mode }) => {
   return {
     main: {
       build: {
-        rollupOptions: {
+        rolldownOptions: {
+          external: ['ssh2', 'cpu-features'],
           input: {
             index: resolve(__dirname, 'src/main/index.ts')
           }
@@ -172,7 +234,8 @@ export default defineConfig(({ mode }) => {
           '@utils': resolve('src/renderer/src/utils'),
           '@stores': resolve('src/renderer/src/store'),
           '@styles': resolve('src/renderer/src/assets/styles'),
-          '@renderer': resolve('src/renderer/src')
+          '@renderer': resolve('src/renderer/src'),
+          '@shared': resolve('src/shared')
         }
       },
       plugins: [
@@ -194,7 +257,8 @@ export default defineConfig(({ mode }) => {
         }),
         ElementPlus({
           useSource: true
-        })
+        }),
+        copyPdfjsAssets()
       ],
       optimizeDeps: {
         include: [
@@ -219,10 +283,13 @@ export default defineConfig(({ mode }) => {
         exclude: ['pdfjs-dist']
       },
       build: {
-        rollupOptions: {
+        rolldownOptions: {
           output: {
-            manualChunks: {
-              monaco: ['monaco-editor']
+            manualChunks(id) {
+              if (id.includes('node_modules/monaco-editor')) {
+                return 'monaco'
+              }
+              return undefined
             }
           }
         }

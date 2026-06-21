@@ -23,9 +23,12 @@ export const useTaskStore = defineStore('task', () => {
     const userStore = useUserStore()
     const token = userStore.accessToken
     const baseUrl =
-      import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8090'
-    const host = baseUrl.replace(/^https?:\/\//, '')
-    return `ws://${host}/api/ws${token ? `?token=${token}` : ''}`
+      import.meta.env.VITE_API_PROXY_URL ||
+      import.meta.env.VITE_API_URL ||
+      'http://47.117.90.125:8090'
+    const normalizedBaseUrl = baseUrl.replace(/\/$/, '')
+    const wsUrl = normalizedBaseUrl.replace(/^http/, 'ws') + '/api/ws'
+    return `${wsUrl}${token ? `?token=${token}` : ''}`
   }
 
   function connect() {

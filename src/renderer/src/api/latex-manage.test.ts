@@ -67,7 +67,7 @@ describe('LaTeX 编辑器 API 函数', () => {
       const mockHttp = (await import('@/utils/http')).default
       vi.mocked(mockHttp.post).mockResolvedValue({ id: 'p1' })
 
-      const params: Api.LatexManage.LatexProjectCreate = { name: '新项目', templateName: 'article' }
+      const params: Api.LatexManage.LatexProjectCreate = { name: '新项目', templateId: '123' }
       await fetchCreateLatexProject(params)
 
       expect(mockHttp.post).toHaveBeenCalledTimes(1)

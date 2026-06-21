@@ -3,7 +3,7 @@
     <div class="section-title-row">
       <div>
         <h3>本地工具</h3>
-        <p>工具权限和工作区已移动到输入框左侧按钮，这里只展示本地 Agent 能力。</p>
+        <p>工作区由新对话输入框或项目侧栏选择，这里只展示本地 Agent 能力。</p>
       </div>
       <ElTag effect="light">{{ permissionLabel }}</ElTag>
     </div>

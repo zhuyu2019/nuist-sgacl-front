@@ -1,5 +1,5 @@
 <template>
-  <div class="simple-pdf-viewer">
+  <div class="simple-pdf-viewer" :data-text-layer-enabled="String(props.textLayer)">
     <div v-if="showToolbar" class="spv-toolbar">
       <div class="spv-toolbar-center">
         <ElSlider
@@ -19,25 +19,32 @@
       </div>
     </div>
     <div
-      ref="bodyRef"
       class="spv-body"
-      :class="{ 'is-right-dragging': isRightDragging }"
-      @scroll="handleScroll"
-      @wheel="handleWheel"
-      @mousedown="startRightDrag"
-      @contextmenu.prevent
     >
       <div v-if="loading" class="spv-loading">加载中...</div>
-      <div ref="containerRef" class="spv-pages" />
+      <div
+        ref="containerRef"
+        class="spv-viewer-container"
+        :class="{ 'is-right-dragging': isRightDragging }"
+        @scroll="handleScroll"
+        @wheel="handleWheel"
+        @mousedown="startRightDrag"
+        @contextmenu.prevent
+      >
+        <div ref="viewerRef" class="pdfViewer spv-pdf-viewer" />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import '@/utils/pdfjs-compat'
+import 'pdfjs-dist/web/pdf_viewer.css'
 import * as pdfjs from 'pdfjs-dist'
+import { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { ElMessage } from 'element-plus'
 import NuistIconButton from '@/components/core/widget/nuist-icon-button/index.vue'
+import { getPdfjsAssetBaseUrl, resolveBackendUrl } from '@/utils/backend-url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.mjs',
@@ -50,13 +57,21 @@ interface Props {
   showReset?: boolean
   showDownload?: boolean
   initialPage?: number
+  fontRenderMode?: 'font-face' | 'path'
+  sourceMode?: 'url' | 'data'
+  textLayer?: boolean
+  detailCanvas?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showZoom: true,
   showReset: true,
   showDownload: true,
-  initialPage: 1
+  initialPage: 1,
+  fontRenderMode: 'font-face',
+  sourceMode: 'url',
+  textLayer: true,
+  detailCanvas: true
 })
 
 const emit = defineEmits<{
@@ -65,26 +80,105 @@ const emit = defineEmits<{
 
 const showToolbar = computed(() => props.showZoom || props.showReset || props.showDownload)
 
-const bodyRef = ref<HTMLElement>()
-const containerRef = ref<HTMLElement>()
+const containerRef = ref<HTMLDivElement>()
+const viewerRef = ref<HTMLDivElement>()
 const loading = ref(false)
 
 const scale = ref(1)
 const currentPage = ref(1)
 const totalPages = ref(0)
-let pdfDoc: any = null
-let renderTasks: Map<number, any> = new Map()
-let scrollEmitTimer: number | null = null
-let scaleRenderTimer: number | null = null
+let pdfDoc: pdfjs.PDFDocumentProxy | null = null
+let pdfLoadingTask: pdfjs.PDFDocumentLoadingTask | null = null
+let pdfViewer: PDFViewer | null = null
+let loadGeneration = 0
 const isRightDragging = ref(false)
 let dragStartX = 0
 let dragStartY = 0
 let dragScrollLeft = 0
 let dragScrollTop = 0
+let textLayerObserver: MutationObserver | null = null
 
 const SCALE_MIN = 0.5
 const SCALE_MAX = 3
-const WHEEL_RENDER_DELAY = 300
+const PDFJS_ASSET_BASE_URL = getPdfjsAssetBaseUrl()
+
+type PdfDocumentInitParameters = Parameters<typeof pdfjs.getDocument>[0] & {
+  enableWebGPU?: boolean
+}
+
+const withCacheBuster = (url: string) => {
+  if (/^(?:blob:|data:)/i.test(url)) return url
+  const nextUrl = new URL(url, window.location.href)
+  nextUrl.searchParams.set('_pdf_preview_t', String(Date.now()))
+  return nextUrl.href
+}
+
+const fetchPdfData = async (src: string) => {
+  const response = await fetch(withCacheBuster(resolveBackendUrl(src)), {
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/pdf,*/*'
+    }
+  })
+  if (!response.ok) {
+    throw new Error(`PDF 请求失败：HTTP ${response.status}`)
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+const stopTextLayerGuard = () => {
+  textLayerObserver?.disconnect()
+  textLayerObserver = null
+}
+
+const removeTextLayers = () => {
+  if (props.textLayer || !viewerRef.value) return 0
+  const textLayers = viewerRef.value.querySelectorAll('.textLayer')
+  textLayers.forEach((layer) => layer.remove())
+  return textLayers.length
+}
+
+const startTextLayerGuard = () => {
+  stopTextLayerGuard()
+  if (props.textLayer || !viewerRef.value) return
+
+  removeTextLayers()
+  textLayerObserver = new MutationObserver(() => {
+    removeTextLayers()
+  })
+  textLayerObserver.observe(viewerRef.value, {
+    childList: true,
+    subtree: true
+  })
+}
+
+const cleanupPdfJs = () => {
+  loadGeneration++
+  stopTextLayerGuard()
+  ;(pdfViewer as { setDocument: (document: pdfjs.PDFDocumentProxy | null) => void } | null)?.setDocument(
+    null
+  )
+  pdfViewer = null
+  if (pdfDoc) {
+    const cleanupPromise = pdfDoc.cleanup?.()
+    if (cleanupPromise?.catch) {
+      cleanupPromise.catch(() => {})
+    }
+    pdfDoc = null
+  }
+  if (pdfLoadingTask) {
+    const destroyPromise = pdfLoadingTask.destroy?.()
+    if (destroyPromise?.catch) {
+      destroyPromise.catch(() => {})
+    }
+    pdfLoadingTask = null
+  }
+  if (viewerRef.value) {
+    viewerRef.value.innerHTML = ''
+  }
+  totalPages.value = 0
+  currentPage.value = 1
+}
 
 interface ZoomAnchor {
   offsetX: number
@@ -94,9 +188,9 @@ interface ZoomAnchor {
 }
 
 const getZoomAnchor = (clientX?: number, clientY?: number): ZoomAnchor | null => {
-  if (!bodyRef.value) return null
+  if (!containerRef.value) return null
 
-  const rect = bodyRef.value.getBoundingClientRect()
+  const rect = containerRef.value.getBoundingClientRect()
   const anchorX = clientX ?? rect.left + rect.width / 2
   const anchorY = clientY ?? rect.top + rect.height / 2
   const offsetX = anchorX - rect.left
@@ -105,184 +199,166 @@ const getZoomAnchor = (clientX?: number, clientY?: number): ZoomAnchor | null =>
   return {
     offsetX,
     offsetY,
-    ratioX: (bodyRef.value.scrollLeft + offsetX) / scale.value,
-    ratioY: (bodyRef.value.scrollTop + offsetY) / scale.value
+    ratioX: (containerRef.value.scrollLeft + offsetX) / scale.value,
+    ratioY: (containerRef.value.scrollTop + offsetY) / scale.value
   }
 }
 
 const restoreZoomAnchor = (anchor: ZoomAnchor | null) => {
-  if (!anchor || !bodyRef.value) return
+  if (!anchor || !containerRef.value) return
 
-  bodyRef.value.scrollLeft = Math.max(0, anchor.ratioX * scale.value - anchor.offsetX)
-  bodyRef.value.scrollTop = Math.max(0, anchor.ratioY * scale.value - anchor.offsetY)
+  containerRef.value.scrollLeft = Math.max(0, anchor.ratioX * scale.value - anchor.offsetX)
+  containerRef.value.scrollTop = Math.max(0, anchor.ratioY * scale.value - anchor.offsetY)
 }
 
 const resetScale = () => {
-  const anchor = getZoomAnchor()
   scale.value = 1
-  quickScale(anchor)
-  fullRender(anchor)
+  updateViewerScale(getZoomAnchor())
 }
 
 const handleSliderUpdate = () => {
-  quickScale(getZoomAnchor())
+  updateViewerScale(getZoomAnchor())
 }
 
 const handleSliderChange = () => {
-  fullRender(getZoomAnchor())
+  updateViewerScale(getZoomAnchor())
 }
 
-const quickScale = (anchor: ZoomAnchor | null = null) => {
-  if (!containerRef.value) return
-  const placeholders = containerRef.value.querySelectorAll('.spv-placeholder')
-  placeholders.forEach((el) => {
-    const ph = el as HTMLElement
-    const baseW = Number(ph.dataset.baseW || 0)
-    const baseH = Number(ph.dataset.baseH || 0)
-    if (baseW && baseH) {
-      ph.style.width = `${Math.round(baseW * scale.value)}px`
-      ph.style.height = `${Math.round(baseH * scale.value)}px`
-    }
-  })
-  const canvases = containerRef.value.querySelectorAll('canvas')
-  canvases.forEach((cv) => {
-    const baseW = Number(cv.dataset.baseW || 0)
-    const baseH = Number(cv.dataset.baseH || 0)
-    if (baseW && baseH) {
-      cv.style.width = `${Math.round(baseW * scale.value)}px`
-      cv.style.height = `${Math.round(baseH * scale.value)}px`
-    }
-  })
+const updateViewerScale = (anchor: ZoomAnchor | null = null) => {
+  if (!pdfViewer || !pdfDoc) return
+  pdfViewer.currentScale = scale.value
+  pdfViewer.update()
   restoreZoomAnchor(anchor)
 }
 
-const fullRender = async (anchor: ZoomAnchor | null = null) => {
-  if (!containerRef.value || !pdfDoc) return
-  renderTasks.forEach((t) => t?.cancel?.())
-  renderTasks.clear()
-
-  const canvases = containerRef.value.querySelectorAll('canvas')
-  for (let i = 0; i < canvases.length; i++) {
-    const pageNum = i + 1
-    const page = await pdfDoc.getPage(pageNum)
-    const canvas = canvases[i] as HTMLCanvasElement
-    await renderCanvas(canvas, page)
-  }
-  restoreZoomAnchor(anchor)
-}
-
-const scheduleFullRender = (anchor: ZoomAnchor | null) => {
-  if (scaleRenderTimer) {
-    window.clearTimeout(scaleRenderTimer)
-  }
-
-  scaleRenderTimer = window.setTimeout(() => {
-    scaleRenderTimer = null
-    fullRender(anchor)
-  }, WHEEL_RENDER_DELAY)
-}
-
-const renderCanvas = async (canvas: HTMLCanvasElement, page: any) => {
-  const context = canvas.getContext('2d')
-  if (!context) return
-
-  const baseViewport = page.getViewport({ scale: 1 })
-  const viewport = page.getViewport({ scale: scale.value })
-  const w = Math.round(viewport.width)
-  const h = Math.round(viewport.height)
-  canvas.width = w
-  canvas.height = h
-  canvas.style.width = `${w}px`
-  canvas.style.height = `${h}px`
-  canvas.dataset.baseW = String(Math.round(baseViewport.width))
-  canvas.dataset.baseH = String(Math.round(baseViewport.height))
-  viewport.width = w
-  viewport.height = h
-
-  const task = page.render({ canvasContext: context, viewport })
-  renderTasks.set(page.pageNumber, task)
-  try {
-    await task.promise
-  } catch (error: any) {
-    if (error?.name !== 'RenderingCancelledException') {
-      throw error
-    }
-  } finally {
-    if (renderTasks.get(page.pageNumber) === task) {
-      renderTasks.delete(page.pageNumber)
-    }
+const resetScroll = () => {
+  if (containerRef.value) {
+    containerRef.value.scrollTop = 0
+    containerRef.value.scrollLeft = 0
   }
 }
 
 const loadPdf = async () => {
-  if (!props.src || !containerRef.value) return
+  if (!props.src || !containerRef.value || !viewerRef.value) return
+  cleanupPdfJs()
+  const generation = loadGeneration
   loading.value = true
   currentPage.value = 1
-  if (bodyRef.value) {
-    bodyRef.value.scrollTop = 0
-    bodyRef.value.scrollLeft = 0
-  }
+  resetScroll()
   try {
-    pdfDoc = await pdfjs.getDocument({ url: props.src, verbosity: 1 }).promise
-    totalPages.value = pdfDoc.numPages
-    containerRef.value.innerHTML = ''
-    if (bodyRef.value) {
-      bodyRef.value.scrollTop = 0
-      bodyRef.value.scrollLeft = 0
+    const documentParams: PdfDocumentInitParameters = {
+      verbosity: 1,
+      disableFontFace: props.fontRenderMode === 'path',
+      useSystemFonts: props.fontRenderMode === 'path' ? false : undefined,
+      enableXfa: true,
+      cMapPacked: true,
+      cMapUrl: `${PDFJS_ASSET_BASE_URL}cmaps/`,
+      iccUrl: `${PDFJS_ASSET_BASE_URL}iccs/`,
+      standardFontDataUrl: `${PDFJS_ASSET_BASE_URL}standard_fonts/`,
+      wasmUrl: `${PDFJS_ASSET_BASE_URL}wasm/`,
+      useWorkerFetch: false
     }
-    const pages: Promise<void>[] = []
-    for (let n = 1; n <= pdfDoc.numPages; n++) {
-      pages.push(addPage(n))
-    }
-    await Promise.all(pages)
-    await nextTick()
-    if (props.initialPage > 1) {
-      scrollToPage(props.initialPage)
+    if (props.sourceMode === 'data') {
+      documentParams.data = await fetchPdfData(props.src)
+      if (generation !== loadGeneration) return
     } else {
-      currentPage.value = 1
-      emit('page-change', 1)
+      documentParams.url = resolveBackendUrl(props.src)
     }
+    const task = pdfjs.getDocument(documentParams)
+    pdfLoadingTask = task
+    const doc = await task.promise
+    if (generation !== loadGeneration) {
+      const destroyPromise = task.destroy?.()
+      if (destroyPromise?.catch) {
+        destroyPromise.catch(() => {})
+      }
+      return
+    }
+    pdfDoc = doc
+    totalPages.value = pdfDoc.numPages
+    viewerRef.value.innerHTML = ''
+    resetScroll()
+    startTextLayerGuard()
+
+    const nextEventBus = new EventBus()
+    const linkService = new PDFLinkService({
+      eventBus: nextEventBus
+    })
+    const nextViewer = new PDFViewer({
+      container: containerRef.value,
+      viewer: viewerRef.value,
+      eventBus: nextEventBus,
+      linkService,
+      textLayerMode: props.textLayer ? 1 : 0,
+      enableDetailCanvas: props.detailCanvas,
+      enableOptimizedPartialRendering: false,
+      removePageBorders: true
+    })
+    linkService.setViewer(nextViewer)
+    linkService.setDocument(doc)
+    pdfViewer = nextViewer
+
+    nextEventBus.on('pagesinit', () => {
+      if (generation !== loadGeneration || pdfViewer !== nextViewer) return
+      removeTextLayers()
+      nextViewer.currentScale = scale.value
+      if (props.initialPage > 1) {
+        scrollToPage(props.initialPage)
+      } else {
+        currentPage.value = 1
+        emit('page-change', 1)
+      }
+      nextTick(() => resetScroll())
+    })
+
+    nextEventBus.on('pagechanging', (event: { pageNumber?: number }) => {
+      if (generation !== loadGeneration) return
+      const nextPage = Math.max(1, event.pageNumber || 1)
+      if (nextPage === currentPage.value) return
+      currentPage.value = nextPage
+      emit('page-change', nextPage)
+    })
+
+    nextEventBus.on('pagesloaded', (event: { pagesCount?: number }) => {
+      if (generation !== loadGeneration) return
+      totalPages.value = event.pagesCount || doc.numPages
+      removeTextLayers()
+    })
+
+    nextEventBus.on('pagerendered', () => {
+      if (generation !== loadGeneration) return
+      removeTextLayers()
+    })
+
+    nextEventBus.on('textlayerrendered', () => {
+      if (generation !== loadGeneration) return
+      removeTextLayers()
+    })
+
+    nextViewer.setDocument(doc)
+    await nextTick()
+    if (generation !== loadGeneration) return
   } catch (e) {
-    console.error('PDF load error:', e)
+    if (generation === loadGeneration) {
+      console.error('PDF load error:', e)
+    }
   } finally {
-    loading.value = false
+    if (generation === loadGeneration) {
+      loading.value = false
+    }
   }
 }
 
 function scrollToPage(page: number) {
-  if (!bodyRef.value || !containerRef.value || !totalPages.value) return
+  if (!pdfViewer || !totalPages.value) return
   const safePage = Math.min(Math.max(1, page || 1), totalPages.value)
-  const target = containerRef.value.querySelector(`[data-page="${safePage}"]`) as HTMLElement | null
-  if (!target) return
-  bodyRef.value.scrollTop = target.offsetTop - 12
+  pdfViewer.currentPageNumber = safePage
   currentPage.value = safePage
   emit('page-change', safePage)
 }
 
 function handleScroll() {
-  if (!bodyRef.value || !containerRef.value) return
-  const wrappers = Array.from(containerRef.value.querySelectorAll('.spv-page-wrap')) as HTMLElement[]
-  if (!wrappers.length) return
-
-  const scrollTop = bodyRef.value.scrollTop
-  let nearestPage = currentPage.value
-  let nearestDistance = Number.POSITIVE_INFINITY
-  for (const wrapper of wrappers) {
-    const page = Number(wrapper.dataset.page || 1)
-    const distance = Math.abs(wrapper.offsetTop - scrollTop - 12)
-    if (distance < nearestDistance) {
-      nearestDistance = distance
-      nearestPage = page
-    }
-  }
-
-  if (nearestPage !== currentPage.value) {
-    currentPage.value = nearestPage
-    if (scrollEmitTimer) window.clearTimeout(scrollEmitTimer)
-    scrollEmitTimer = window.setTimeout(() => {
-      emit('page-change', nearestPage)
-    }, 120)
-  }
+  pdfViewer?.update()
 }
 
 function handleWheel(e: WheelEvent) {
@@ -301,32 +377,31 @@ function handleWheel(e: WheelEvent) {
   window.getSelection()?.removeAllRanges()
   const anchor = getZoomAnchor(e.clientX, e.clientY)
   scale.value = Number(nextScale.toFixed(3))
-  quickScale(anchor)
-  scheduleFullRender(anchor)
+  updateViewerScale(anchor)
 }
 
 function startRightDrag(e: MouseEvent) {
-  if (e.button !== 2 || !bodyRef.value) return
+  if (e.button !== 2 || !containerRef.value) return
 
   e.preventDefault()
   window.getSelection()?.removeAllRanges()
   isRightDragging.value = true
   dragStartX = e.clientX
   dragStartY = e.clientY
-  dragScrollLeft = bodyRef.value.scrollLeft
-  dragScrollTop = bodyRef.value.scrollTop
+  dragScrollLeft = containerRef.value.scrollLeft
+  dragScrollTop = containerRef.value.scrollTop
   document.addEventListener('mousemove', handleRightDragMove)
   document.addEventListener('mouseup', stopRightDrag)
 }
 
 function handleRightDragMove(e: MouseEvent) {
-  if (!isRightDragging.value || !bodyRef.value) return
+  if (!isRightDragging.value || !containerRef.value) return
 
   e.preventDefault()
   const walkX = (e.clientX - dragStartX) * 2
   const walkY = (e.clientY - dragStartY) * 2
-  bodyRef.value.scrollLeft = dragScrollLeft - walkX
-  bodyRef.value.scrollTop = dragScrollTop - walkY
+  containerRef.value.scrollLeft = dragScrollLeft - walkX
+  containerRef.value.scrollTop = dragScrollTop - walkY
 }
 
 function stopRightDrag() {
@@ -337,34 +412,6 @@ function stopRightDrag() {
   document.removeEventListener('mouseup', stopRightDrag)
 }
 
-const addPage = async (pageNum: number) => {
-  if (!containerRef.value || !pdfDoc) return
-  const page = await pdfDoc.getPage(pageNum)
-  const viewport = page.getViewport({ scale: scale.value })
-  const pw = Math.round(viewport.width)
-  const ph = Math.round(viewport.height)
-
-  const wrapper = document.createElement('div')
-  wrapper.className = 'spv-page-wrap'
-  wrapper.setAttribute('data-page', String(pageNum))
-
-  const placeholder = document.createElement('div')
-  placeholder.className = 'spv-placeholder'
-  placeholder.style.width = `${pw}px`
-  placeholder.style.height = `${ph}px`
-  placeholder.dataset.baseW = String(pw)
-  placeholder.dataset.baseH = String(ph)
-  wrapper.appendChild(placeholder)
-  containerRef.value.appendChild(wrapper)
-
-  const canvas = document.createElement('canvas')
-  canvas.className = 'spv-canvas'
-  canvas.style.width = `${pw}px`
-  canvas.style.height = `${ph}px`
-  wrapper.replaceChild(canvas, placeholder)
-  await renderCanvas(canvas, page)
-}
-
 /** 下载 PDF（优先走 Electron 下载窗口） */
 const handleDownload = async () => {
   try {
@@ -373,9 +420,7 @@ const handleDownload = async () => {
     // Electron 环境：走下载窗口
     if (window.api?.openDownloadWindow) {
       // 构建完整 URL（src 可能是相对路径）
-      const baseUrl = import.meta.env.VITE_API_PROXY_URL || import.meta.env.VITE_API_URL || 'http://localhost:8090'
-      const fullUrl = props.src.startsWith('http') ? props.src : `${baseUrl}${props.src}`
-      window.api.openDownloadWindow(fullUrl, fileName)
+      window.api.openDownloadWindow(resolveBackendUrl(props.src), fileName)
       return
     }
 
@@ -397,21 +442,19 @@ const handleDownload = async () => {
 }
 
 watch(
-  () => props.src,
+  () => [props.src, props.fontRenderMode, props.sourceMode, props.textLayer],
   () => {
     loadPdf()
   }
 )
+
 onMounted(() => {
   loadPdf()
 })
 
 onBeforeUnmount(() => {
   stopRightDrag()
-  renderTasks.forEach((t) => t?.cancel?.())
-  renderTasks.clear()
-  if (scrollEmitTimer) window.clearTimeout(scrollEmitTimer)
-  if (scaleRenderTimer) window.clearTimeout(scaleRenderTimer)
+  cleanupPdfJs()
 })
 </script>
 
@@ -448,12 +491,22 @@ onBeforeUnmount(() => {
 .spv-body {
   flex: 1;
   position: relative;
-  overflow-y: auto;
-  overflow-x: auto;
+  overflow: hidden;
+}
+
+.spv-viewer-container {
+  --page-margin: 0 auto 12px;
+  --page-border: none;
+  --pdfViewer-padding-bottom: 16px;
+  --viewer-container-height: 100%;
+  --spreadHorizontalWrapped-margin-LR: 0;
+  --loading-icon-delay: 400ms;
+
+  position: absolute;
+  inset: 0;
   padding: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  box-sizing: border-box;
+  overflow: auto;
   cursor: grab;
 
   &.is-right-dragging {
@@ -462,13 +515,18 @@ onBeforeUnmount(() => {
   }
 }
 
-.spv-pages {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
+.spv-pdf-viewer {
   min-width: 100%;
+}
+
+:deep(.spv-pdf-viewer .page) {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+:deep(.spv-pdf-viewer .textLayer :is(span, br)) {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
 }
 
 .spv-scale-label {
@@ -487,16 +545,6 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.spv-page-wrap {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.spv-canvas {
-  display: block;
-}
-
 .spv-loading {
   position: absolute;
   inset: 0;
@@ -509,27 +557,26 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-/* 滚动条样式 */
-.spv-body {
+.spv-viewer-container {
   scrollbar-width: thin;
   scrollbar-color: rgba(144, 147, 153, 0.25) transparent;
 }
 
-.spv-body::-webkit-scrollbar {
+.spv-viewer-container::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
-.spv-body::-webkit-scrollbar-thumb {
+.spv-viewer-container::-webkit-scrollbar-thumb {
   background: rgba(144, 147, 153, 0.25);
   border-radius: 3px;
 }
 
-.spv-body::-webkit-scrollbar-thumb:hover {
+.spv-viewer-container::-webkit-scrollbar-thumb:hover {
   background: rgba(144, 147, 153, 0.45);
 }
 
-.spv-body::-webkit-scrollbar-track {
+.spv-viewer-container::-webkit-scrollbar-track {
   background: transparent;
 }
 </style>

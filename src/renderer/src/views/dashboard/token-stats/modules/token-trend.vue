@@ -44,7 +44,7 @@ const loadDailyStats = async () => {
     const reasoningMap = new Map<string, number>()
     for (const item of res) {
       promptMap.set(item.statDate, item.promptTokens)
-      completionMap.set(item.statDate, item.completionTokens)
+      completionMap.set(item.statDate, Math.max(0, item.completionTokens - (item.reasoningTokens || 0)))
       reasoningMap.set(item.statDate, item.reasoningTokens)
     }
     const today = new Date()

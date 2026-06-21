@@ -4,10 +4,8 @@
     class="nuist-ai-runtime"
     :class="{
       'is-window': isWindowMode,
-      'is-panel': isPanelMode,
-      'is-debug-resizing': isDebugResizing
+      'is-panel': isPanelMode
     }"
-    :style="{ '--ai-chat-debug-height': `${debugPanelHeight}px` }"
   >
     <template v-if="isPanelMode">
       <div
@@ -45,6 +43,7 @@
         @new="handleNewConversation"
         @select="handleSelectConversation"
         @delete="handleDeleteConversation"
+        @delete-project="handleDeleteProject"
         @rename="handleRenameConversation"
         @export="handleExportConversation"
         @settings="showSettingsDialog = true"
@@ -113,9 +112,12 @@
             :show-stop="isGenerating"
             :compact="isPanelMode"
             :context-type="props.contextType"
-            :runtime-policy="props.runtimePolicy"
+            :runtime-policy="currentInputRuntimePolicy"
+            :context-usage="localAgentDebug"
+            :show-workspace-selector="showWorkspaceSelector"
             @send="handleSend"
             @stop="stopGeneration"
+            @workspace-change="handleWorkspaceChange"
           >
             <template #prepend>
               <AiWorkspaceQuickActions :actions="quickActions" @action="handleQuickAction" />
@@ -129,30 +131,6 @@
         </div>
       </div>
     </div>
-
-    <template v-if="isWindowMode && aiSettings.showLocalDebugPanel">
-      <button
-        class="nuist-ai-runtime-debug-resizer"
-        type="button"
-        title="拖动调整调试面板高度"
-        @pointerdown="handleDebugResizeStart"
-      >
-        <span />
-      </button>
-      <LocalDebugPanel
-        :current-conv-id="currentConvId"
-        :streaming-id="streamingId"
-        :messages="messages"
-        :local-messages="localSavedMessages"
-        :agent-events="localAgentEvents"
-        :agent-debug="localAgentDebug"
-        :save-debug="localSaveDebug"
-        @refresh="refreshLocalSavedMessages"
-        @hydrate-run="hydrateRunTrace"
-        @retry-tool="handleTraceAction"
-        @continue-from-trace="handleTraceAction"
-      />
-    </template>
 
     <RenameDialog
       v-model:visible="renameDialogVisible"
@@ -177,7 +155,6 @@ import AiAskPanel from '../tools/AiAskPanel.vue'
 import MarkdownAiResultPanel from '../tools/MarkdownAiResultPanel.vue'
 import AiSettingsDialog from '../settings/AiSettingsDialog.vue'
 import RenameDialog from '../workspace/RenameDialog.vue'
-import LocalDebugPanel from '../debug/LocalDebugPanel.vue'
 import TodoPanel from '../todo/TodoPanel.vue'
 import ContextUsagePanel from '../debug/ContextUsagePanel.vue'
 import ProviderBalanceWallet from '../debug/ProviderBalanceWallet.vue'
@@ -185,7 +162,6 @@ import AiWorkspaceQuickActions from '../workspace/AiWorkspaceQuickActions.vue'
 import CitationRef from '../message/CitationRef.vue'
 import AiMarkdownHardBreak from '../message/markdown/AiMarkdownHardBreak.vue'
 import { useChat } from '../../composables/core/useChat'
-import { useChatDebugPanel } from '../../composables/interaction/useChatDebugPanel'
 import { useChatInputDock } from '../../composables/interaction/useChatInputDock'
 import { useAiWorkspaceResize } from '../../composables/interaction/useAiWorkspaceResize'
 import { useAiSettingsStore } from '@/store/modules/aiSettings'
@@ -202,6 +178,14 @@ import type {
   MarkdownAiApplyPayload,
   MarkdownSelectionPayload
 } from '@/types/markdown-ai'
+import type { WatchStopHandle } from 'vue'
+import type {
+  AiDebugActionPayload,
+  AiDebugAgentDebug,
+  AiDebugSaveDebug,
+  AiDebugSnapshot
+} from '../../types/debug'
+import type { AiRuntimePolicy } from '../../types'
 import '../../styles/index.scss'
 
 setCustomComponents('chat', {
@@ -220,18 +204,11 @@ defineOptions({ name: 'NuistAiRuntime' })
 
 interface Props {
   mode?: 'window' | 'panel'
-  contextType?: 'global' | 'pdf' | 'markdown' | 'latex'
+  contextType?: 'global' | 'pdf' | 'markdown' | 'latex' | 'ssh'
   contextId?: string
   contextTitle?: string
   selectedText?: string
-  runtimePolicy?: {
-    assistantMode?: 'full' | 'embedded'
-    toolPolicy?: 'none' | 'contextual' | 'full'
-    allowedToolScopes?: string[]
-    deniedToolScopes?: string[]
-    requireUserConfirm?: boolean
-    metadata?: Record<string, unknown>
-  }
+  runtimePolicy?: AiRuntimePolicy
   quickActions?: AiQuickActionItem[]
   defaultWidth?: number
   initialConvId?: string
@@ -286,8 +263,11 @@ const {
   loadConversations,
   selectConversation,
   createConversation,
+  startNewConversation,
   deleteConversation,
+  deleteProjectConversations,
   renameConversation,
+  updateConversationProject,
   sendMessage,
   stopGeneration,
   resolveToolApproval,
@@ -297,7 +277,8 @@ const {
   refreshLocalSavedMessages,
   recoverStreamingRun,
   hydrateRunTrace,
-  cleanupCurrentEmptyConversation
+  cleanupCurrentEmptyConversation,
+  getEffectiveRuntimePolicy
 } = useChat(props.contextType, props.contextId, props.initialConvId, {
   contextTitle: () => props.contextTitle,
   selectedText: () => props.selectedText,
@@ -313,23 +294,13 @@ const attachments = ref<AttachmentFile[]>([])
 const aiSettings = useAiSettingsStore()
 const focusMessageId = ref(props.initialMessageId)
 const { observeInputDock, cleanupInputDock } = useChatInputDock(chatMainRef, inputDockRef)
-const {
-  debugPanelHeight,
-  isDebugResizing,
-  handleDebugResizeStart,
-  resetDebugPanelDefaultHeight,
-  resetDebugPanelDefaultHeightNextTick,
-  cleanupDebugPanel
-} = useChatDebugPanel(chatRootRef)
 
 const renameDialogVisible = ref(false)
 const showSettingsDialog = ref(false)
 const renamingConv = ref<any>(null)
 const selectedText = ref('')
 const activeMarkdownAiPayload = ref<MarkdownSelectionPayload | null>(null)
-const activeMarkdownAiResult = ref<(MarkdownSelectionPayload & { resultText: string }) | null>(
-  null
-)
+const activeMarkdownAiResult = ref<(MarkdownSelectionPayload & { resultText: string }) | null>(null)
 const markdownAiRegenerating = ref(false)
 
 const { isDragging, isHovering, startResize, cleanupResize } = useAiWorkspaceResize(
@@ -344,6 +315,25 @@ const quickActions = computed(() => props.quickActions || DEFAULT_AI_QUICK_ACTIO
 const conversationTitle = computed(() => {
   const conv = conversations.value.find((c) => c.id === currentConvId.value)
   return conv?.title || ''
+})
+
+const currentConversation = computed(() =>
+  conversations.value.find((c) => c.id === currentConvId.value)
+)
+
+const currentInputRuntimePolicy = computed(() =>
+  getEffectiveRuntimePolicy(currentConversation.value || null)
+)
+
+const showWorkspaceSelector = computed(() => {
+  if (!isWindowMode.value) return false
+  if (!currentConvId.value) {
+    return currentInputRuntimePolicy.value.executionMode === 'agent'
+  }
+  return (
+    currentInputRuntimePolicy.value.executionMode === 'agent' &&
+    !String(currentConversation.value?.workspace || '').trim()
+  )
 })
 
 const showSideFloatingStack = computed(() => {
@@ -367,8 +357,29 @@ const handleSelectSuggestion = (text: string) => {
   inputRef.value?.setText(text)
 }
 
-const handleNewConversation = async () => {
-  await createConversation()
+const handleNewConversation = async (payload?: { workspace?: string }) => {
+  const workspace = String(payload?.workspace || '').trim()
+  if (workspace) {
+    aiSettings.setAgentWorkspace(workspace)
+    aiSettings.addAgentWorkspaceHistory(workspace)
+    aiSettings.setExecutionMode('agent')
+    await createConversation({ mode: 'project', workspace })
+    return
+  }
+  aiSettings.setAgentWorkspace('')
+  aiSettings.setExecutionMode('chat')
+  await startNewConversation()
+}
+
+const handleWorkspaceChange = async (workspace: string) => {
+  const value = String(workspace || '').trim()
+  if (!value) return
+  aiSettings.setAgentWorkspace(value)
+  aiSettings.addAgentWorkspaceHistory(value)
+  if (!currentConvId.value) {
+    return
+  }
+  await updateConversationProject(currentConvId.value, value)
 }
 
 const handleSelectConversation = async (convId: string) => {
@@ -386,6 +397,16 @@ const openConversationFromParams = async (params: { convId?: string; messageId?:
 
 const handleDeleteConversation = async (convId: string) => {
   await deleteConversation(convId)
+}
+
+const handleDeleteProject = async (payload: { workspace: string; conversationIds: string[] }) => {
+  const success = await deleteProjectConversations(payload.workspace)
+  if (!success) {
+    ElMessage.error('项目删除失败')
+    return
+  }
+  aiSettings.removeAgentWorkspaceHistory(payload.workspace)
+  ElMessage.success('项目已删除')
 }
 
 const handleRenameConversation = async (convId: string, title?: string) => {
@@ -719,6 +740,101 @@ const handleTraceAction = async (payload: { prompt: string }) => {
   await sendMessage(prompt, { enableThinking: true })
 }
 
+const isAiDebugWindowOpen = ref(false)
+let publishDebugSnapshotStop: WatchStopHandle | null = null
+let publishDebugSnapshotTimer: number | null = null
+
+const cloneDebugSnapshotValue = <T,>(value: T): T => {
+  const raw = toRaw(value)
+  try {
+    return JSON.parse(JSON.stringify(raw)) as T
+  } catch {
+    return raw as T
+  }
+}
+
+const buildDebugSnapshot = (): AiDebugSnapshot => ({
+  currentConvId: currentConvId.value,
+  streamingId: streamingId.value,
+  conversationTitle: conversationTitle.value,
+  messages: cloneDebugSnapshotValue(messages.value),
+  localMessages: cloneDebugSnapshotValue(localSavedMessages.value),
+  agentEvents: cloneDebugSnapshotValue(localAgentEvents.value),
+  agentDebug: cloneDebugSnapshotValue(localAgentDebug) as AiDebugAgentDebug,
+  saveDebug: cloneDebugSnapshotValue(localSaveDebug) as AiDebugSaveDebug,
+  updatedAt: new Date().toISOString()
+})
+
+const publishDebugSnapshotNow = () => {
+  if (!isWindowMode.value || !isAiDebugWindowOpen.value) return
+  window.api?.publishAiDebugSnapshot?.(buildDebugSnapshot())
+}
+
+const scheduleDebugSnapshotPublish = () => {
+  if (!isWindowMode.value || !isAiDebugWindowOpen.value) return
+  if (publishDebugSnapshotTimer) return
+  publishDebugSnapshotTimer = window.setTimeout(() => {
+    publishDebugSnapshotTimer = null
+    publishDebugSnapshotNow()
+  }, 350)
+}
+
+const stopDebugSnapshotPublisher = () => {
+  publishDebugSnapshotStop?.()
+  publishDebugSnapshotStop = null
+  if (publishDebugSnapshotTimer) {
+    window.clearTimeout(publishDebugSnapshotTimer)
+    publishDebugSnapshotTimer = null
+  }
+}
+
+const startDebugSnapshotPublisher = () => {
+  if (!isWindowMode.value || publishDebugSnapshotStop) return
+  publishDebugSnapshotStop = watch(
+    [
+      currentConvId,
+      streamingId,
+      messages,
+      localSavedMessages,
+      localAgentEvents,
+      latestTodos,
+      () => ({ ...toRaw(localAgentDebug) }),
+      () => ({ ...toRaw(localSaveDebug) })
+    ],
+    scheduleDebugSnapshotPublish,
+    { deep: true, flush: 'post' }
+  )
+  scheduleDebugSnapshotPublish()
+}
+
+const handleAiDebugWindowState = (visible: boolean) => {
+  isAiDebugWindowOpen.value = visible
+  if (visible) {
+    startDebugSnapshotPublisher()
+    publishDebugSnapshotNow()
+  } else {
+    stopDebugSnapshotPublisher()
+  }
+}
+
+const handleAiDebugAction = async (action: unknown) => {
+  if (!isWindowMode.value || !action || typeof action !== 'object') return
+  const payload = action as AiDebugActionPayload
+  if (payload.type === 'refresh') {
+    await refreshLocalSavedMessages()
+    publishDebugSnapshotNow()
+    return
+  }
+  if (payload.type === 'hydrate-run' && payload.messageId) {
+    await hydrateRunTrace(payload.messageId)
+    publishDebugSnapshotNow()
+    return
+  }
+  if (payload.type === 'retry-tool' || payload.type === 'continue-from-trace') {
+    await handleTraceAction({ prompt: payload.prompt || '' })
+  }
+}
+
 const removeAttachment = (index: number) => {
   attachments.value.splice(index, 1)
 }
@@ -751,29 +867,28 @@ onMounted(() => {
   loadConversations()
   if (isWindowMode.value) {
     observeInputDock()
-    nextTick(() => resetDebugPanelDefaultHeight())
     window.api?.onAiAssistantOpenParams?.((params) => {
       void openConversationFromParams({
         convId: params.convId,
         messageId: params.messageId
       })
     })
+    window.api?.onAiDebugWindowState?.(handleAiDebugWindowState)
+    window.api?.onAiDebugAction?.((action) => {
+      void handleAiDebugAction(action)
+    })
+    window.api
+      ?.getAiDebugWindowState?.()
+      .then(handleAiDebugWindowState)
+      .catch(() => {})
   }
   if (isPanelMode.value && props.contextType === 'pdf') {
     mittBus.on('pdf-ai-action', handlePdfAiAction)
   }
 })
 
-watch(
-  () => aiSettings.showLocalDebugPanel,
-  (visible) => {
-    if (!visible || !isWindowMode.value) return
-    resetDebugPanelDefaultHeightNextTick()
-  }
-)
-
 onUnmounted(() => {
-  cleanupDebugPanel()
+  stopDebugSnapshotPublisher()
   cleanupInputDock()
   cleanupResize()
   if (isPanelMode.value && props.contextType === 'pdf') {
@@ -781,6 +896,7 @@ onUnmounted(() => {
   }
   if (isWindowMode.value) {
     window.api?.removeAiAssistantOpenParamsListeners?.()
+    window.api?.removeAiDebugListeners?.()
   }
 })
 

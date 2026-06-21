@@ -1,19 +1,22 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import type { AiContextType, AiRuntimePolicy, AiWorkspaceConfig } from '../../types'
-import {
-  CONTEXTUAL_ALLOWED_TOOL_SCOPES,
-  getDefaultDeniedToolScopes
-} from '../infra/runtime-policy'
+import { CONTEXTUAL_ALLOWED_TOOL_SCOPES, getDefaultDeniedToolScopes } from '../infra/runtime-policy'
 
 const GLOBAL_POLICY: AiRuntimePolicy = {
-  assistantMode: 'full',
-  toolPolicy: 'full',
-  requireUserConfirm: false
+  assistantMode: 'embedded',
+  executionMode: 'chat',
+  toolPolicy: 'none',
+  skillPolicy: 'none',
+  skillOnly: false,
+  requireUserConfirm: true
 }
 
 const PDF_POLICY: AiRuntimePolicy = {
   assistantMode: 'embedded',
   toolPolicy: 'contextual',
+  skillPolicy: 'contextual',
+  skillOnly: true,
+  allowedSkills: ['nuist-pdf-assistant', 'nuist-notebook'],
   allowedToolScopes: CONTEXTUAL_ALLOWED_TOOL_SCOPES.pdf,
   deniedToolScopes: getDefaultDeniedToolScopes('pdf'),
   requireUserConfirm: true
@@ -22,6 +25,9 @@ const PDF_POLICY: AiRuntimePolicy = {
 const MARKDOWN_POLICY: AiRuntimePolicy = {
   assistantMode: 'embedded',
   toolPolicy: 'contextual',
+  skillPolicy: 'contextual',
+  skillOnly: true,
+  allowedSkills: ['nuist-notebook'],
   allowedToolScopes: CONTEXTUAL_ALLOWED_TOOL_SCOPES.markdown,
   deniedToolScopes: getDefaultDeniedToolScopes('markdown'),
   requireUserConfirm: true
@@ -30,8 +36,21 @@ const MARKDOWN_POLICY: AiRuntimePolicy = {
 const LATEX_POLICY: AiRuntimePolicy = {
   assistantMode: 'embedded',
   toolPolicy: 'contextual',
+  skillPolicy: 'contextual',
+  skillOnly: true,
+  allowedSkills: ['nuist-latex-assistant', 'nuist-notebook'],
   allowedToolScopes: CONTEXTUAL_ALLOWED_TOOL_SCOPES.latex,
   deniedToolScopes: getDefaultDeniedToolScopes('latex'),
+  requireUserConfirm: true
+}
+
+const SSH_POLICY: AiRuntimePolicy = {
+  assistantMode: 'embedded',
+  toolPolicy: 'contextual',
+  skillPolicy: 'none',
+  skillOnly: false,
+  allowedToolScopes: CONTEXTUAL_ALLOWED_TOOL_SCOPES.ssh,
+  deniedToolScopes: getDefaultDeniedToolScopes('ssh'),
   requireUserConfirm: true
 }
 
@@ -39,7 +58,8 @@ const DEFAULT_CONTEXT_POLICY: Record<AiContextType, AiRuntimePolicy> = {
   global: GLOBAL_POLICY,
   pdf: PDF_POLICY,
   markdown: MARKDOWN_POLICY,
-  latex: LATEX_POLICY
+  latex: LATEX_POLICY,
+  ssh: SSH_POLICY
 }
 
 function mergeStringList(base?: string[], override?: string[]) {

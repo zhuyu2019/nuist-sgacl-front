@@ -92,17 +92,19 @@
           <NuistIconButton icon="ri:delete-bin-6-line" />
         </span>
       </ElTooltip>
-      <ElDivider direction="vertical" />
-      <ElTooltip content="快照历史" placement="bottom" :show-after="500">
-        <span @click="snapshotPanelVisible = true">
-          <NuistIconButton icon="ri:history-line" />
-        </span>
-      </ElTooltip>
-      <ElTooltip content="创建快照" placement="bottom" :show-after="500">
-        <span @click="handleManualSnapshot">
-          <NuistIconButton icon="ri:add-circle-line" />
-        </span>
-      </ElTooltip>
+      <template v-if="props.mode !== 'template'">
+        <ElDivider direction="vertical" />
+        <ElTooltip content="快照历史" placement="bottom" :show-after="500">
+          <span @click="snapshotPanelVisible = true">
+            <NuistIconButton icon="ri:history-line" />
+          </span>
+        </ElTooltip>
+        <ElTooltip content="创建快照" placement="bottom" :show-after="500">
+          <span @click="handleManualSnapshot">
+            <NuistIconButton icon="ri:add-circle-line" />
+          </span>
+        </ElTooltip>
+      </template>
       <ElTooltip content="插入常用结构" placement="bottom" :show-after="500">
         <ElDropdown trigger="click" @command="insertLatexStructure">
           <span>
@@ -126,7 +128,7 @@
           <NuistIconButton icon="ri:image-add-line" />
         </span>
       </ElTooltip>
-      <ElTooltip content="AI 助手" placement="bottom" :show-after="500">
+      <ElTooltip v-if="props.mode !== 'template'" content="AI 助手" placement="bottom" :show-after="500">
         <span @click.stop="emit('toggle-ai-assistant')">
           <NuistIconButton icon="ri:ai-generate" :class="{ 'is-active': props.showAiPanel }" />
         </span>
@@ -143,7 +145,7 @@
 </div>
 
 <!-- Editor + Preview row -->
-<div class="editor-preview-row">
+<div ref="editorPreviewRowRef" class="editor-preview-row">
   <!-- Editor -->
   <div class="editor-section" :style="{ width: leftPanelWidth + 'px' }">
     <LatexMonacoEditor
@@ -170,6 +172,10 @@
       v-if="pdfUrl"
       :src="pdfUrl"
       :initial-page="pdfPreviewPage"
+      :detail-canvas="false"
+      font-render-mode="path"
+      source-mode="data"
+      :text-layer="false"
       @page-change="handlePdfPageChange"
     />
     <div v-else class="pdf-placeholder">
@@ -336,6 +342,7 @@ defineOptions({ name: 'NuistLatexEditor' })
 
 interface Props {
   projectId: string
+  mode?: 'project' | 'template'
   showAiPanel?: boolean
 }
 
@@ -343,6 +350,16 @@ interface LatexEditorContext {
   currentFileId: string
   currentFileName: string
   currentFilePath: string
+  mainFile: string
+  compileTargetPath: string
+  compileTargetFileId: string
+  compileTargetKind: 'main' | 'current' | 'unset'
+  compileStatus: 'idle' | 'compiling' | 'success' | 'error'
+  compileErrorSummary: string
+  compileTargetContentExcerpt: string
+  compileTargetContentTruncated: boolean
+  compileContentSource: 'editor' | 'backend' | 'unavailable'
+  compileErrorContext: string
   selectedText: string
 }
 
@@ -352,6 +369,7 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  mode: 'project',
   showAiPanel: false
 })
 
@@ -496,7 +514,18 @@ const projectFileEntries = ref<LatexFileEntry[]>([])
 const latexFileTreeLoaded = ref(false)
 const savingMainFile = ref(false)
 const pdfPreviewPage = ref(1)
+const compileTargetContentSnapshot = ref({
+  path: '',
+  fileId: '',
+  content: '',
+  source: 'unavailable' as 'editor' | 'backend' | 'unavailable'
+})
 let autoCompileTimer: number | null = null
+let compileTargetContentRequestSeq = 0
+
+const COMPILE_CONTEXT_EXCERPT_MAX_CHARS = 20 * 1024
+const COMPILE_ERROR_CONTEXT_RADIUS = 20
+const COMPILE_ERROR_CONTEXT_MAX_CHARS = 16 * 1024
 
 // ──────────────────────────────────────────────
 // Layout State
@@ -504,7 +533,11 @@ let autoCompileTimer: number | null = null
 
 /** Left panel width in pixels (draggable split) */
 const leftPanelWidth = ref(520)
+const editorPreviewRowRef = ref<HTMLElement | null>(null)
 const snapshotPanelVisible = ref(false)
+const resizeDividerWidth = 4
+const minEditorPanelWidth = 400
+const minPreviewPanelWidth = 300
 
 // ── File Tree State ──
 const fileTreeCollapsed = ref(false)
@@ -743,8 +776,25 @@ const handleBeforeUnload = (e: BeforeUnloadEvent) => {
   }
 }
 
+const getEditorPreviewRowWidth = () => editorPreviewRowRef.value?.clientWidth || window.innerWidth
+
+const clampLeftPanelWidth = (width: number) => {
+  const maxWidth = Math.max(
+    minEditorPanelWidth,
+    getEditorPreviewRowWidth() - resizeDividerWidth - minPreviewPanelWidth
+  )
+  return Math.max(minEditorPanelWidth, Math.min(width, maxWidth))
+}
+
+const resetDefaultPanelRatio = () => {
+  const availableWidth = Math.max(0, getEditorPreviewRowWidth() - resizeDividerWidth)
+  leftPanelWidth.value = clampLeftPanelWidth(Math.floor(availableWidth / 2))
+}
+
 onMounted(async () => {
   configureLatexCompiler({ baseUrl: 'https://manuels.github.io/texlive.js' })
+  await nextTick()
+  resetDefaultPanelRatio()
 
   if (!projectId.value) return
 
@@ -766,10 +816,62 @@ const currentNormalizedFilePath = computed(() =>
 
 const currentFileIsTex = computed(() => currentNormalizedFilePath.value.toLowerCase().endsWith('.tex'))
 
+const compileTargetPath = computed(() => projectMainFile.value || currentNormalizedFilePath.value)
+
+const compileTargetKind = computed<'main' | 'current' | 'unset'>(() => {
+  if (projectMainFile.value) return 'main'
+  if (currentNormalizedFilePath.value) return 'current'
+  return 'unset'
+})
+
+const compileErrorSummary = computed(() => {
+  const log = compileErrorLog.value || compileLog.value || ''
+  if (compileStatus.value !== 'error' || !log.trim()) return ''
+  const diagnosis = buildCompileDiagnosis(log, compileErrorLocations.value)
+  const locations = compileErrorLocations.value
+    .slice(0, 5)
+    .map((item) => {
+      const path = normalizeProjectPath(item.filePath)
+      const position = `${item.line}${item.column ? `:${item.column}` : ''}`
+      return `${path || compileTargetPath.value || '未知文件'}:${position} ${item.message}`
+    })
+  return [
+    `问题：${diagnosis.title}`,
+    diagnosis.description ? `说明：${diagnosis.description}` : '',
+    locations.length ? `位置：${locations.join('；')}` : ''
+  ].filter(Boolean).join('\n')
+})
+
+const compileTargetContentExcerpt = computed(() =>
+  createContentExcerpt(compileTargetContentSnapshot.value.content, COMPILE_CONTEXT_EXCERPT_MAX_CHARS)
+)
+
+const compileTargetContentTruncated = computed(
+  () => compileTargetContentSnapshot.value.content.length > compileTargetContentExcerpt.value.length
+)
+
+const compileErrorContext = computed(() =>
+  buildCompileErrorSourceContext(
+    compileTargetContentSnapshot.value.content,
+    compileTargetContentSnapshot.value.path,
+    compileErrorLocations.value
+  )
+)
+
 const latexEditorContext = computed<LatexEditorContext>(() => ({
   currentFileId: currentFileId.value,
   currentFileName: currentFileName.value,
   currentFilePath: currentFilePath.value,
+  mainFile: projectMainFile.value || '',
+  compileTargetPath: compileTargetPath.value || '',
+  compileTargetFileId: compileTargetContentSnapshot.value.fileId,
+  compileTargetKind: compileTargetKind.value,
+  compileStatus: compileStatus.value,
+  compileErrorSummary: compileErrorSummary.value,
+  compileTargetContentExcerpt: compileTargetContentExcerpt.value,
+  compileTargetContentTruncated: compileTargetContentTruncated.value,
+  compileContentSource: compileTargetContentSnapshot.value.source,
+  compileErrorContext: compileErrorContext.value,
   selectedText: selectedText.value
 }))
 
@@ -779,6 +881,20 @@ function refreshSelectedText() {
   const model = editor?.getModel()
   selectedText.value = selection && model ? model.getValueInRange(selection) : ''
 }
+
+watch(
+  [
+    compileTargetPath,
+    currentNormalizedFilePath,
+    currentFileId,
+    () => projectTextFileEntries.value.map((item) => `${item.id}:${normalizeProjectPath(item.path)}`).join('|'),
+    () => (pathsMatchExactly(compileTargetPath.value, currentNormalizedFilePath.value) ? editorContent.value : '')
+  ],
+  () => {
+    void refreshCompileTargetContentSnapshot()
+  },
+  { immediate: true }
+)
 
 watch(
   latexEditorContext,
@@ -798,8 +914,6 @@ watch(monacoEditor, (editor) => {
   selectionChangeDisposable = editor.onDidChangeCursorSelection(() => refreshSelectedText())
   refreshSelectedText()
 })
-
-const compileTargetPath = computed(() => projectMainFile.value || currentNormalizedFilePath.value)
 
 const compileTargetIsCurrentFile = computed(() => {
   if (!currentNormalizedFilePath.value || !compileTargetPath.value) return false
@@ -1149,6 +1263,63 @@ function getLatexFileEntryByPath(path?: string | null): LatexFileEntry | undefin
   if (!normalized) return undefined
 
   return projectTextFileEntries.value.find((item) => normalizeProjectPath(item.path) === normalized)
+}
+
+function pathsReferToSameProjectFile(a?: string | null, b?: string | null): boolean {
+  const first = normalizeProjectPath(a)
+  const second = normalizeProjectPath(b)
+  if (!first || !second) return false
+  return first === second || first.endsWith(`/${second}`) || second.endsWith(`/${first}`)
+}
+
+function pathsMatchExactly(a?: string | null, b?: string | null): boolean {
+  const first = normalizeProjectPath(a)
+  const second = normalizeProjectPath(b)
+  return Boolean(first && second && first === second)
+}
+
+function createContentExcerpt(content: string, maxChars: number): string {
+  const text = String(content || '')
+  if (!text) return ''
+  if (text.length <= maxChars) return text
+
+  const excerpt = text.slice(0, maxChars)
+  const lastLineBreak = excerpt.lastIndexOf('\n')
+  return lastLineBreak > maxChars * 0.75 ? excerpt.slice(0, lastLineBreak) : excerpt
+}
+
+function formatSourceLines(content: string, startLine: number, endLine: number): string {
+  const lines = String(content || '').split(/\r?\n/)
+  const start = Math.max(1, startLine)
+  const end = Math.min(lines.length, Math.max(start, endLine))
+
+  return lines
+    .slice(start - 1, end)
+    .map((line, index) => `${String(start + index).padStart(4, ' ')} | ${line}`)
+    .join('\n')
+}
+
+function buildCompileErrorSourceContext(
+  content: string,
+  contentPath: string,
+  locations: CompileErrorLocation[]
+): string {
+  if (!content.trim() || !locations.length) return ''
+
+  const matchedLocations = locations
+    .filter((item) => !item.filePath || pathsReferToSameProjectFile(item.filePath, contentPath))
+    .slice(0, 3)
+  if (!matchedLocations.length) return ''
+
+  const sections = matchedLocations.map((item) => {
+    const line = Math.max(1, item.line)
+    const startLine = Math.max(1, line - COMPILE_ERROR_CONTEXT_RADIUS)
+    const endLine = line + COMPILE_ERROR_CONTEXT_RADIUS
+    const header = `${normalizeProjectPath(contentPath) || '编译入口'}:${line}${item.column ? `:${item.column}` : ''} ${item.message}`
+    return [`位置：${header}`, formatSourceLines(content, startLine, endLine)].filter(Boolean).join('\n')
+  })
+
+  return createContentExcerpt(sections.join('\n\n---\n\n'), COMPILE_ERROR_CONTEXT_MAX_CHARS)
 }
 
 function getTextFileEntries(): LatexFileEntry[] {
@@ -1584,7 +1755,7 @@ function buildChineseLatexCompatibilityFix(content: string): ChineseLatexCompati
 
 function getCurrentCompileContent(path: string): string | null {
   const normalized = normalizeProjectPath(path)
-  if (normalized === currentNormalizedFilePath.value) return editorContent.value
+  if (pathsMatchExactly(normalized, currentNormalizedFilePath.value)) return editorContent.value
   return null
 }
 
@@ -1609,6 +1780,41 @@ async function loadCompileEntryContent(path: string): Promise<{ entry?: LatexFil
     }
   } catch {
     return null
+  }
+}
+
+async function refreshCompileTargetContentSnapshot() {
+  const targetPath = normalizeProjectPath(compileTargetPath.value)
+  const requestSeq = ++compileTargetContentRequestSeq
+
+  if (!targetPath) {
+    compileTargetContentSnapshot.value = {
+      path: '',
+      fileId: '',
+      content: '',
+      source: 'unavailable'
+    }
+    return
+  }
+
+  if (pathsMatchExactly(targetPath, currentNormalizedFilePath.value)) {
+    compileTargetContentSnapshot.value = {
+      path: targetPath,
+      fileId: currentFileId.value,
+      content: editorContent.value || '',
+      source: 'editor'
+    }
+    return
+  }
+
+  const entryContent = await loadCompileEntryContent(targetPath)
+  if (requestSeq !== compileTargetContentRequestSeq) return
+
+  compileTargetContentSnapshot.value = {
+    path: targetPath,
+    fileId: entryContent?.entry?.id || '',
+    content: entryContent?.content || '',
+    source: entryContent ? 'backend' : 'unavailable'
   }
 }
 
@@ -2036,8 +2242,7 @@ const startResize = (e: MouseEvent) => {
   const onMouseMove = (ev: MouseEvent) => {
     const delta = ev.clientX - startX
     const newWidth = startWidth + delta
-    const maxWidth = window.innerWidth - 300 // ensure right panel >= 300px
-    leftPanelWidth.value = Math.max(400, Math.min(newWidth, maxWidth))
+    leftPanelWidth.value = clampLeftPanelWidth(newWidth)
   }
 
   const onMouseUp = () => {

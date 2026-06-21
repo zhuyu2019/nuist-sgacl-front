@@ -92,6 +92,7 @@
 
 <script setup lang="ts">
 import '@/utils/pdfjs-compat'
+import '@/assets/styles/pdf-latex-fonts.scss'
 import { ref, watch, nextTick, onUnmounted } from 'vue'
 import { ArrowLeft, ArrowRight, Loading, WarningFilled } from '@element-plus/icons-vue'
 import axios from 'axios'
@@ -124,34 +125,56 @@ const currentScale = ref(1)
 const isLoadingPdf = ref(false)
 
 let pdfDocument: pdfjsLib.PDFDocumentProxy | null = null
+let pdfLoadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null
 let currentRenderTask: pdfjsLib.RenderTask | null = null
+let loadGeneration = 0
+let renderGeneration = 0
 
 // ── PDF 加载 ──
 async function loadPdf(blob: Blob): Promise<void> {
+  const generation = ++loadGeneration
   isLoadingPdf.value = true
-  cleanup()
+  cleanup(false)
 
   try {
     const arrayBuffer = await blob.arrayBuffer()
+    if (generation !== loadGeneration) return
     const uint8Array = new Uint8Array(arrayBuffer)
 
-    const doc = await pdfjsLib.getDocument({ data: uint8Array }).promise
+    const task = pdfjsLib.getDocument({
+      data: uint8Array,
+      disableFontFace: true,
+      useSystemFonts: false
+    })
+    pdfLoadingTask = task
+    const doc = await task.promise
+    if (generation !== loadGeneration) {
+      task.destroy().catch(() => {})
+      return
+    }
     pdfDocument = doc
     totalPages.value = doc.numPages
     currentPage.value = 1
 
     await nextTick()
+    if (generation !== loadGeneration) return
     await renderPage(currentPage.value)
   } catch (err) {
-    console.error('[LatexPdfPreview] Failed to load PDF:', err)
+    if (generation === loadGeneration) {
+      console.error('[LatexPdfPreview] Failed to load PDF:', err)
+    }
   } finally {
-    isLoadingPdf.value = false
+    if (generation === loadGeneration) {
+      isLoadingPdf.value = false
+    }
   }
 }
 
 // ── 页面渲染 ──
 async function renderPage(pageNum: number): Promise<void> {
   if (!pdfDocument || !pdfCanvasRef.value) return
+  const generation = loadGeneration
+  const renderRun = ++renderGeneration
 
   // 取消进行中的渲染任务
   if (currentRenderTask) {
@@ -164,20 +187,37 @@ async function renderPage(pageNum: number): Promise<void> {
   }
 
   const page = await pdfDocument.getPage(pageNum)
+  if (generation !== loadGeneration || renderRun !== renderGeneration) return
   const viewport = page.getViewport({ scale: currentScale.value })
 
-  const canvas = pdfCanvasRef.value
-  canvas.width = viewport.width
-  canvas.height = viewport.height
+  const nextCanvas = document.createElement('canvas')
+  nextCanvas.className = pdfCanvasRef.value.className
+  pdfCanvasRef.value.replaceWith(nextCanvas)
+  pdfCanvasRef.value = nextCanvas
+
+  const canvas = nextCanvas
+  const cssW = Math.round(viewport.width)
+  const cssH = Math.round(viewport.height)
+  const outputScale = Math.max(1, window.devicePixelRatio || 1)
+  canvas.width = Math.round(cssW * outputScale)
+  canvas.height = Math.round(cssH * outputScale)
+  canvas.style.width = `${cssW}px`
+  canvas.style.height = `${cssH}px`
 
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  const renderTask = page.render({ canvas, canvasContext: ctx, viewport })
+  const renderTask = page.render({
+    canvas,
+    canvasContext: ctx,
+    viewport,
+    transform: outputScale === 1 ? undefined : [outputScale, 0, 0, outputScale, 0, 0]
+  })
   currentRenderTask = renderTask
 
   try {
     await renderTask.promise
+    if (generation !== loadGeneration || renderRun !== renderGeneration) return
   } catch (err: any) {
     if (err?.name === 'RenderingCancelledException') return
     throw err
@@ -189,7 +229,11 @@ async function renderPage(pageNum: number): Promise<void> {
 }
 
 // ── 清理 ──
-function cleanup(): void {
+function cleanup(invalidateLoad = true): void {
+  if (invalidateLoad) {
+    loadGeneration++
+  }
+  renderGeneration++
   if (currentRenderTask) {
     try {
       currentRenderTask.cancel()
@@ -198,8 +242,13 @@ function cleanup(): void {
     }
     currentRenderTask = null
   }
+  if (pdfLoadingTask) {
+    pdfLoadingTask.destroy().catch(() => {})
+    pdfLoadingTask = null
+  } else if (pdfDocument) {
+    pdfDocument.cleanup().catch(() => {})
+  }
   if (pdfDocument) {
-    pdfDocument.destroy()
     pdfDocument = null
   }
   totalPages.value = 0

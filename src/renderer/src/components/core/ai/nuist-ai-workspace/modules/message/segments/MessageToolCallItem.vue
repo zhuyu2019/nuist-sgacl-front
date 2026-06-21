@@ -25,7 +25,7 @@
           :size="14"
           :class="['tool-icon', tool.category || 'other']"
         />
-        <span class="tc-label">
+        <span :class="['tc-label', { 'is-running': helpers.isToolRunning(tool) }]">
           {{ helpers.getToolSummary(tool) }}
           <em v-if="helpers.getToolMeta(tool)" class="tc-meta">
             · {{ helpers.getToolMeta(tool) }}
@@ -380,6 +380,24 @@ defineEmits<{
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  &.is-running {
+    color: transparent;
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--el-text-color-placeholder) 88%, transparent) 0%,
+        color-mix(in srgb, var(--el-text-color-secondary) 96%, #475467) 34%,
+        color-mix(in srgb, var(--el-color-primary) 82%, #ffffff) 50%,
+        color-mix(in srgb, var(--el-text-color-secondary) 96%, #475467) 66%,
+        color-mix(in srgb, var(--el-text-color-placeholder) 88%, transparent) 100%
+      );
+    background-size: 240% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: tool-call-text-shimmer 1.8s linear infinite;
+  }
 }
 
 .tc-meta {
@@ -785,6 +803,23 @@ defineEmits<{
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes tool-call-text-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+
+  to {
+    background-position: 0% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-label.is-running {
+    animation: none;
+    background-position: 50% 50%;
   }
 }
 </style>
